@@ -188,6 +188,16 @@ proc setPage(p: int) =
   page = (p + cfg.pages.len) mod cfg.pages.len
   InvalidateRect(hwnd, nil, FALSE)
 
+proc dotAt(x, y: int): int =
+  ## Seitenpunkt unter (x, y) oder -1 (Geometrie wie in paint).
+  let (w, h) = winSize(grid, curDpi)
+  let n = cfg.pages.len
+  let cy = h - sc(BotPad, curDpi) - sc(IndH, curDpi) div 2
+  if abs(y - cy) > sc(10, curDpi): return -1
+  for k in 0 ..< n:
+    if abs(float(x) - (float(w) / 2 + (float(k) - float(n - 1) / 2) * float(sc(14, curDpi)))) <= float(sc(7, curDpi)): return k
+  -1
+
 proc setFocus(i: int) =
   if i != focus and i >= 0:
     focus = i
@@ -270,10 +280,12 @@ proc saveCfg() =
   try: saveConfig(cfg, cfgPath)
   except IOError: MessageBeep(MB_ICONERROR)   # z.B. kein Schreibrecht neben der exe
 
-proc onSettingsSave(c: Config) =
+proc onSettingsSave(c: Config, origin: seq[int]) =
   ## Einstellungen übernehmen (inkl. Seiten aus der Dialog-Kopie).
   if cfg.autostart and not c.autostart: setAutostart(false)   # nur bei bewusster Änderung (kein fremder Run-Eintrag wird beim Start gelöscht)
-  cfg = c   # Seiten (Namen/Anzahl) kommen aus dem Dialog
+  let live = cfg.pages
+  cfg = c   # Seiten (Namen/Anzahl) kommen aus dem Dialog, die Kacheln aus dem laufenden Stand
+  cfg.pages = mergePages(c.pages, origin, live)
   page = min(page, cfg.pages.len - 1)
   saveCfg()
   applyConfig()
@@ -424,6 +436,9 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
         focus = i
         saveCfg()
         InvalidateRect(h, nil, FALSE)
+    elif msg == WM_LBUTTONUP and down < 0:   # Klick auf einen Seitenpunkt
+      let d = dotAt(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
+      if d >= 0: setPage(d)
   of WM_MOUSEWHEEL: setPage(page + (if GET_WHEEL_DELTA_WPARAM(wp) > 0: -1 else: 1))
   of WM_CHAR:
     if wp == ord('?'): (showHelp = not showHelp; InvalidateRect(h, nil, FALSE))

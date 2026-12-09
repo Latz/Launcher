@@ -1,6 +1,7 @@
 ## Kachel-Editor: kleines Fenster mit klassischen Win32-Controls (Name, Pfad, Argumente, Arbeitsverzeichnis, Admin).
 ## Enter = OK, Esc = Abbrechen (über IsDialogMessage in der Hauptschleife).
 import winim/lean
+import winim/inc/commdlg
 import std/os
 import config, d2d
 
@@ -20,6 +21,17 @@ proc text(h: HWND): string =
   GetWindowTextW(h, cast[LPWSTR](addr b[0]), 1024)
   $cast[PWCHAR](addr b[0])
 
+proc browse() =
+  var buf: array[1024, WCHAR]
+  var flt: seq[WCHAR]   # Filter-Liste ist NUL-getrennt, deshalb zeichenweise
+  for c in "Programme und Dateien\0*.exe;*.lnk;*.bat;*.cmd;*.msc\0Alle Dateien\0*.*\0\0": flt.add WCHAR c
+  var ofn = OPENFILENAMEW(lStructSize: DWORD sizeof(OPENFILENAMEW), hwndOwner: hw, lpstrFilter: cast[LPCWSTR](addr flt[0]),
+    lpstrFile: cast[LPWSTR](addr buf[0]), nMaxFile: 1024, Flags: OFN_FILEMUSTEXIST or OFN_PATHMUSTEXIST or OFN_NOCHANGEDIR or OFN_EXPLORER)
+  if GetOpenFileNameW(addr ofn) != 0:
+    let f = $cast[PWCHAR](addr buf[0])
+    SetWindowTextW(edits[1], f)
+    if text(edits[0]).len == 0: SetWindowTextW(edits[0], f.splitFile.name)
+
 proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   case msg
   of WM_COMMAND:
@@ -32,6 +44,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
       if cb != nil: cb(t)
       DestroyWindow(h)
     of IDCANCEL: DestroyWindow(h)
+    of 30: browse()
     else: discard
   of WM_CLOSE: DestroyWindow(h)
   of WM_DESTROY:
@@ -72,7 +85,8 @@ proc openTileEdit*(t: Tile, onOk: proc(t: Tile) {.nimcall.}) =
   let vals = [t.name, t.path, t.args, t.dir]
   for i in 0 .. 3:
     discard child("STATIC", Labels[i], 0, 16, 12 + i * 54, 408, 18, 0)
-    edits[i] = child("EDIT", vals[i], WS_BORDER or WS_TABSTOP or ES_AUTOHSCROLL, 16, 32 + i * 54, 408, 24, 10 + i)
+    edits[i] = child("EDIT", vals[i], WS_BORDER or WS_TABSTOP or ES_AUTOHSCROLL, 16, 32 + i * 54, (if i == 1: 296 else: 408), 24, 10 + i)
+  discard child("BUTTON", "Durchsuchen …", WS_TABSTOP, 320, 32 + 54, 104, 24, 30)
   chk = child("BUTTON", "Als Administrator starten", WS_TABSTOP or BS_AUTOCHECKBOX, 16, 4 * 54 + 16, 408, 22, 20)
   SendMessageW(chk, BM_SETCHECK, if t.admin: BST_CHECKED else: BST_UNCHECKED, 0)
   discard child("BUTTON", "OK", WS_TABSTOP or BS_DEFPUSHBUTTON, 224, 4 * 54 + 56, 96, 30, IDOK)

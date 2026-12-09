@@ -120,6 +120,13 @@ proc addPage*(c: var Config) =
 proc removePage*(c: var Config, i: int) =
   if c.pages.len > 1 and i in 0 ..< c.pages.len: c.pages.delete i
 
+proc mergePages*(draft: seq[Page], origin: seq[int], live: seq[Page]): seq[Page] =
+  ## Dialog-Seiten (Namen/Anzahl) mit den aktuellen Kacheln verbinden: origin[i] = Index der Seite in `live`
+  ## beim Öffnen des Dialogs (-1 = neu). So gehen Kachel-Änderungen bei offenem Dialog nicht verloren.
+  result = draft
+  for i in 0 ..< result.len:
+    if i < origin.len and origin[i] in 0 ..< live.len: result[i].tiles = live[origin[i]].tiles
+
 proc resetSettings*(c: var Config) =
   ## Alle Einstellungen auf Standard, die Kacheln (pages) bleiben.
   let pages = c.pages

@@ -52,3 +52,14 @@ removePage(pc, 9); doAssert pc.pages.len == 3            # ungültiger Index
 removePage(pc, 0); removePage(pc, 0); removePage(pc, 0); doAssert pc.pages.len == 1   # letzte Seite bleibt
 doAssert not d.rememberLast and fromJson(parseJson("""{"remember_last": true}""")).rememberLast
 doAssert fromJson(pc.toJson) == pc
+
+# mergePages: Dialog-Seiten + Kacheln aus dem laufenden Stand
+var live = defaultConfig().pages
+var dr = live                                            # Kopie beim Öffnen des Dialogs
+live[1].tiles[5] = Tile(name: "Neu", path: "neu.exe")    # Kachel ändert sich bei offenem Dialog
+dr[1].name = "Umbenannt"; dr.add Page(name: "Leer")      # Dialog: Seite 2 umbenannt, Seite 4 neu
+let mg = mergePages(dr, @[0, 1, 2, -1], live)
+doAssert mg[1].name == "Umbenannt" and mg[1].tiles[5].name == "Neu" and mg[3].tiles[0].path == ""
+dr.delete 0                                              # erste Seite gelöscht -> origin verschiebt sich
+let mg2 = mergePages(dr, @[1, 2, -1], live)
+doAssert mg2.len == 3 and mg2[0].name == "Umbenannt" and mg2[0].tiles[5].name == "Neu"

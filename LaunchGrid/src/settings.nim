@@ -54,7 +54,8 @@ var
   srt, sbrush, fTitle, fLabel, fSection, fCtr: pointer
   scale = 1'f32
   draft: Config
-  saveCb: proc(c: Config) {.nimcall.}
+  saveCb: proc(c: Config, origin: seq[int]) {.nimcall.}
+  origin: seq[int]   # je Dialog-Seite: Index in der Config beim Öffnen (-1 = neu), für mergePages
   capturing: bool
   nameEdit = -1      # Seite, deren Name gerade getippt wird
   nameBackup: string
@@ -260,8 +261,16 @@ proc activate(id: int) =
   of IdPageName .. IdPageName + 3:
     if id - IdPageName < draft.pages.len and nameEdit != id - IdPageName:
       nameEdit = id - IdPageName; nameBackup = draft.pages[nameEdit].name; capturing = false
-  of IdPageDel .. IdPageDel + 3: (removePage(draft, id - IdPageDel); fit())
-  of IdPageAdd: (addPage(draft); fit())
+  of IdPageDel .. IdPageDel + 3:
+    let n = draft.pages.len
+    removePage(draft, id - IdPageDel)
+    if draft.pages.len < n: origin.delete id - IdPageDel
+    fit()
+  of IdPageAdd:
+    let n = draft.pages.len
+    addPage(draft)
+    if draft.pages.len > n: origin.add -1
+    fit()
   of IdAccent .. IdAccent + 3: draft.accent = Accents[id - IdAccent]
   of IdHotkey: capturing = not capturing
   of IdQuick: draft.quickLaunch = not draft.quickLaunch
@@ -269,7 +278,7 @@ proc activate(id: int) =
   of IdNumpad: draft.numpad = not draft.numpad
   of IdReset: resetSettings(draft)
   of IdSave:
-    if saveCb != nil: saveCb(draft)
+    if saveCb != nil: saveCb(draft, origin)
     closeDlg(); return
   else: discard
   InvalidateRect(hw, nil, FALSE)
@@ -332,8 +341,10 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   else: return DefWindowProcW(h, msg, wp, lp)
   0
 
-proc openSettings*(cur: Config, onSave: proc(c: Config) {.nimcall.}) =
-  draft = cur; saveCb = onSave; capturing = false; hoverId = 0; nameEdit = -1
+proc openSettings*(cur: Config, onSave: proc(c: Config, origin: seq[int]) {.nimcall.}) =
+  draft = cur; saveCb = onSave; origin = @[]
+  for i in 0 ..< cur.pages.len: origin.add i
+  capturing = false; hoverId = 0; nameEdit = -1
   let inst = GetModuleHandleW(nil)
   if hw == 0:
     var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,

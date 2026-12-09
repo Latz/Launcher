@@ -59,6 +59,7 @@ YXCVBN
 | Mittelklick | Starten, Overlay bleibt offen |
 | Strg + Klick | Als Administrator starten |
 | Mausrad | Seite wechseln |
+| Klick auf einen Seitenpunkt (unten) | Direkt zu dieser Seite |
 | Kachel auf andere Kachel ziehen | Kacheln tauschen (auf eine leere Kachel = verschieben) |
 | Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Dateipfad im Explorer öffnen*, *Kachel bearbeiten …*, *Kachel leeren* |
 | Rechtsklick auf leere Kachel | *Kachel anlegen …* |
@@ -67,7 +68,7 @@ YXCVBN
 
 Dateien oder Ordner aus dem Explorer auf eine Kachel ziehen (`.exe`, `.lnk`, `.bat`, `.url`, Dokumente, Ordner …). Die Kachel wird sofort gespeichert. Bei `.lnk` werden Ziel, Argumente und Arbeitsverzeichnis übernommen. Das Icon wird automatisch in hoher Auflösung geladen.
 
-**Kachel bearbeiten:** Rechtsklick → *Kachel bearbeiten …* (oder *Kachel anlegen …* auf einer leeren Kachel) öffnet ein Fenster mit Name, Ziel (Datei, Ordner oder Adresse wie `https://…`), Argumente, Arbeitsverzeichnis und „Als Administrator“. Enter = OK, Esc = Abbrechen; ein leeres Ziel leert die Kachel.
+**Kachel bearbeiten:** Rechtsklick → *Kachel bearbeiten …* (oder *Kachel anlegen …* auf einer leeren Kachel) öffnet ein Fenster mit Name, Ziel (Datei, Ordner oder Adresse wie `https://…`; **Durchsuchen …** wählt eine Datei aus), Argumente, Arbeitsverzeichnis und „Als Administrator“. Enter = OK, Esc = Abbrechen; ein leeres Ziel leert die Kachel.
 
 Hinweis: Läuft der Explorer als Administrator, funktioniert das Ziehen ebenfalls.
 
