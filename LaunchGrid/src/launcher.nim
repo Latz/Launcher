@@ -509,13 +509,13 @@ proc main() =
   discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: auch von höher privilegierten Prozessen (Explorer als Admin)
   discard msgFilter(hwnd, 0x49, 1, nil)              # WM_COPYGLOBALDATA
   applyConfig()
-  if not hotkeyOk and paramCount() == 0:
-    MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "SpatialLauncher", MB_ICONWARNING)
   var nid = NOTIFYICONDATAW(cbSize: DWORD sizeof(NOTIFYICONDATAW), hWnd: hwnd, uID: 1,
     uFlags: NIF_MESSAGE or NIF_ICON or NIF_TIP, uCallbackMessage: WmTray,
     hIcon: LoadIconW(0, IDI_APPLICATION))
   for i, c in "SpatialLauncher": nid.szTip[i] = WCHAR c
   Shell_NotifyIconW(NIM_ADD, addr nid)
+  if not hotkeyOk and paramCount() == 0:
+    MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "SpatialLauncher", MB_ICONWARNING)
   if paramCount() > 0 and paramStr(1) == "--show": showOverlay()  # Test/Debug
   var m: MSG
   while GetMessageW(addr m, 0, 0, 0) > 0:

@@ -95,7 +95,7 @@ proc build(): (seq[Widget], float32) =
   y += 6
   section "DARSTELLUNG & FOKUS"
   row "Transparenz"; toggle(IdAlpha, draft.translucent); endRow()
-  row "Beschriftungen ausblenden"; toggle(IdHide, draft.hideLabels); endRow()
+  row "Beschriftungen einblenden"; toggle(IdHide, not draft.hideLabels); endRow()
   sel = Accents.find(draft.accent)
   row "Akzentfarbe"; seg(AccentNames, 56, IdAccent, sel); endRow()
   y += 6
