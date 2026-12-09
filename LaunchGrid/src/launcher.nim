@@ -75,9 +75,10 @@ proc paint() =
       rr.rc = RectF(l: rr.rc.l + 0.5, t: rr.rc.t + 0.5, r: rr.rc.r - 0.5, b: rr.rc.b - 0.5)
       fill(cAccent); drawRR(rt, rr, brush, s(1))
     # Tastatur-Badge 18x18 oben links
-    var br = RRect(rc: RectF(l: L + s(6), t: T + s(6), r: L + s(24), b: T + s(24)), rx: s(4), ry: s(4))
-    fill(CBg); fillRR(rt, br, brush)
-    fill(CText); drawText(rt, $keys()[i], fmtBadge, br.rc, brush)
+    if not cfg.hideKeys:
+      var br = RRect(rc: RectF(l: L + s(6), t: T + s(6), r: L + s(24), b: T + s(24)), rx: s(4), ry: s(4))
+      fill(CBg); fillRR(rt, br, brush)
+      fill(CText); drawText(rt, $keys()[i], fmtBadge, br.rc, brush)
     if name.len == 0: continue
     # Icon-Platzhalter 48x48 (echte Icons: Meilenstein 3)
     let cx = (L + R) / 2

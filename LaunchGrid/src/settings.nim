@@ -23,6 +23,7 @@ const
   IdGap = 22       # 22 -, 23 +
   IdAlpha = 30
   IdHide = 31
+  IdKeys = 32
   IdAccent = 40    # 40..43
   IdHotkey = 50
   IdQuick = 51
@@ -96,6 +97,7 @@ proc build(): (seq[Widget], float32) =
   section "DARSTELLUNG & FOKUS"
   row "Transparenz"; toggle(IdAlpha, draft.translucent); endRow()
   row "Beschriftungen einblenden"; toggle(IdHide, not draft.hideLabels); endRow()
+  row "Starttasten einblenden"; toggle(IdKeys, not draft.hideKeys); endRow()
   sel = Accents.find(draft.accent)
   row "Akzentfarbe"; seg(AccentNames, 56, IdAccent, sel); endRow()
   y += 6
@@ -205,6 +207,7 @@ proc activate(id: int) =
   of IdGap + 1: draft.gap = min(32, draft.gap + 2)
   of IdAlpha: draft.translucent = not draft.translucent
   of IdHide: draft.hideLabels = not draft.hideLabels
+  of IdKeys: draft.hideKeys = not draft.hideKeys
   of IdAccent .. IdAccent + 3: draft.accent = Accents[id - IdAccent]
   of IdHotkey: capturing = not capturing
   of IdQuick: draft.quickLaunch = not draft.quickLaunch

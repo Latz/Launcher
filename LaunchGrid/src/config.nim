@@ -16,7 +16,7 @@ type
   Config* = object
     hotkey*: string
     openAtCursor*, numpad*, mouseTrigger*: bool
-    hideLabels*, translucent*, quickLaunch*: bool   # Namen ausblenden, leicht durchsichtig, Taste startet sofort
+    hideLabels*, hideKeys*, translucent*, quickLaunch*: bool   # Namen ausblenden, leicht durchsichtig, Taste startet sofort
     accent*: string   # blue | cyan | amber | slate
     cols*, rows*, tileW*, tileH*, gap*: int   # Raster (nur Presets), Kachelgröße und Abstand bei 96 DPI
     pages*: seq[Page]   # 1..4
@@ -37,7 +37,7 @@ proc defaultConfig*(): Config =
 proc toJson*(c: Config): JsonNode =
   result = %*{"hotkey": c.hotkey, "open_at_cursor": c.openAtCursor, "mouse_trigger": c.mouseTrigger,
               "keys": (if c.numpad: "numpad" else: "qwertz"),
-              "grid": $c.cols & "x" & $c.rows, "hide_labels": c.hideLabels, "translucent": c.translucent,
+              "grid": $c.cols & "x" & $c.rows, "hide_labels": c.hideLabels, "hide_keys": c.hideKeys, "translucent": c.translucent,
               "quick_launch": c.quickLaunch, "accent": c.accent, "tile_w": c.tileW, "tile_h": c.tileH, "gap": c.gap, "pages": []}
   for p in c.pages:
     var last = c.cols * c.rows - 1   # mindestens das sichtbare Raster, dahinter nur bis zur letzten belegten Kachel
@@ -58,7 +58,7 @@ proc fromJson*(n: JsonNode): Config =
   let d = defaultConfig()
   result = Config(hotkey: n{"hotkey"}.getStr(d.hotkey), openAtCursor: n{"open_at_cursor"}.getBool(false),
                   mouseTrigger: n{"mouse_trigger"}.getBool(false), numpad: n{"keys"}.getStr("qwertz") == "numpad",
-                  cols: d.cols, rows: d.rows, hideLabels: n{"hide_labels"}.getBool(false),
+                  cols: d.cols, rows: d.rows, hideLabels: n{"hide_labels"}.getBool(false), hideKeys: n{"hide_keys"}.getBool(false),
                   translucent: n{"translucent"}.getBool(true), quickLaunch: n{"quick_launch"}.getBool(true),
                   accent: (if n{"accent"}.getStr in Accents: n{"accent"}.getStr else: d.accent),
                   tileW: clamp(n{"tile_w"}.getInt(d.tileW), 80, 200),   # Icon + Badge brauchen Platz
