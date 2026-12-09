@@ -1,16 +1,21 @@
 ## config.json: Laden/Speichern, Standardwerte, Hotkey-Parser (ohne Win32-Abhängigkeit).
 import std/[json, os, strutils]
 
+const
+  MaxSlots* = 15   # größtes Preset (5x3); so gehen beim Wechsel des Rasters keine Kacheln verloren
+  Presets* = [(3, 3), (4, 3), (5, 3), (6, 2)]
+
 type
   Tile* = object
     name*, path*, args*, dir*: string
     admin*: bool
   Page* = object
     name*: string
-    tiles*: array[9, Tile]
+    tiles*: array[MaxSlots, Tile]
   Config* = object
     hotkey*: string
     openAtCursor*, numpad*, mouseTrigger*: bool
+    cols*, rows*, tileW*, tileH*, gap*: int   # Raster (nur Presets), Kachelgröße und Abstand bei 96 DPI
     pages*: seq[Page]   # 1..4
 
 proc page(name: string, t: openArray[(string, string)]): Page =
@@ -18,7 +23,7 @@ proc page(name: string, t: openArray[(string, string)]): Page =
   for i, (n, p) in t: result.tiles[i] = Tile(name: n, path: p)
 
 proc defaultConfig*(): Config =
-  Config(hotkey: "Win+Space", pages: @[
+  Config(hotkey: "Win+Space", cols: 3, rows: 3, tileW: 112, tileH: 104, gap: 10, pages: @[
     page("Alltag", {"Explorer": "explorer.exe", "Notepad": "notepad.exe", "Rechner": "calc.exe",
       "Terminal": "wt.exe", "Einstellungen": "ms-settings:", "Paint": "mspaint.exe",
       "Taskmanager": "taskmgr.exe", "Dienste": "services.msc", "Systeminfo": "msinfo32.exe"}),
@@ -27,10 +32,14 @@ proc defaultConfig*(): Config =
 
 proc toJson*(c: Config): JsonNode =
   result = %*{"hotkey": c.hotkey, "open_at_cursor": c.openAtCursor, "mouse_trigger": c.mouseTrigger,
-              "keys": (if c.numpad: "numpad" else: "qwertz"), "pages": []}
+              "keys": (if c.numpad: "numpad" else: "qwertz"),
+              "grid": $c.cols & "x" & $c.rows, "tile_w": c.tileW, "tile_h": c.tileH, "gap": c.gap, "pages": []}
   for p in c.pages:
+    var last = c.cols * c.rows - 1   # mindestens das sichtbare Raster, dahinter nur bis zur letzten belegten Kachel
+    for i, t in p.tiles:
+      if t.path.len > 0: last = max(last, i)
     var tiles = newJArray()
-    for t in p.tiles:
+    for t in p.tiles[0 .. last]:
       var o = newJObject()
       if t.path.len > 0:
         o["name"] = %t.name; o["path"] = %t.path
@@ -41,17 +50,24 @@ proc toJson*(c: Config): JsonNode =
     result["pages"].add %*{"name": p.name, "tiles": tiles}
 
 proc fromJson*(n: JsonNode): Config =
-  result = Config(hotkey: n{"hotkey"}.getStr("Win+Space"), openAtCursor: n{"open_at_cursor"}.getBool(false), mouseTrigger: n{"mouse_trigger"}.getBool(false),
-                  numpad: n{"keys"}.getStr("qwertz") == "numpad")
+  let d = defaultConfig()
+  result = Config(hotkey: n{"hotkey"}.getStr(d.hotkey), openAtCursor: n{"open_at_cursor"}.getBool(false),
+                  mouseTrigger: n{"mouse_trigger"}.getBool(false), numpad: n{"keys"}.getStr("qwertz") == "numpad",
+                  cols: d.cols, rows: d.rows,
+                  tileW: clamp(n{"tile_w"}.getInt(d.tileW), 80, 200),   # Icon + Badge brauchen Platz
+                  tileH: clamp(n{"tile_h"}.getInt(d.tileH), 80, 200),
+                  gap: clamp(n{"gap"}.getInt(d.gap), 0, 32))
+  for (c, r) in Presets:
+    if n{"grid"}.getStr == $c & "x" & $r: (result.cols = c; result.rows = r)   # sonst 3x3
   for p in n{"pages"}.getElems:
     if result.pages.len == 4: break
     var pg = Page(name: p{"name"}.getStr)
     for i, t in p{"tiles"}.getElems:
-      if i > 8: break
+      if i >= MaxSlots: break
       pg.tiles[i] = Tile(name: t{"name"}.getStr, path: t{"path"}.getStr, args: t{"args"}.getStr,
                          dir: t{"dir"}.getStr, admin: t{"admin"}.getBool)
     result.pages.add pg
-  if result.pages.len == 0: result.pages = defaultConfig().pages
+  if result.pages.len == 0: result.pages = d.pages
 
 proc saveConfig*(c: Config, path: string) = writeFile(path, c.toJson.pretty & "\n")
 
@@ -66,7 +82,7 @@ proc loadConfig*(path: string): Config =
   except CatchableError: defaultConfig()
 
 proc parseHotkey*(s: string): tuple[ok: bool, mods, vk: int] =
-  ## "Win+Space", "Ctrl+Shift+F5", "Win+Q" -> Win32-Modifier (1=Alt 2=Ctrl 4=Shift 8=Win) + VK.
+  ## "Alt+Space", "Ctrl+Shift+F5", "Win+Q" -> Win32-Modifier (1=Alt 2=Ctrl 4=Shift 8=Win) + VK.
   let parts = s.split('+')
   for i, raw in parts:
     let p = raw.strip.toLowerAscii

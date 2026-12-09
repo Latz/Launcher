@@ -4,6 +4,7 @@ import ../src/config
 let d = defaultConfig()
 doAssert d.pages.len == 3 and d.pages[0].tiles[0].path == "explorer.exe"
 doAssert fromJson(d.toJson) == d                       # Roundtrip
+doAssert d.toJson["grid"].getStr == "3x3"
 doAssert fromJson(parseJson("{}")).pages.len == 3      # fehlende Felder -> Defaults
 doAssert fromJson(parseJson("""{"mouse_trigger": true}""")).mouseTrigger and not d.mouseTrigger
 doAssert fromJson(parseJson("""{"pages": 5, "keys": "numpad"}""")).numpad
@@ -18,3 +19,11 @@ removeFile f
 doAssert loadConfig(f) == d and fileExists(f)          # Erststart legt Datei an
 writeFile(f, "{kaputt"); doAssert loadConfig(f) == d and readFile(f) == "{kaputt"
 removeFile f
+
+# Raster-Presets, Maße (geklemmt), Slots über das sichtbare Raster hinaus bleiben erhalten
+let c43 = fromJson(parseJson("""{"grid": "4x3", "tile_w": 88, "tile_h": 5000, "gap": -3}"""))
+doAssert (c43.cols, c43.rows, c43.tileW, c43.tileH, c43.gap) == (4, 3, 88, 200, 0)
+doAssert fromJson(parseJson("""{"grid": "7x7"}""")).cols == 3 and fromJson(parseJson("""{"grid": "6x2"}""")).rows == 2
+var big = defaultConfig(); big.cols = 5; big.pages[0].tiles[14] = Tile(name: "x", path: "x.exe")
+doAssert fromJson(big.toJson) == big and big.toJson["pages"][0]["tiles"].len == 15
+doAssert defaultConfig().toJson["pages"][0]["tiles"].len == 9

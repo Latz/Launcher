@@ -106,10 +106,11 @@ var
   page = 0
   focus = 0
   cfg: Config
+  grid = DefaultGrid   # aus cfg abgeleitet (applyConfig)
   cfgPath: string
   hotkeyOk = true
 
-proc keyChars(): string = (if cfg.numpad: KeysNumpad else: KeysQwertz)
+proc keys(): string = keyChars(grid, cfg.numpad)
 
 proc makeFmt(size: float32, weight: int32, vAlignCenter: bool): pointer =
   let name = newWideCString("Segoe UI")
@@ -133,7 +134,7 @@ proc initGfx(): bool =
 proc makeTarget() =
   if rt != nil: return
   var p = RTProps(dx: 96, dy: 96)
-  let (w, h) = winSize(curDpi)
+  let (w, h) = winSize(grid, curDpi)
   var hp = HwProps(hwnd: hwnd, w: uint32 w, h: uint32 h)
   discard cast[proc(t: pointer, p: ptr RTProps, h: ptr HwProps, o: ptr pointer): HRESULT {.stdcall.}](
     vt(d2dF, 14))(d2dF, addr p, addr hp, addr rt)
@@ -159,8 +160,8 @@ proc paint() =
   var bg = col(CBg)
   beginDraw(rt)
   clear(rt, bg)
-  for i in 0 ..< 9:
-    let r = tileRect(i, dpi)
+  for i in 0 ..< grid.slots:
+    let r = tileRect(grid, i, dpi)
     let name = cfg.pages[page].tiles[i].name
     let (L, T, R, B) = (float32 r.l, float32 r.t, float32 r.r, float32 r.b)
     var rr = RRect(rc: RectF(l: L, t: T, r: R, b: B), rx: s(8), ry: s(8))
@@ -172,7 +173,7 @@ proc paint() =
     # Tastatur-Badge 18x18 oben links
     var br = RRect(rc: RectF(l: L + s(6), t: T + s(6), r: L + s(24), b: T + s(24)), rx: s(4), ry: s(4))
     fill(CBg); fillRR(rt, br, brush)
-    fill(CText); drawText(rt, $keyChars()[i], fmtBadge, br.rc, brush)
+    fill(CText); drawText(rt, $keys()[i], fmtBadge, br.rc, brush)
     if name.len == 0: continue
     # Icon-Platzhalter 48x48 (echte Icons: Meilenstein 3)
     let cx = (L + R) / 2
@@ -185,7 +186,7 @@ proc paint() =
     var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
     fill(CText); drawText(rt, ellipsize(name), fmtName, tr, brush)
   # Seiten-Indikator
-  let (w, h) = winSize(dpi)
+  let (w, h) = winSize(grid, dpi)
   let n = cfg.pages.len
   let cy = float32(h - sc(BotPad, dpi) - sc(IndH, dpi) div 2)
   for k in 0 ..< n:
@@ -225,7 +226,7 @@ proc showOverlay() =
   if int(dx) != curDpi or fmtName == nil:
     curDpi = int dx
     makeFormats()
-  let (w, h) = winSize(curDpi)
+  let (w, h) = winSize(grid, curDpi)
   let wa = mi.rcWork
   let (mx, my) = if cfg.openAtCursor: (int pt.x, int pt.y)
                  else: (int(wa.left + wa.right) div 2, int(wa.top + wa.bottom) div 2)
@@ -420,6 +421,8 @@ proc applyHook() =
     UnhookWindowsHookEx(hook); hook = 0
 
 proc applyConfig() =
+  grid = Grid(cols: cfg.cols, rows: cfg.rows, tw: cfg.tileW, th: cfg.tileH, gap: cfg.gap)
+  focus = 0   # Slot-Anzahl kann sich geändert haben
   applyHotkey(); applyHook()
   clearIcons(); preloadIcons()
   InvalidateRect(hwnd, nil, FALSE)
@@ -515,7 +518,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     DragFinish(hd)
     let f = wstr b
     let (_, base, ext) = f.splitFile
-    let slot = hitTest(int pt.x, int pt.y, curDpi)
+    let slot = hitTest(grid, int pt.x, int pt.y, curDpi)
     KillTimer(h, 2); KillTimer(h, 3)
     if n == 0 or slot < 0 or ext.toLowerAscii notin [".exe", ".lnk"]: MessageBeep(MB_ICONERROR)
     else:
@@ -528,13 +531,13 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
       InvalidateRect(h, nil, FALSE)
     grabFocus()   # Overlay nach dem Drop sichtbar und bedienbar lassen
   of WM_RBUTTONUP:
-    let i = hitTest(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+    let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
     if i >= 0 and cfg.pages[page].tiles[i].path.len > 0:
       setFocus i
       tileMenu i
-  of WM_MOUSEMOVE: setFocus hitTest(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+  of WM_MOUSEMOVE: setFocus hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
   of WM_LBUTTONUP, WM_MBUTTONUP:   # Mitte: Overlay bleibt offen; Strg+Klick: als Admin
-    let i = hitTest(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+    let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
     if i >= 0: launch(i, msg == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
   of WM_MOUSEWHEEL: setPage(page + (if GET_WHEEL_DELTA_WPARAM(wp) > 0: -1 else: 1))
   of WM_KEYDOWN:
@@ -542,7 +545,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     let ctrl = GetKeyState(VK_CONTROL) < 0
     var ch = int wp
     if ch in int(VK_NUMPAD0) .. int(VK_NUMPAD9): ch = ord('0') + ch - int(VK_NUMPAD0)
-    let slot = if ch < 128: keyChars().find(char ch) else: -1
+    let slot = if ch < 128: keys().find(char ch) else: -1
     if slot >= 0:   # 1-Tasten-Start; Umschalt = Overlay bleibt offen, Strg = als Admin
       setFocus slot
       launch(slot, shift, ctrl)
@@ -553,10 +556,10 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     of VK_TAB: setPage(page + (if shift: -1 else: 1))
     of VK_SPACE: setPage(page + 1)
     of ord('1') .. ord('4'): (if ch - ord('1') < cfg.pages.len: setPage(ch - ord('1')))
-    of VK_LEFT: setFocus(if focus mod 3 > 0: focus - 1 else: focus)
-    of VK_RIGHT: setFocus(if focus mod 3 < 2: focus + 1 else: focus)
-    of VK_UP: setFocus(if focus >= 3: focus - 3 else: focus)
-    of VK_DOWN: setFocus(if focus < 6: focus + 3 else: focus)
+    of VK_LEFT: setFocus(if focus mod grid.cols > 0: focus - 1 else: focus)
+    of VK_RIGHT: setFocus(if focus mod grid.cols < grid.cols - 1: focus + 1 else: focus)
+    of VK_UP: setFocus(if focus >= grid.cols: focus - grid.cols else: focus)
+    of VK_DOWN: setFocus(if focus + grid.cols < grid.slots: focus + grid.cols else: focus)
     else: discard
   of WM_DESTROY: PostQuitMessage(0)
   else: return DefWindowProcW(h, msg, wp, lp)
