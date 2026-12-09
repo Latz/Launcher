@@ -18,7 +18,10 @@ let f = getTempDir() / "sl_test_config.json"
 removeFile f
 doAssert loadConfig(f) == d and fileExists(f)          # Erststart legt Datei an
 writeFile(f, "{kaputt"); doAssert loadConfig(f) == d and readFile(f) == "{kaputt"
-removeFile f
+doAssert readFile(f & ".broken") == "{kaputt"          # Kopie, falls danach gespeichert wird
+saveConfig(d, f); doAssert readFile(f & ".bak") == "{kaputt" and loadConfig(f) == d   # atomar + .bak, Überschreiben klappt
+doAssert not fileExists(f & ".tmp")
+removeFile f; removeFile f & ".bak"; removeFile f & ".broken"
 
 # Raster-Presets, Maße (geklemmt), Slots über das sichtbare Raster hinaus bleiben erhalten
 let c43 = fromJson(parseJson("""{"grid": "4x3", "tile_w": 88, "tile_h": 5000, "gap": -3}"""))

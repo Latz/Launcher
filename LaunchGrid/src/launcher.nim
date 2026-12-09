@@ -107,6 +107,8 @@ var
   keepUntil: DWORD   # Multi-Start: bis dahin Fokusverlust ignorieren und Fokus zurückholen
   inMenu: bool       # Kontextmenü offen: Fokusverlust ignorieren
   hook: HHOOK
+  nid: NOTIFYICONDATAW
+  wmTaskbar: UINT
   lastMove: LPARAM
   wasDown: bool      # Außenklick-Wache: Maustaste war beim letzten Tick schon gedrückt
 
@@ -407,7 +409,7 @@ proc trayMenu() =
   else: discard
   DestroyMenu(m)
 
-proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
+proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   case msg
   of WM_HOTKEY, WmToggle:
     if IsWindowVisible(h) != 0: hideOverlay() else: showOverlay()
@@ -502,6 +504,13 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   else: return DefWindowProcW(h, msg, wp, lp)
   0
 
+proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
+  if msg == wmTaskbar:   # Explorer neu gestartet: Tray-Icon neu anlegen
+    Shell_NotifyIconW(NIM_ADD, addr nid)
+    return 0
+  try: wndProcImpl(h, msg, wp, lp)
+  except Exception: 0   # eine Ausnahme darf den residenten Launcher nicht beenden
+
 proc main() =
   discard setDpiCtx(cast[pointer](-4))  # PER_MONITOR_AWARE_V2
   let mtx = CreateMutexW(nil, TRUE, "SpatialLauncherSingleton")
@@ -516,6 +525,7 @@ proc main() =
   hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_LAYERED, "SpatialLauncherWnd",
     "SpatialLauncher", WS_POPUP, 0, 0, 388, 384, 0, 0, inst, nil)
 
+  wmTaskbar = RegisterWindowMessageW("TaskbarCreated")
   discard coInit(nil, 2)
   cfgPath = getAppFilename().parentDir / "config.json"
   cfg = loadConfig(cfgPath)
@@ -523,7 +533,7 @@ proc main() =
   discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: auch von höher privilegierten Prozessen (Explorer als Admin)
   discard msgFilter(hwnd, 0x49, 1, nil)              # WM_COPYGLOBALDATA
   applyConfig()
-  var nid = NOTIFYICONDATAW(cbSize: DWORD sizeof(NOTIFYICONDATAW), hWnd: hwnd, uID: 1,
+  nid = NOTIFYICONDATAW(cbSize: DWORD sizeof(NOTIFYICONDATAW), hWnd: hwnd, uID: 1,
     uFlags: NIF_MESSAGE or NIF_ICON or NIF_TIP, uCallbackMessage: WmTray,
     hIcon: LoadIconW(0, IDI_APPLICATION))
   for i, c in "SpatialLauncher": nid.szTip[i] = WCHAR c

@@ -76,7 +76,11 @@ proc fromJson*(n: JsonNode): Config =
     result.pages.add pg
   if result.pages.len == 0: result.pages = d.pages
 
-proc saveConfig*(c: Config, path: string) = writeFile(path, c.toJson.pretty & "\n")
+proc saveConfig*(c: Config, path: string) =
+  ## Atomar (Temp-Datei + Umbenennen); die vorige Fassung bleibt als .bak erhalten (z.B. händische Änderungen).
+  if fileExists(path): copyFile(path, path & ".bak")
+  writeFile(path & ".tmp", c.toJson.pretty & "\n")
+  moveFile(path & ".tmp", path)
 
 proc loadConfig*(path: string): Config =
   ## Fehlt die Datei, wird die Beispiel-Konfiguration angelegt. Eine kaputte Datei
@@ -86,7 +90,10 @@ proc loadConfig*(path: string): Config =
     try: saveConfig(result, path) except IOError: discard  # z.B. Programme-Ordner ohne Schreibrecht
     return
   try: fromJson(parseFile(path))
-  except CatchableError: defaultConfig()
+  except CatchableError:
+    try: copyFile(path, path & ".broken")   # Speichern darf die kaputte Datei nicht vernichten
+    except CatchableError: discard
+    defaultConfig()
 
 proc parseHotkey*(s: string): tuple[ok: bool, mods, vk: int] =
   ## "Alt+Space", "Ctrl+Shift+F5", "Win+Q" -> Win32-Modifier (1=Alt 2=Ctrl 4=Shift 8=Win) + VK.
