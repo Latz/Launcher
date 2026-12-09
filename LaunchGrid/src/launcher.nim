@@ -62,7 +62,7 @@ proc paint() =
     var cc = col(c, a)
     setColor(brush, cc)
   var bg = col(CBg, if blurOn: 0'f32 else: 1'f32)   # Blur: Hintergrund durchsichtig, Kacheln leicht deckend
-  let ta = if blurOn: 0.82'f32 else: 1'f32
+  let ta = if blurOn: 0.6'f32 else: 1'f32
   beginDraw(rt)
   clear(rt, bg)
   for i in 0 ..< grid.slots:
@@ -241,14 +241,16 @@ type
 
 proc setWca(h: HWND, d: ptr WinCompAttr): WINBOOL {.stdcall, dynlib: "user32", importc: "SetWindowCompositionAttribute".}
 
-proc setBlur(on: bool) =
+proc setBlur(want: bool) =
   ## Acrylic-Blur (undokumentierte API, Win10+): Fenster ohne WS_EX_LAYERED, Zeichenfläche mit Alpha.
+  # Remotedesktop-Sitzungen haben kein DWM-Blur: dort leichte Fenster-Transparenz statt durchsichtiger Kacheln
+  let on = want and GetSystemMetrics(SM_REMOTESESSION) == 0
   blurOn = on
   var ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
   ex = if on: ex and not LONG_PTR WS_EX_LAYERED else: ex or LONG_PTR WS_EX_LAYERED
   SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex)
-  if not on: SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA)
-  var ap = AccentPolicy(state: if on: 4 else: 0, color: cast[int32](0xB0181A1F'u32))   # AABBGGRR
+  if not on: SetLayeredWindowAttributes(hwnd, 0, if want: 235 else: 255, LWA_ALPHA)
+  var ap = AccentPolicy(state: if on: 4 else: 0, flags: 2, color: cast[int32](0x66181A1F'u32))   # AABBGGRR
   var d = WinCompAttr(attr: 19, data: addr ap, size: csize_t sizeof(ap))   # WCA_ACCENT_POLICY
   discard setWca(hwnd, addr d)
 
