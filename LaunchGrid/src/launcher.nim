@@ -112,6 +112,22 @@ var
   lastMove: LPARAM
   wasDown: bool      # Außenklick-Wache: Maustaste war beim letzten Tick schon gedrückt
 
+var missing: seq[string]   # Kacheln, deren Ziel nicht gefunden wurde (Meldung nach Start/Neu laden)
+
+proc notify(title, text: string) =
+  ## Ballon-/Toast-Meldung über das Tray-Icon (nur wenn es schon angelegt ist).
+  if nid.hWnd == 0: return
+  var n = nid
+  n.uFlags = NIF_INFO
+  n.dwInfoFlags = NIIF_WARNING
+  let (t, x) = (newWideCString(title), newWideCString(text))
+  for i in 0 ..< min(t.len, 63): n.szInfoTitle[i] = WCHAR t[i]
+  for i in 0 ..< min(x.len, 255): n.szInfo[i] = WCHAR x[i]
+  Shell_NotifyIconW(NIM_MODIFY, addr n)
+
+proc reportMissing() =
+  if missing.len > 0: notify("SpatialLauncher", "Ziel nicht gefunden: " & missing.join(", "))
+
 proc grabFocus() =
   ## Fokus trotz Foreground-Lock per Thread-Input-Anbindung holen (nötig, wenn der Auslöser kein RegisterHotKey ist).
   if GetForegroundWindow() == hwnd: return
@@ -194,17 +210,23 @@ proc findOnPath(p: string): string =
   var b: array[520, WCHAR]
   if SearchPathW(nil, cast[LPCWSTR](unsafeAddr w[0]), nil, 520, cast[LPWSTR](addr b[0]), nil) > 0: wstr b else: ""
 
+proc isRemote(p: string): bool =
+  p.startsWith("\\\\") or (p.len >= 3 and p[1] == ':' and GetDriveTypeW(newWideCString(p[0 .. 2])) == DRIVE_REMOTE)
+
 proc loadIcon(path: string): pointer =
   ## 48x48-Icon (SHIL_EXTRALARGE) -> premultiplied ID2D1Bitmap. nil wenn nichts gefunden.
   var p = path
-  if p.toLowerAscii.endsWith(".lnk"):
+  if p.toLowerAscii.endsWith(".lnk") and not isRemote(p):
     let r = resolveLnk(p)
     if r.path.len > 0: p = r.path
-  p = findOnPath(p)
-  if p.len == 0: return nil
+  let remote = isRemote(p)   # Netzpfade: kein Plattenzugriff beim Start (Icon nach Endung), sonst hängt er bei Offline-Servern
+  if not remote:
+    p = findOnPath(p)
+    if p.len == 0: return nil
   let wp = newWideCString(p)
   var fi: SHFILEINFOW
-  if SHGetFileInfoW(cast[LPCWSTR](unsafeAddr wp[0]), 0, addr fi, UINT sizeof(fi), SHGFI_SYSICONINDEX) == 0: return nil
+  if SHGetFileInfoW(cast[LPCWSTR](unsafeAddr wp[0]), DWORD FILE_ATTRIBUTE_NORMAL, addr fi, UINT sizeof(fi),
+                    UINT(if remote: SHGFI_SYSICONINDEX or SHGFI_USEFILEATTRIBUTES else: SHGFI_SYSICONINDEX)) == 0: return nil
   var iid = guid(0x46EB5926, 0x582E, 0x4017, [0x9F'u8, 0xDF, 0xE8, 0x99, 0x8D, 0xAA, 0x09, 0x50])  # IID_IImageList
   var il: pointer
   var hic: HICON
@@ -255,8 +277,11 @@ proc getIcon(path: string): pointer =
 proc preloadIcons() =
   ## Alle Icons einmal laden, damit das Einblenden keine Plattenzugriffe auslöst.
   makeTarget()
+  missing.setLen 0
   for pg in cfg.pages:
-    for t in pg.tiles: discard getIcon(t.path)
+    for t in pg.tiles:
+      # URIs wie "ms-settings:" haben nie ein Icon und sind kein Fehler
+      if getIcon(t.path) == nil and t.path.len > 0 and t.path.find(':') <= 1: missing.add t.name
 
 proc shellRun(verb, path, args, dir: string): bool =
   # explizite Wide-Strings statt winim-Konverter (Zeiger müssen den Aufruf überleben); leer -> nil
@@ -281,7 +306,9 @@ proc launch(slot: int, keepOpen, admin: bool) =
     SetTimer(hwnd, 1, 250, nil)
   else: hideOverlay()  # zuerst ausblenden, damit das Ziel den Fokus bekommt
   if not shellRun(if admin or t.admin: "runas" else: "open", t.path, t.args, t.dir):
-    MessageBeep(MB_ICONERROR)  # u.a. UAC abgebrochen
+    MessageBeep(MB_ICONERROR)
+    if GetLastError() != ERROR_CANCELLED:   # UAC-Abbruch ist keine Störung
+      notify("Start fehlgeschlagen", t.name & ": " & t.path)
 
 var
   kbHook: HHOOK
@@ -350,6 +377,7 @@ proc reloadConfig() =
   cfg = loadConfig(cfgPath)
   page = 0
   applyConfig()
+  reportMissing()
 
 proc saveCfg() =
   try: saveConfig(cfg, cfgPath)
@@ -435,6 +463,10 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     of 2:
       if GetAsyncKeyState(VK_LBUTTON) >= 0:   # losgelassen; Drop-Nachricht noch abwarten
         KillTimer(h, 2); SetTimer(h, 3, 300, nil)
+    of 5:   # Windows entfernt hängende LL-Hooks still: regelmäßig neu setzen
+      if kbHook != 0 or hook != 0:
+        if hook != 0: (UnhookWindowsHookEx(hook); hook = 0)
+        applyHotkey(); applyHook()
     of 4:   # Klick außerhalb: über dieselbe Nachfrist wie beim Drag schließen (Drop auf Kachel bleibt möglich)
       let down = GetAsyncKeyState(VK_LBUTTON) < 0 or GetAsyncKeyState(VK_RBUTTON) < 0 or GetAsyncKeyState(VK_MBUTTON) < 0
       var pt: POINT
@@ -514,7 +546,9 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
 proc main() =
   discard setDpiCtx(cast[pointer](-4))  # PER_MONITOR_AWARE_V2
   let mtx = CreateMutexW(nil, TRUE, "SpatialLauncherSingleton")
-  if GetLastError() == ERROR_ALREADY_EXISTS: return
+  if GetLastError() == ERROR_ALREADY_EXISTS:   # läuft schon: das vorhandene Overlay ein-/ausblenden statt still zu beenden
+    PostMessageW(FindWindowW("SpatialLauncherWnd", nil), WmToggle, 0, 0)
+    return
   if not initGfx():
     MessageBoxW(0, "Direct2D/DirectWrite nicht verfügbar", "SpatialLauncher", MB_ICONERROR)
     return
@@ -538,6 +572,8 @@ proc main() =
     hIcon: LoadIconW(0, IDI_APPLICATION))
   for i, c in "SpatialLauncher": nid.szTip[i] = WCHAR c
   Shell_NotifyIconW(NIM_ADD, addr nid)
+  SetTimer(hwnd, 5, 300_000, nil)
+  reportMissing()
   if not hotkeyOk and paramCount() == 0:
     MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "SpatialLauncher", MB_ICONWARNING)
   if paramCount() > 0 and paramStr(1) == "--show": showOverlay()  # Test/Debug
