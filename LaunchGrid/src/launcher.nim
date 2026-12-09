@@ -147,7 +147,7 @@ proc showOverlay() =
   ShowWindow(hwnd, SW_SHOW)
   grabFocus()
   wasDown = true   # laufender Klick (z.B. Maus-Trigger) zählt nicht als Außenklick
-  SetTimer(hwnd, 4, 40, nil)
+  SetTimer(hwnd, 4, 100, nil)
   InvalidateRect(hwnd, nil, FALSE)
 
 proc setPage(p: int) =
