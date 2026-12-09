@@ -107,6 +107,7 @@ var
   keepUntil: DWORD   # Multi-Start: bis dahin Fokusverlust ignorieren und Fokus zurückholen
   inMenu: bool       # Kontextmenü offen: Fokusverlust ignorieren
   hook: HHOOK
+  lastMove: LPARAM
   wasDown: bool      # Außenklick-Wache: Maustaste war beim letzten Tick schon gedrückt
 
 proc grabFocus() =
@@ -467,7 +468,10 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     if i >= 0 and cfg.pages[page].tiles[i].path.len > 0:
       setFocus i
       tileMenu i
-  of WM_MOUSEMOVE: setFocus hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+  of WM_MOUSEMOVE:   # nur echte Bewegung: synthetische Moves (Fenster unter ruhender Maus) würden den Tastaturfokus zurücksetzen
+    if lp != lastMove:
+      lastMove = lp
+      setFocus hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
   of WM_LBUTTONUP, WM_MBUTTONUP:   # Mitte: Overlay bleibt offen; Strg+Klick: als Admin
     let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
     if i >= 0: launch(i, msg == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
