@@ -1,0 +1,85 @@
+## config.json: Laden/Speichern, Standardwerte, Hotkey-Parser (ohne Win32-Abhängigkeit).
+import std/[json, os, strutils]
+
+type
+  Tile* = object
+    name*, path*, args*, dir*: string
+    admin*: bool
+  Page* = object
+    name*: string
+    tiles*: array[9, Tile]
+  Config* = object
+    hotkey*: string
+    openAtCursor*, numpad*, mouseTrigger*: bool
+    pages*: seq[Page]   # 1..4
+
+proc page(name: string, t: openArray[(string, string)]): Page =
+  result.name = name
+  for i, (n, p) in t: result.tiles[i] = Tile(name: n, path: p)
+
+proc defaultConfig*(): Config =
+  Config(hotkey: "Win+Space", pages: @[
+    page("Alltag", {"Explorer": "explorer.exe", "Notepad": "notepad.exe", "Rechner": "calc.exe",
+      "Terminal": "wt.exe", "Einstellungen": "ms-settings:", "Paint": "mspaint.exe",
+      "Taskmanager": "taskmgr.exe", "Dienste": "services.msc", "Systeminfo": "msinfo32.exe"}),
+    page("Dev", {"Eingabeaufforderung": "cmd.exe", "PowerShell": "powershell.exe", "Registry": "regedit.exe"}),
+    page("System", {"Geräte-Manager": "devmgmt.msc", "Datenträger": "diskmgmt.msc", "Ereignisse": "eventvwr.msc"})])
+
+proc toJson*(c: Config): JsonNode =
+  result = %*{"hotkey": c.hotkey, "open_at_cursor": c.openAtCursor, "mouse_trigger": c.mouseTrigger,
+              "keys": (if c.numpad: "numpad" else: "qwertz"), "pages": []}
+  for p in c.pages:
+    var tiles = newJArray()
+    for t in p.tiles:
+      var o = newJObject()
+      if t.path.len > 0:
+        o["name"] = %t.name; o["path"] = %t.path
+        if t.args.len > 0: o["args"] = %t.args
+        if t.dir.len > 0: o["dir"] = %t.dir
+        if t.admin: o["admin"] = %true
+      tiles.add o
+    result["pages"].add %*{"name": p.name, "tiles": tiles}
+
+proc fromJson*(n: JsonNode): Config =
+  result = Config(hotkey: n{"hotkey"}.getStr("Win+Space"), openAtCursor: n{"open_at_cursor"}.getBool(false), mouseTrigger: n{"mouse_trigger"}.getBool(false),
+                  numpad: n{"keys"}.getStr("qwertz") == "numpad")
+  for p in n{"pages"}.getElems:
+    if result.pages.len == 4: break
+    var pg = Page(name: p{"name"}.getStr)
+    for i, t in p{"tiles"}.getElems:
+      if i > 8: break
+      pg.tiles[i] = Tile(name: t{"name"}.getStr, path: t{"path"}.getStr, args: t{"args"}.getStr,
+                         dir: t{"dir"}.getStr, admin: t{"admin"}.getBool)
+    result.pages.add pg
+  if result.pages.len == 0: result.pages = defaultConfig().pages
+
+proc saveConfig*(c: Config, path: string) = writeFile(path, c.toJson.pretty & "\n")
+
+proc loadConfig*(path: string): Config =
+  ## Fehlt die Datei, wird die Beispiel-Konfiguration angelegt. Eine kaputte Datei
+  ## wird NICHT überschrieben (Nutzerdaten), es gelten die Standardwerte.
+  if not fileExists(path):
+    result = defaultConfig()
+    try: saveConfig(result, path) except IOError: discard  # z.B. Programme-Ordner ohne Schreibrecht
+    return
+  try: fromJson(parseFile(path))
+  except CatchableError: defaultConfig()
+
+proc parseHotkey*(s: string): tuple[ok: bool, mods, vk: int] =
+  ## "Win+Space", "Ctrl+Shift+F5", "Win+Q" -> Win32-Modifier (1=Alt 2=Ctrl 4=Shift 8=Win) + VK.
+  let parts = s.split('+')
+  for i, raw in parts:
+    let p = raw.strip.toLowerAscii
+    if i < parts.high:
+      case p
+      of "alt": result.mods = result.mods or 1
+      of "ctrl", "strg": result.mods = result.mods or 2
+      of "shift", "umschalt": result.mods = result.mods or 4
+      of "win": result.mods = result.mods or 8
+      else: return
+    elif p == "space" or p == "leertaste": result.vk = 0x20
+    elif p.len == 1 and p[0] in {'a'..'z', '0'..'9'}: result.vk = ord(p[0].toUpperAscii)
+    elif p.len in 2..3 and p[0] == 'f' and p[1..^1].allCharsInSet(Digits) and parseInt(p[1..^1]) in 1..12:
+      result.vk = 0x70 + parseInt(p[1..^1]) - 1
+    else: return
+  result.ok = result.mods != 0 and result.vk != 0

@@ -1,0 +1,4 @@
+*.exe
+nimcache/
+# lokale Nutzerkonfiguration, wird beim ersten Start erzeugt
+config.json

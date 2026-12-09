@@ -1,0 +1,6 @@
+switch("define", "release")
+switch("opt", "size")
+switch("define", "strip")
+switch("passL", "-s")
+switch("threads", "off")
+if projectName() == "launcher": switch("app", "gui")
