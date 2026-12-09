@@ -35,6 +35,7 @@ Jede Kachel zeigt oben links ihre **Starttaste**.
 | **Tab** / **Umschalt+Tab** / **Leertaste** | Nächste / vorherige Seite |
 | **1** – **4** | Direkt zu Seite 1–4 (nicht im Ziffernblock-Modus, dort sind Ziffern Kacheltasten) |
 | **F2** | Einstellungen öffnen |
+| **?** oder **F1** | Tastenübersicht ein-/ausblenden (Esc oder Klick schließt sie) |
 | **Esc** | Schließen |
 
 Tastenbelegung je nach Raster (die ersten Spalten der Zeilen):
@@ -58,17 +59,21 @@ YXCVBN
 | Mittelklick | Starten, Overlay bleibt offen |
 | Strg + Klick | Als Administrator starten |
 | Mausrad | Seite wechseln |
-| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Dateipfad im Explorer öffnen*, *Kachel leeren* |
+| Kachel auf andere Kachel ziehen | Kacheln tauschen (auf eine leere Kachel = verschieben) |
+| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Dateipfad im Explorer öffnen*, *Kachel bearbeiten …*, *Kachel leeren* |
+| Rechtsklick auf leere Kachel | *Kachel anlegen …* |
 
 ## 5. Kacheln belegen (Drag & Drop)
 
-`.exe` oder `.lnk` (Verknüpfung) aus dem Explorer auf eine Kachel ziehen. Sie wird sofort gespeichert. Bei `.lnk` werden Ziel, Argumente und Arbeitsverzeichnis übernommen. Das Icon wird automatisch in hoher Auflösung geladen. Andere Dateitypen werden abgelehnt (Signalton).
+Dateien oder Ordner aus dem Explorer auf eine Kachel ziehen (`.exe`, `.lnk`, `.bat`, `.url`, Dokumente, Ordner …). Die Kachel wird sofort gespeichert. Bei `.lnk` werden Ziel, Argumente und Arbeitsverzeichnis übernommen. Das Icon wird automatisch in hoher Auflösung geladen.
+
+**Kachel bearbeiten:** Rechtsklick → *Kachel bearbeiten …* (oder *Kachel anlegen …* auf einer leeren Kachel) öffnet ein Fenster mit Name, Ziel (Datei, Ordner oder Adresse wie `https://…`), Argumente, Arbeitsverzeichnis und „Als Administrator“. Enter = OK, Esc = Abbrechen; ein leeres Ziel leert die Kachel.
 
 Hinweis: Läuft der Explorer als Administrator, funktioniert das Ziehen ebenfalls.
 
 ## 6. Seiten
 
-Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeigen die aktuelle Seite. Namen und Inhalte der Seiten pflegst du in `config.json` (siehe 8).
+Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeigen die aktuelle Seite, links daneben steht ihr Name. Namen und Inhalte der Seiten pflegst du in `config.json` (siehe 8).
 
 ## 7. Einstellungen
 
@@ -77,10 +82,12 @@ Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeig
 | Bereich | Option |
 |---|---|
 | Raster & Geometrie | Matrix-Layout (3×3, 4×3, 5×3, 6×2), Kachelgröße (80–200 px), Abstand (0–32 px) |
-| Darstellung & Fokus | Transparenz, Beschriftungen einblenden, Starttasten einblenden, Akzentfarbe (Blau, Cyan, Amber, Slate) |
-| Bedienung & Hotkeys | Globaler Hotkey (Feld anklicken, Kombination drücken; mind. ein Modifier), Einzeltasten-Start, Maus-Daumentaste, Ziffernblock-Tasten |
+| Darstellung & Fokus | Glas-Effekt (Blur), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow, Akzentfarbe (Blau, Cyan, Amber, Slate) |
+| Bedienung & Hotkeys | Globaler Hotkey (Feld anklicken, Kombination drücken; mind. ein Modifier), Einzeltasten-Start, Maus-Daumentaste, Ziffernblock-Tasten, Mit Windows starten (Autostart) |
 
 **Standard zurücksetzen** setzt nur die Einstellungen zurück; deine Kacheln bleiben erhalten.
+
+Auf kleinen Bildschirmen oder bei hoher Skalierung wird der Dialog automatisch verkleinert.
 
 Der Hotkey-Aufnehmer erkennt Leertaste, Buchstaben, Ziffern und F1–F12. Kombinationen, die Windows selbst abfängt (z. B. viele mit Win), kommen nicht an – diese trägst du direkt in `config.json` ein.
 
@@ -98,6 +105,8 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
   "hide_labels": false,
   "hide_keys": false,
   "translucent": true,
+  "glow": true,
+  "autostart": false,
   "quick_launch": true,
   "accent": "blue",
   "tile_w": 112, "tile_h": 104, "gap": 10,
@@ -114,6 +123,7 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
 - **hotkey:** Modifier `Alt`, `Ctrl`/`Strg`, `Shift`/`Umschalt`, `Win` plus `Space`, `A`–`Z`, `0`–`9` oder `F1`–`F12`, z. B. `Ctrl+Alt+F9`.
 - **mouse_trigger:** `true` aktiviert die Maus-Daumentaste (XButton1) zum Öffnen/Schließen.
 - **open_at_cursor:** Overlay erscheint am Mauszeiger statt in der Bildschirmmitte.
+- **translucent:** Glas-Effekt (Blur) hinter dem Popup. **glow:** Schein um die fokussierte Kachel. **autostart:** Start mit Windows (Eintrag unter `HKCU\…\Run`; ausgeschaltet wird er nur über den Einstellungsdialog entfernt).
 - **keys:** `qwertz` oder `numpad`.
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
 - **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
@@ -136,6 +146,5 @@ Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *N
 
 ## 11. Bekannte Grenzen
 
-- Kein echter Blur-Effekt („Transparenz“ macht das Fenster nur leicht durchscheinend).
-- Kein Hilfe-Overlay (`?`) mit Tastenübersicht.
-- Das Tray-Icon ist das Standardsymbol und verschwindet nach einem Explorer-Neustart bis zum nächsten Start des Launchers.
+- Der Blur nutzt eine undokumentierte Windows-Schnittstelle; sollte er nach einem Windows-Update ausfallen, den Glas-Effekt ausschalten.
+- Kachel-Editor und Dialog sind nicht DPI-nachgeführt, wenn du sie auf einen Monitor mit anderer Skalierung ziehst.

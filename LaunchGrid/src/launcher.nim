@@ -4,7 +4,7 @@ import winim/lean
 import winim/inc/shellapi
 import std/os
 import std/[strutils, tables]
-import layout, config, d2d, settings
+import layout, config, d2d, settings, tiledit
 
 const
   WmToggle = WM_APP + 2   # später vom WH_MOUSE_LL-Hook gepostet
@@ -24,12 +24,15 @@ const
   CTile = 0x232730
   CHover = 0x2E3440
   CText = 0xECEFF4
+  CMuted = 0x8F98A8
   Palette = [0x5E81AC, 0x88C0D0, 0xA3BE8C, 0xEBCB8B, 0xD08770, 0xB48EAD, 0xBF616A, 0x81A1C1, 0x8FBCBB]
 
 
 var
   hwnd: HWND
-  rt, brush, fmtName, fmtBadge, fmtInit: pointer
+  rt, brush, fmtName, fmtBadge, fmtInit, fmtLeft: pointer
+  showHelp: bool     # Tastenübersicht über den Kacheln
+  dragFrom = -1      # Kachel, auf der die linke Maustaste gedrückt wurde (Klick oder Umsortieren)
   cAccent = 0x5E81AC   # Akzentfarbe aus cfg.accent (applyConfig)
   curDpi = 96
   page = 0
@@ -38,30 +41,33 @@ var
   grid = DefaultGrid   # aus cfg abgeleitet (applyConfig)
   cfgPath: string
   hotkeyOk = true
+  blurOn: bool       # Acrylic-Blur hinter dem Fenster (= Einstellung "Transparenz")
 
 proc keys(): string = keyChars(grid, cfg.numpad)
 
 proc makeTarget() =
   if rt != nil: return
   let (w, h) = winSize(grid, curDpi)
-  (rt, brush) = makeHwndTarget(hwnd, w, h)
+  (rt, brush) = makeHwndTarget(hwnd, w, h, blurOn)
 
 proc makeFormats() =
-  release fmtName; release fmtBadge; release fmtInit
+  release fmtName; release fmtBadge; release fmtInit; release fmtLeft
   fmtName = makeFmt(float32 sc(12, curDpi), 400, true)
   fmtBadge = makeFmt(float32 sc(10, curDpi), 600, true)
   fmtInit = makeFmt(float32 sc(22, curDpi), 600, true)
+  fmtLeft = makeFmt(float32 sc(12, curDpi), 400, true, 0)
 
 proc paint() =
   makeTarget()
   if fmtName == nil: makeFormats()
-  if rt == nil or fmtName == nil or fmtBadge == nil or fmtInit == nil: return
+  if rt == nil or fmtName == nil or fmtBadge == nil or fmtInit == nil or fmtLeft == nil: return
   let dpi = curDpi
   template s(v: int): float32 = float32 sc(v, dpi)
   proc fill(c: int, a = 1'f32) =
     var cc = col(c, a)
     setColor(brush, cc)
-  var bg = col(CBg)
+  var bg = col(CBg, if blurOn: 0'f32 else: 1'f32)   # Blur: Hintergrund durchsichtig, Kacheln leicht deckend
+  let ta = if blurOn: 0.82'f32 else: 1'f32
   beginDraw(rt)
   clear(rt, bg)
   for i in 0 ..< grid.slots:
@@ -69,7 +75,7 @@ proc paint() =
     let name = cfg.pages[page].tiles[i].name
     let (L, T, R, B) = (float32 r.l, float32 r.t, float32 r.r, float32 r.b)
     var rr = RRect(rc: RectF(l: L, t: T, r: R, b: B), rx: s(8), ry: s(8))
-    fill(if i == focus: CHover else: CTile)
+    fill(if i == focus: CHover else: CTile, ta)
     fillRR(rt, rr, brush)
     if i == focus:
       rr.rc = RectF(l: rr.rc.l + 0.5, t: rr.rc.t + 0.5, r: rr.rc.r - 0.5, b: rr.rc.b - 0.5)
@@ -92,6 +98,12 @@ proc paint() =
     if cfg.hideLabels: continue
     var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
     fill(CText); drawText(rt, ellipsize(name), fmtName, tr, brush)
+  if cfg.glow and focus in 0 ..< grid.slots:   # weicher Akzent-Schein um die fokussierte Kachel
+    let r = tileRect(grid, focus, dpi)
+    for k in 1 .. 3:
+      let e = s(2 * k)
+      var g = RRect(rc: RectF(l: float32(r.l) - e, t: float32(r.t) - e, r: float32(r.r) + e, b: float32(r.b) + e), rx: s(8) + e, ry: s(8) + e)
+      fill(cAccent, 0.32 / float32 k); drawRR(rt, g, brush, s(2))
   # Seiten-Indikator
   let (w, h) = winSize(grid, dpi)
   let n = cfg.pages.len
@@ -99,6 +111,14 @@ proc paint() =
   for k in 0 ..< n:
     fill(if k == page: cAccent else: CHover)
     fillEllipse(rt, float32(w) / 2 + (float32(k) - float32(n - 1) / 2) * s(14), cy, s(3), brush)
+  block:
+    var nr = RectF(l: s(16), t: cy - s(10), r: float32(w) / 2 - s(30), b: cy + s(10))
+    fill(CMuted); drawText(rt, ellipsize(cfg.pages[page].name, 10), fmtLeft, nr, brush)
+    if showHelp:
+      var hp = RRect(rc: RectF(l: s(8), t: s(8), r: float32(w) - s(8), b: float32(h) - s(8)), rx: s(12), ry: s(12))
+      fill(CBg, 0.97); fillRR(rt, hp, brush)
+      var tr = RectF(l: s(28), t: s(16), r: float32(w) - s(20), b: float32(h) - s(16))
+      fill(CText); drawText(rt, "Tastenkürzel\n\nTaste der Kachel – starten\nUmschalt + Taste – starten, offen lassen\nStrg + Taste – als Administrator\nPfeile, Enter – Fokus, starten\nTab, 1–4 – Seite wechseln\nF2 – Einstellungen\nRechtsklick – Kachel bearbeiten\nZiehen – Kacheln tauschen\n? oder F1 – diese Hilfe\nEsc – schließen", fmtLeft, tr, brush)
   if endDraw(rt) == RecreateTarget:
     clearIcons()   # Bitmaps gehören zum Target
     release brush; release rt
@@ -162,6 +182,7 @@ proc showOverlay() =
   SetWindowPos(hwnd, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
   SetWindowRgn(hwnd, CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32 sc(20, curDpi), int32 sc(20, curDpi)), TRUE)
   if rt != nil: resizeRT(rt, w, h)
+  showHelp = false
   ShowWindow(hwnd, SW_SHOW)
   grabFocus()
   wasDown = true   # laufender Klick (z.B. Maus-Trigger) zählt nicht als Außenklick
@@ -205,7 +226,7 @@ proc resolveLnk(lnk: string): Tile =
 
 proc findOnPath(p: string): string =
   ## Vollständiger Pfad auch für "notepad.exe" & Co. (PATH/System32); "" wenn nicht gefunden.
-  if fileExists(p): return p
+  if fileExists(p) or dirExists(p): return p
   let w = newWideCString(p)
   var b: array[520, WCHAR]
   if SearchPathW(nil, cast[LPCWSTR](unsafeAddr w[0]), nil, 520, cast[LPWSTR](addr b[0]), nil) > 0: wstr b else: ""
@@ -360,6 +381,36 @@ proc applyHook() =
   elif not cfg.mouseTrigger and hook != 0:
     UnhookWindowsHookEx(hook); hook = 0
 
+type
+  AccentPolicy = object
+    state, flags, color, anim: int32
+  WinCompAttr = object
+    attr: int32
+    data: pointer
+    size: csize_t
+
+proc setWca(h: HWND, d: ptr WinCompAttr): WINBOOL {.stdcall, dynlib: "user32", importc: "SetWindowCompositionAttribute".}
+
+proc setBlur(on: bool) =
+  ## Acrylic-Blur (undokumentierte API, Win10+): Fenster ohne WS_EX_LAYERED, Zeichenfläche mit Alpha.
+  blurOn = on
+  var ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+  ex = if on: ex and not LONG_PTR WS_EX_LAYERED else: ex or LONG_PTR WS_EX_LAYERED
+  SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex)
+  if not on: SetLayeredWindowAttributes(hwnd, 0, 255, LWA_ALPHA)
+  var ap = AccentPolicy(state: if on: 4 else: 0, color: cast[int32](0xB0181A1F'u32))   # AABBGGRR
+  var d = WinCompAttr(attr: 19, data: addr ap, size: csize_t sizeof(ap))   # WCA_ACCENT_POLICY
+  discard setWca(hwnd, addr d)
+
+proc setAutostart(on: bool) =
+  var k: HKEY
+  if RegOpenKeyExW(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_SET_VALUE, addr k) != 0: return
+  if on:
+    let v = newWideCString("\"" & getAppFilename() & "\"")
+    discard RegSetValueExW(k, "SpatialLauncher", 0, REG_SZ, cast[ptr BYTE](unsafeAddr v[0]), DWORD((v.len + 1) * 2))
+  else: discard RegDeleteValueW(k, "SpatialLauncher")
+  RegCloseKey(k)
+
 proc applyConfig() =
   grid = Grid(cols: cfg.cols, rows: cfg.rows, tw: cfg.tileW, th: cfg.tileH, gap: cfg.gap)
   focus = 0   # Slot-Anzahl kann sich geändert haben
@@ -368,9 +419,11 @@ proc applyConfig() =
     of "amber": 0xF5A524
     of "slate": 0x7B88A1
     else: 0x5E81AC)
-  SetLayeredWindowAttributes(hwnd, 0, if cfg.translucent: 235 else: 255, LWA_ALPHA)
+  setBlur(cfg.translucent)
+  if cfg.autostart: setAutostart(true)   # Pfad aktuell halten, falls die exe verschoben wurde
   applyHotkey(); applyHook()
-  clearIcons(); preloadIcons()
+  clearIcons(); release brush; release rt   # Render-Target neu (Alpha-Format hängt am Blur)
+  preloadIcons()
   InvalidateRect(hwnd, nil, FALSE)
 
 proc reloadConfig() =
@@ -386,17 +439,28 @@ proc saveCfg() =
 proc onSettingsSave(c: Config) =
   ## Einstellungen übernehmen; die Kacheln (pages) kommen aus dem laufenden Stand, nicht aus der Dialog-Kopie.
   let pages = cfg.pages
+  if cfg.autostart and not c.autostart: setAutostart(false)   # nur bei bewusster Änderung (kein fremder Run-Eintrag wird beim Start gelöscht)
   cfg = c
   cfg.pages = pages
   saveCfg()
   applyConfig()
 
+var editSlot, editPage: int
+
+proc onTileEdited(t: Tile) =
+  cfg.pages[editPage].tiles[editSlot] = t
+  saveCfg()
+  InvalidateRect(hwnd, nil, FALSE)
+
 proc tileMenu(i: int) =
   let t = cfg.pages[page].tiles[i]
   let m = CreatePopupMenu()
-  AppendMenuW(m, MF_STRING, 201, "Als Administrator starten")
-  AppendMenuW(m, MF_STRING, 202, "Dateipfad im Explorer öffnen")
-  AppendMenuW(m, MF_STRING, 203, "Kachel leeren")
+  let empty = t.path.len == 0
+  if not empty:
+    AppendMenuW(m, MF_STRING, 201, "Als Administrator starten")
+    AppendMenuW(m, MF_STRING, 202, "Dateipfad im Explorer öffnen")
+  AppendMenuW(m, MF_STRING, 204, if empty: "Kachel anlegen …" else: "Kachel bearbeiten …")
+  if not empty: AppendMenuW(m, MF_STRING, 203, "Kachel leeren")
   var pt: POINT
   GetCursorPos(addr pt)
   inMenu = true   # Menü darf den Fokusverlust-Hide nicht auslösen
@@ -413,6 +477,10 @@ proc tileMenu(i: int) =
     p = findOnPath(p)
     hideOverlay()
     if p.len == 0 or not shellRun("open", "explorer.exe", "/select,\"" & p & "\"", ""): MessageBeep(MB_ICONERROR)
+  of 204:
+    hideOverlay()
+    (editSlot, editPage) = (i, page)
+    openTileEdit(t, onTileEdited)
   of 203:
     cfg.pages[page].tiles[i] = Tile()
     saveCfg()
@@ -484,10 +552,11 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     let n = DragQueryFileW(hd, 0, cast[LPWSTR](addr b[0]), 520)
     DragFinish(hd)
     let f = wstr b
-    let (_, base, ext) = f.splitFile
+    let (dir0, base0, ext) = f.splitFile
+    let base = if base0.len > 0: base0 else: dir0.lastPathPart   # Ordner/Laufwerk
     let slot = hitTest(grid, int pt.x, int pt.y, curDpi)
     KillTimer(h, 2); KillTimer(h, 3)
-    if n == 0 or slot < 0 or ext.toLowerAscii notin [".exe", ".lnk"]: MessageBeep(MB_ICONERROR)
+    if n == 0 or slot < 0 or not (fileExists(f) or dirExists(f)): MessageBeep(MB_ICONERROR)
     else:
       var t = Tile(name: base, path: f)
       if ext.toLowerAscii == ".lnk":
@@ -499,17 +568,33 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     grabFocus()   # Overlay nach dem Drop sichtbar und bedienbar lassen
   of WM_RBUTTONUP:
     let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
-    if i >= 0 and cfg.pages[page].tiles[i].path.len > 0:
+    if i >= 0:
       setFocus i
       tileMenu i
   of WM_MOUSEMOVE:   # nur echte Bewegung: synthetische Moves (Fenster unter ruhender Maus) würden den Tastaturfokus zurücksetzen
     if lp != lastMove:
       lastMove = lp
       setFocus hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+  of WM_LBUTTONDOWN:
+    if showHelp: (showHelp = false; InvalidateRect(h, nil, FALSE))
+    else:
+      dragFrom = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+      discard SetCapture(h)   # Loslassen außerhalb der Kachel (Umsortieren) weiter mitbekommen
+  of WM_CAPTURECHANGED: dragFrom = -1
   of WM_LBUTTONUP, WM_MBUTTONUP:   # Mitte: Overlay bleibt offen; Strg+Klick: als Admin
     let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
-    if i >= 0: launch(i, msg == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
+    let down = dragFrom
+    if msg == WM_LBUTTONUP: (dragFrom = -1; ReleaseCapture())
+    if i >= 0:
+      if msg == WM_MBUTTONUP or down == i: launch(i, msg == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
+      elif down >= 0:   # Kachel auf eine andere ziehen: tauschen (auch auf leere = verschieben)
+        swap(cfg.pages[page].tiles[down], cfg.pages[page].tiles[i])
+        focus = i
+        saveCfg()
+        InvalidateRect(h, nil, FALSE)
   of WM_MOUSEWHEEL: setPage(page + (if GET_WHEEL_DELTA_WPARAM(wp) > 0: -1 else: 1))
+  of WM_CHAR:
+    if wp == ord('?'): (showHelp = not showHelp; InvalidateRect(h, nil, FALSE))
   of WM_KEYDOWN:
     let shift = GetKeyState(VK_SHIFT) < 0
     let ctrl = GetKeyState(VK_CONTROL) < 0
@@ -521,7 +606,8 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
       if cfg.quickLaunch: launch(slot, shift, ctrl)   # sonst nur fokussieren, Enter startet
       return 0
     case ch
-    of VK_ESCAPE: hideOverlay()
+    of VK_ESCAPE: (if showHelp: (showHelp = false; InvalidateRect(h, nil, FALSE)) else: hideOverlay())
+    of VK_F1: (showHelp = not showHelp; InvalidateRect(h, nil, FALSE))
     of VK_F2: (hideOverlay(); openSettings(cfg, onSettingsSave))
     of VK_RETURN: launch(focus, shift, ctrl)
     of VK_TAB: setPage(page + (if shift: -1 else: 1))
@@ -535,6 +621,20 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   of WM_DESTROY: PostQuitMessage(0)
   else: return DefWindowProcW(h, msg, wp, lp)
   0
+
+proc makeAppIcon(): HICON =
+  ## 32x32-Icon zur Laufzeit: 3x3-Kachelraster, Mitte in Cyan (spart eine Resource-Datei).
+  const N = 32
+  var px: array[N * N, uint32]
+  for y in 0 ..< N:
+    for x in 0 ..< N:
+      let (cx, cy, ix, iy) = (x div 11, y div 11, x mod 11, y mod 11)
+      if cx > 2 or cy > 2 or ix > 8 or iy > 8: continue
+      if ix in [0, 8] and iy in [0, 8]: continue   # Ecken abrunden
+      px[y * N + x] = if cx == 1 and cy == 1: 0xFF3DD6F5'u32 else: 0xFFB8C4D9'u32
+  var ii = ICONINFO(fIcon: TRUE, hbmColor: CreateBitmap(N, N, 1, 32, addr px[0]), hbmMask: CreateBitmap(N, N, 1, 1, nil))
+  result = CreateIconIndirect(addr ii)
+  DeleteObject(ii.hbmColor); DeleteObject(ii.hbmMask)
 
 proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   if msg == wmTaskbar:   # Explorer neu gestartet: Tray-Icon neu anlegen
@@ -569,7 +669,7 @@ proc main() =
   applyConfig()
   nid = NOTIFYICONDATAW(cbSize: DWORD sizeof(NOTIFYICONDATAW), hWnd: hwnd, uID: 1,
     uFlags: NIF_MESSAGE or NIF_ICON or NIF_TIP, uCallbackMessage: WmTray,
-    hIcon: LoadIconW(0, IDI_APPLICATION))
+    hIcon: makeAppIcon())
   for i, c in "SpatialLauncher": nid.szTip[i] = WCHAR c
   Shell_NotifyIconW(NIM_ADD, addr nid)
   SetTimer(hwnd, 5, 300_000, nil)
@@ -579,7 +679,7 @@ proc main() =
   if paramCount() > 0 and paramStr(1) == "--show": showOverlay()  # Test/Debug
   var m: MSG
   while GetMessageW(addr m, 0, 0, 0) > 0:
-    TranslateMessage(addr m); DispatchMessageW(addr m)
+    if not handleMsg(m): (TranslateMessage(addr m); DispatchMessageW(addr m))
   Shell_NotifyIconW(NIM_DELETE, addr nid)
   CloseHandle(mtx)
 

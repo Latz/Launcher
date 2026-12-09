@@ -24,11 +24,13 @@ const
   IdAlpha = 30
   IdHide = 31
   IdKeys = 32
+  IdGlow = 33
   IdAccent = 40    # 40..43
   IdHotkey = 50
   IdQuick = 51
   IdMouse = 52
   IdNumpad = 53
+  IdAuto = 54
   IdReset = 60
   IdSave = 61
   AccentNames = ["Blau", "Cyan", "Amber", "Slate"]
@@ -95,9 +97,10 @@ proc build(): (seq[Widget], float32) =
   row "Abstand (Gap)"; stepper(IdGap, $draft.gap & " px"); endRow()
   y += 2
   section "DARSTELLUNG & FOKUS"
-  row "Transparenz"; toggle(IdAlpha, draft.translucent); endRow()
+  row "Glas-Effekt (Blur)"; toggle(IdAlpha, draft.translucent); endRow()
   row "Beschriftungen einblenden"; toggle(IdHide, not draft.hideLabels); endRow()
   row "Starttasten einblenden"; toggle(IdKeys, not draft.hideKeys); endRow()
+  row "Fokus-Glow"; toggle(IdGlow, draft.glow); endRow()
   sel = Accents.find(draft.accent)
   row "Akzentfarbe"; seg(AccentNames, 56, IdAccent, sel); endRow()
   y += 2
@@ -108,6 +111,7 @@ proc build(): (seq[Widget], float32) =
   row "Einzeltasten-Start"; toggle(IdQuick, draft.quickLaunch); endRow()
   row "Maus-Daumentaste (XButton1)"; toggle(IdMouse, draft.mouseTrigger); endRow()
   row "Ziffernblock-Tasten (nur 3×3)"; toggle(IdNumpad, draft.numpad); endRow()
+  row "Mit Windows starten"; toggle(IdAuto, draft.autostart); endRow()
   y += 2
   add kLine, rf(0, y, BaseW, 1)
   y += 10
@@ -208,6 +212,8 @@ proc activate(id: int) =
   of IdAlpha: draft.translucent = not draft.translucent
   of IdHide: draft.hideLabels = not draft.hideLabels
   of IdKeys: draft.hideKeys = not draft.hideKeys
+  of IdGlow: draft.glow = not draft.glow
+  of IdAuto: draft.autostart = not draft.autostart
   of IdAccent .. IdAccent + 3: draft.accent = Accents[id - IdAccent]
   of IdHotkey: capturing = not capturing
   of IdQuick: draft.quickLaunch = not draft.quickLaunch
@@ -280,8 +286,10 @@ proc openSettings*(cur: Config, onSave: proc(c: Config) {.nimcall.}) =
   var dx, dy: UINT
   if getDpiMon(mon, 0, addr dx, addr dy) < 0: dx = 96
   scale = float32(dx) / 96
-  makeFonts()
   let (_, totalH) = build()
+  let avail = float32(mi.rcWork.bottom - mi.rcWork.top) - 24
+  if totalH * scale > avail: scale = avail / totalH   # kleiner Bildschirm / hohe Skalierung: Dialog verkleinern statt abschneiden
+  makeFonts()
   let w = int(BaseW * scale)
   let h = int(totalH * scale)
   let wa = mi.rcWork

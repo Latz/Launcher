@@ -94,9 +94,9 @@ proc initGfx*(): bool =
   var g2 = guid(0xb859ee5a'i32, 0xd838, 0x4b5b, [0xa2'u8, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48])
   d2d1CreateFactory(0, addr g1, nil, addr d2dF) >= 0 and dwriteCreateFactory(0, addr g2, addr dwF) >= 0
 
-proc makeHwndTarget*(hwnd: HWND, w, h: int): (pointer, pointer) =
+proc makeHwndTarget*(hwnd: HWND, w, h: int, alpha = false): (pointer, pointer) =
   ## HwndRenderTarget (96 DPI, wir skalieren selbst in Pixeln) + eine wiederverwendbare Pinsel-Instanz.
-  var p = RTProps(dx: 96, dy: 96)
+  var p = RTProps(dx: 96, dy: 96, fmt: (if alpha: 87 else: 0), alpha: (if alpha: 1 else: 0))   # 87 = B8G8R8A8, 1 = premultiplied
   var hp = HwProps(hwnd: hwnd, w: uint32 w, h: uint32 h)
   var rt, brush: pointer
   discard cast[proc(t: pointer, p: ptr RTProps, h: ptr HwProps, o: ptr pointer): HRESULT {.stdcall.}](

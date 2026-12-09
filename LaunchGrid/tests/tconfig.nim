@@ -34,6 +34,7 @@ doAssert defaultConfig().toJson["pages"][0]["tiles"].len == 9
 # Darstellung/Verhalten: Defaults, Validierung, Reset behält Kacheln
 doAssert d.translucent and d.quickLaunch and not d.hideLabels and d.accent == "blue"
 let ca = fromJson(parseJson("""{"hide_labels": true, "translucent": false, "quick_launch": false, "accent": "amber"}"""))
+doAssert d.glow and not d.autostart and not fromJson(parseJson("""{"glow": false}""")).glow and fromJson(parseJson("""{"autostart": true}""")).autostart
 doAssert not d.hideKeys and fromJson(parseJson("""{"hide_keys": true}""")).hideKeys
 doAssert ca.hideLabels and not ca.translucent and not ca.quickLaunch and ca.accent == "amber"
 doAssert fromJson(parseJson("""{"accent": "pink"}""")).accent == "blue"
