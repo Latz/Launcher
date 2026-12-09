@@ -33,7 +33,7 @@ Jede Kachel zeigt oben links ihre **Starttaste**.
 | Pfeiltasten | Fokus bewegen (stoppt am Rand) |
 | **Enter** | Fokussierte Kachel starten (Umschalt/Strg wie oben) |
 | **Tab** / **Umschalt+Tab** / **Leertaste** | Nächste / vorherige Seite |
-| **1** – **4** | Direkt zu Seite 1–4 |
+| **1** – **4** | Direkt zu Seite 1–4 (nicht im Ziffernblock-Modus, dort sind Ziffern Kacheltasten) |
 | **F2** | Einstellungen öffnen |
 | **Esc** | Schließen |
 
@@ -112,9 +112,11 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
 ```
 
 - **hotkey:** Modifier `Alt`, `Ctrl`/`Strg`, `Shift`/`Umschalt`, `Win` plus `Space`, `A`–`Z`, `0`–`9` oder `F1`–`F12`, z. B. `Ctrl+Alt+F9`.
+- **mouse_trigger:** `true` aktiviert die Maus-Daumentaste (XButton1) zum Öffnen/Schließen.
 - **open_at_cursor:** Overlay erscheint am Mauszeiger statt in der Bildschirmmitte.
 - **keys:** `qwertz` oder `numpad`.
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
+- **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
 - **Kachel:** `name` (Anzeigename), `path` (exe, `.lnk`, `.msc`, Programmname im PATH oder URI wie `ms-settings:`), optional `args`, `dir`, `admin`. Eine leere Kachel ist `{}`.
 - Ist die Datei fehlerhaft, startet der Launcher mit Standardwerten und überschreibt die kaputte Datei **nicht**, damit du sie reparieren kannst.
 
