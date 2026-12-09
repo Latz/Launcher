@@ -107,6 +107,7 @@ var
   keepUntil: DWORD   # Multi-Start: bis dahin Fokusverlust ignorieren und Fokus zurückholen
   inMenu: bool       # Kontextmenü offen: Fokusverlust ignorieren
   hook: HHOOK
+  wasDown: bool      # Außenklick-Wache: Maustaste war beim letzten Tick schon gedrückt
 
 proc grabFocus() =
   ## Fokus trotz Foreground-Lock per Thread-Input-Anbindung holen (nötig, wenn der Auslöser kein RegisterHotKey ist).
@@ -118,7 +119,7 @@ proc grabFocus() =
 
 proc hideOverlay() =
   keepUntil = 0
-  for id in 1 .. 3: KillTimer(hwnd, UINT_PTR id)   # 1 Fokus-Rückholung, 2 Drag-Wache, 3 Nachfrist
+  for id in 1 .. 4: KillTimer(hwnd, UINT_PTR id)   # 1 Fokus-Rückholung, 2 Drag-Wache, 3 Nachfrist, 4 Außenklick-Wache
   ShowWindow(hwnd, SW_HIDE)
   SetProcessWorkingSetSize(GetCurrentProcess(), SIZE_T(-1), SIZE_T(-1))  # Leerlauf-RAM trimmen
 
@@ -144,6 +145,8 @@ proc showOverlay() =
   if rt != nil: resizeRT(rt, w, h)
   ShowWindow(hwnd, SW_SHOW)
   grabFocus()
+  wasDown = true   # laufender Klick (z.B. Maus-Trigger) zählt nicht als Außenklick
+  SetTimer(hwnd, 4, 40, nil)
   InvalidateRect(hwnd, nil, FALSE)
 
 proc setPage(p: int) =
@@ -429,6 +432,12 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     of 2:
       if GetAsyncKeyState(VK_LBUTTON) >= 0:   # losgelassen; Drop-Nachricht noch abwarten
         KillTimer(h, 2); SetTimer(h, 3, 300, nil)
+    of 4:   # Klick außerhalb: über dieselbe Nachfrist wie beim Drag schließen (Drop auf Kachel bleibt möglich)
+      let down = GetAsyncKeyState(VK_LBUTTON) < 0 or GetAsyncKeyState(VK_RBUTTON) < 0 or GetAsyncKeyState(VK_MBUTTON) < 0
+      var pt: POINT
+      GetCursorPos(addr pt)
+      if down and not wasDown and not inMenu and WindowFromPoint(pt) != h: SetTimer(h, 2, 50, nil)
+      wasDown = down
     else:
       KillTimer(h, 3)
       if GetForegroundWindow() != h: hideOverlay()
