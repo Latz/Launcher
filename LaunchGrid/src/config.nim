@@ -26,7 +26,7 @@ proc page(name: string, t: openArray[(string, string)]): Page =
   for i, (n, p) in t: result.tiles[i] = Tile(name: n, path: p)
 
 proc defaultConfig*(): Config =
-  Config(hotkey: "Win+Space", cols: 3, rows: 3, tileW: 112, tileH: 104, gap: 10,
+  Config(hotkey: "Alt+Space", cols: 3, rows: 3, tileW: 112, tileH: 104, gap: 10,
          translucent: true, quickLaunch: true, accent: "blue", pages: @[
     page("Alltag", {"Explorer": "explorer.exe", "Notepad": "notepad.exe", "Rechner": "calc.exe",
       "Terminal": "wt.exe", "Einstellungen": "ms-settings:", "Paint": "mspaint.exe",

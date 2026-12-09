@@ -36,4 +36,4 @@ doAssert fromJson(parseJson("""{"accent": "pink"}""")).accent == "blue"
 doAssert fromJson(ca.toJson) == ca
 var rs = ca; rs.cols = 5; rs.hotkey = "Ctrl+F1"; rs.pages[0].tiles[0] = Tile(name: "A", path: "a.exe")
 resetSettings(rs)
-doAssert rs.cols == 3 and rs.hotkey == "Win+Space" and rs.accent == "blue" and rs.pages[0].tiles[0].name == "A"
+doAssert rs.cols == 3 and rs.hotkey == "Alt+Space" and rs.accent == "blue" and rs.pages[0].tiles[0].name == "A"
