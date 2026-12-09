@@ -4,20 +4,14 @@ import winim/lean
 import winim/inc/shellapi
 import std/os
 import std/[strutils, tables]
-import layout, config, d2d, settings, tiledit
+import layout, config, d2d, settings, tiledit, shell, icons, hooks
 
 const
-  WmToggle = WM_APP + 2   # später vom WH_MOUSE_LL-Hook gepostet
   WmTray = WM_APP + 1
   IdHotkey = 1
   IdQuit = 100
-proc shGetImageList(i: int32, iid: ptr GUID, o: ptr pointer): HRESULT
-  {.stdcall, dynlib: "shell32", importc: "SHGetImageList".}
 proc msgFilter(h: HWND, m: UINT, a: DWORD, p: pointer): WINBOOL
   {.stdcall, dynlib: "user32", importc: "ChangeWindowMessageFilterEx".}
-
-proc getIcon(path: string): pointer   # Cache, unten
-proc clearIcons()
 
 const
   CBg = 0x181A1F
@@ -90,7 +84,7 @@ proc paint() =
     let cx = (L + R) / 2
     let iy = if cfg.hideLabels: (T + B) / 2 - s(24) else: T + s(14)   # ohne Beschriftung mittig
     var ic = RRect(rc: RectF(l: cx - s(24), t: iy, r: cx + s(24), b: iy + s(48)), rx: s(10), ry: s(10))
-    let ico = getIcon(cfg.pages[page].tiles[i].path)
+    let ico = getIcon(rt, cfg.pages[page].tiles[i].path)
     if ico != nil: drawBitmap(rt, ico, ic.rc)
     else:   # kein Icon auffindbar (z.B. ms-settings:): farbiger Platzhalter mit Anfangsbuchstabe
       fill(Palette[(i + page * 3) mod Palette.len]); fillRR(rt, ic, brush)
@@ -126,7 +120,6 @@ proc paint() =
 var
   keepUntil: DWORD   # Multi-Start: bis dahin Fokusverlust ignorieren und Fokus zurückholen
   inMenu: bool       # Kontextmenü offen: Fokusverlust ignorieren
-  hook: HHOOK
   nid: NOTIFYICONDATAW
   wmTaskbar: UINT
   lastMove: LPARAM
@@ -198,103 +191,6 @@ proc setFocus(i: int) =
     focus = i
     InvalidateRect(hwnd, nil, FALSE)
 
-proc coInit(r: pointer, f: uint32): HRESULT {.stdcall, dynlib: "ole32", importc: "CoInitializeEx".}
-proc coCreate(clsid: ptr GUID, outer: pointer, ctx: uint32, iid: ptr GUID, o: ptr pointer): HRESULT
-  {.stdcall, dynlib: "ole32", importc: "CoCreateInstance".}
-
-proc wstr(b: var array[520, WCHAR]): string = $cast[PWCHAR](addr b[0])
-
-proc resolveLnk(lnk: string): Tile =
-  ## Ziel, Argumente und Arbeitsverzeichnis einer .lnk (IShellLinkW + IPersistFile). path == "" bei Fehler.
-  let z = [0xC0'u8, 0, 0, 0, 0, 0, 0, 0x46]
-  var cls = guid(0x00021401, 0, 0, z)    # CLSID_ShellLink
-  var iSl = guid(0x000214F9, 0, 0, z)    # IID_IShellLinkW
-  var iPf = guid(0x0000010b, 0, 0, z)    # IID_IPersistFile
-  var sl, pf: pointer
-  if coCreate(addr cls, nil, 1, addr iSl, addr sl) < 0: return
-  if cast[proc(t: pointer, i: ptr GUID, o: ptr pointer): HRESULT {.stdcall.}](vt(sl, 0))(sl, addr iPf, addr pf) >= 0:
-    let w = newWideCString(lnk)
-    if cast[proc(t: pointer, f: pointer, m: uint32): HRESULT {.stdcall.}](vt(pf, 5))(pf, unsafeAddr w[0], 0) >= 0:
-      var a, b, c: array[520, WCHAR]
-      type Get = proc(t: pointer, s: pointer, n: int32): HRESULT {.stdcall.}
-      if cast[proc(t: pointer, s: pointer, n: int32, fd: pointer, fl: uint32): HRESULT {.stdcall.}](vt(sl, 3))(sl, addr a, 520, nil, 0) >= 0:
-        result.path = wstr a
-      discard cast[Get](vt(sl, 10))(sl, addr b, 520)   # GetArguments
-      discard cast[Get](vt(sl, 8))(sl, addr c, 520)    # GetWorkingDirectory
-      result.args = wstr b; result.dir = wstr c
-  release pf; release sl
-
-proc findOnPath(p: string): string =
-  ## Vollständiger Pfad auch für "notepad.exe" & Co. (PATH/System32); "" wenn nicht gefunden.
-  if fileExists(p) or dirExists(p): return p
-  let w = newWideCString(p)
-  var b: array[520, WCHAR]
-  if SearchPathW(nil, cast[LPCWSTR](unsafeAddr w[0]), nil, 520, cast[LPWSTR](addr b[0]), nil) > 0: wstr b else: ""
-
-proc isRemote(p: string): bool =
-  p.startsWith("\\\\") or (p.len >= 3 and p[1] == ':' and GetDriveTypeW(newWideCString(p[0 .. 2])) == DRIVE_REMOTE)
-
-proc loadIcon(path: string): pointer =
-  ## 48x48-Icon (SHIL_EXTRALARGE) -> premultiplied ID2D1Bitmap. nil wenn nichts gefunden.
-  var p = path
-  if p.toLowerAscii.endsWith(".lnk") and not isRemote(p):
-    let r = resolveLnk(p)
-    if r.path.len > 0: p = r.path
-  let remote = isRemote(p)   # Netzpfade: kein Plattenzugriff beim Start (Icon nach Endung), sonst hängt er bei Offline-Servern
-  if not remote:
-    p = findOnPath(p)
-    if p.len == 0: return nil
-  let wp = newWideCString(p)
-  var fi: SHFILEINFOW
-  if SHGetFileInfoW(cast[LPCWSTR](unsafeAddr wp[0]), DWORD FILE_ATTRIBUTE_NORMAL, addr fi, UINT sizeof(fi),
-                    UINT(if remote: SHGFI_SYSICONINDEX or SHGFI_USEFILEATTRIBUTES else: SHGFI_SYSICONINDEX)) == 0: return nil
-  var iid = guid(0x46EB5926, 0x582E, 0x4017, [0x9F'u8, 0xDF, 0xE8, 0x99, 0x8D, 0xAA, 0x09, 0x50])  # IID_IImageList
-  var il: pointer
-  var hic: HICON
-  if shGetImageList(2, addr iid, addr il) < 0: return nil
-  discard cast[proc(t: pointer, i: int32, f: uint32, h: ptr HICON): HRESULT {.stdcall.}](vt(il, 10))(il, fi.iIcon, 1, addr hic)
-  release il
-  if hic == 0: return nil
-  var ii: ICONINFO
-  if GetIconInfo(hic, addr ii) != 0:
-    var bm: BITMAP
-    discard GetObjectW(ii.hbmColor, int32 sizeof(BITMAP), addr bm)
-    let (w, h) = (int bm.bmWidth, int bm.bmHeight)
-    if w > 0 and h > 0:
-      var bi: BITMAPINFO
-      bi.bmiHeader.biSize = DWORD sizeof(BITMAPINFOHEADER)
-      bi.bmiHeader.biWidth = LONG w
-      bi.bmiHeader.biHeight = LONG(-h)   # top-down
-      bi.bmiHeader.biPlanes = 1
-      bi.bmiHeader.biBitCount = 32
-      var px = newSeq[uint32](w * h)
-      let dc = GetDC(0)
-      discard GetDIBits(dc, ii.hbmColor, 0, UINT h, addr px[0], addr bi, DIB_RGB_COLORS)
-      discard ReleaseDC(0, dc)
-      var anyAlpha = false
-      for v in px:
-        if v shr 24 != 0: (anyAlpha = true; break)
-      for v in px.mitems:   # straight -> premultiplied; Icons ohne Alphakanal: voll deckend (shortcut: Maske ignoriert)
-        let a = if anyAlpha: v shr 24 else: 255'u32
-        v = (a shl 24) or ((((v shr 16) and 255) * a div 255) shl 16) or
-            ((((v shr 8) and 255) * a div 255) shl 8) or ((v and 255) * a div 255)
-      var bp = BmpProps(fmt: 87, alpha: 1, dx: 96, dy: 96)   # B8G8R8A8_UNORM, premultiplied
-      discard cast[proc(t: pointer, s: SizeU, d: pointer, pitch: uint32, p: ptr BmpProps, o: ptr pointer): HRESULT {.stdcall.}](
-        vt(rt, 4))(rt, SizeU(w: uint32 w, h: uint32 h), addr px[0], uint32(w * 4), addr bp, addr result)
-    discard DeleteObject(ii.hbmColor); discard DeleteObject(ii.hbmMask)
-  discard DestroyIcon(hic)
-
-var iconCache: Table[string, pointer]   # Pfad -> ID2D1Bitmap (nil = kein Icon)
-
-proc clearIcons() =
-  for v in iconCache.mvalues: release v
-  iconCache.clear()
-
-proc getIcon(path: string): pointer =
-  if path.len == 0 or rt == nil: return nil
-  if path notin iconCache: iconCache[path] = loadIcon(path)
-  iconCache[path]
-
 proc preloadIcons() =
   ## Alle Icons einmal laden, damit das Einblenden keine Plattenzugriffe auslöst.
   makeTarget()
@@ -302,16 +198,7 @@ proc preloadIcons() =
   for pg in cfg.pages:
     for t in pg.tiles:
       # URIs wie "ms-settings:" haben nie ein Icon und sind kein Fehler
-      if getIcon(t.path) == nil and t.path.len > 0 and t.path.find(':') <= 1: missing.add t.name
-
-proc shellRun(verb, path, args, dir: string): bool =
-  # explizite Wide-Strings statt winim-Konverter (Zeiger müssen den Aufruf überleben); leer -> nil
-  let wv = newWideCString(verb)
-  let wpth = newWideCString(path)
-  let wa = newWideCString(args)
-  let wd = newWideCString(dir)
-  template p(w: WideCString, s: string): LPCWSTR = (if s.len > 0: cast[LPCWSTR](unsafeAddr w[0]) else: nil)
-  cast[int](ShellExecuteW(0, p(wv, verb), p(wpth, path), p(wa, args), p(wd, dir), SW_SHOWNORMAL)) > 32
+      if getIcon(rt, t.path) == nil and t.path.len > 0 and t.path.find(':') <= 1: missing.add t.name
 
 proc launch(slot: int, keepOpen, admin: bool) =
   var t = cfg.pages[page].tiles[slot]
@@ -330,56 +217,6 @@ proc launch(slot: int, keepOpen, admin: bool) =
     MessageBeep(MB_ICONERROR)
     if GetLastError() != ERROR_CANCELLED:   # UAC-Abbruch ist keine Störung
       notify("Start fehlgeschlagen", t.name & ": " & t.path)
-
-var
-  kbHook: HHOOK
-  hkMods, hkVk: int
-  swallowUp: bool
-
-proc kbProc(code: int32, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  ## Fallback für Hotkeys, die RegisterHotKey nicht annimmt (z.B. Win+Leertaste, vom System reserviert).
-  if code == HC_ACTION:
-    let vk = int cast[ptr KBDLLHOOKSTRUCT](lp).vkCode
-    if vk == hkVk:
-      if wp == WM_KEYDOWN or wp == WM_SYSKEYDOWN:
-        let mods = (if GetAsyncKeyState(VK_MENU) < 0: 1 else: 0) or (if GetAsyncKeyState(VK_CONTROL) < 0: 2 else: 0) or
-                   (if GetAsyncKeyState(VK_SHIFT) < 0: 4 else: 0) or
-                   (if GetAsyncKeyState(VK_LWIN) < 0 or GetAsyncKeyState(VK_RWIN) < 0: 8 else: 0)
-        if mods == hkMods:
-          swallowUp = true
-          PostMessageW(hwnd, WmToggle, 0, 0)
-          if (hkMods and 8) != 0:   # Dummy-Taste, damit das Loslassen der Win-Taste nicht das Startmenü öffnet
-            keybd_event(0xFF, 0, 0, 0); keybd_event(0xFF, 0, KEYEVENTF_KEYUP, 0)
-          return 1
-      elif swallowUp and (wp == WM_KEYUP or wp == WM_SYSKEYUP):
-        swallowUp = false
-        return 1
-  CallNextHookEx(0, code, wp, lp)
-
-proc applyHotkey() =
-  UnregisterHotKey(hwnd, IdHotkey)
-  if kbHook != 0: (UnhookWindowsHookEx(kbHook); kbHook = 0)
-  var hk = parseHotkey(cfg.hotkey)
-  if not hk.ok: hk = (true, 8, 0x20)   # ungültig -> Win+Leertaste
-  hotkeyOk = RegisterHotKey(hwnd, IdHotkey, UINT(hk.mods or MOD_NOREPEAT), UINT hk.vk) != 0
-  if not hotkeyOk:
-    (hkMods, hkVk) = (hk.mods, hk.vk)
-    kbHook = SetWindowsHookExW(WH_KEYBOARD_LL, kbProc, GetModuleHandleW(nil), 0)
-    hotkeyOk = kbHook != 0
-
-proc mouseProc(code: int32, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  ## Strikt minimal: XButton1 -> Toggle posten und schlucken (sonst löst auch "Zurück" aus).
-  if code == HC_ACTION and (wp == WM_XBUTTONDOWN or wp == WM_XBUTTONUP) and
-     (cast[ptr MSLLHOOKSTRUCT](lp).mouseData shr 16) == 1:
-    if wp == WM_XBUTTONDOWN: PostMessageW(hwnd, WmToggle, 0, 0)
-    return 1
-  CallNextHookEx(0, code, wp, lp)
-
-proc applyHook() =
-  if cfg.mouseTrigger and hook == 0:
-    hook = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nil), 0)
-  elif not cfg.mouseTrigger and hook != 0:
-    UnhookWindowsHookEx(hook); hook = 0
 
 type
   AccentPolicy = object
@@ -402,14 +239,8 @@ proc setBlur(on: bool) =
   var d = WinCompAttr(attr: 19, data: addr ap, size: csize_t sizeof(ap))   # WCA_ACCENT_POLICY
   discard setWca(hwnd, addr d)
 
-proc setAutostart(on: bool) =
-  var k: HKEY
-  if RegOpenKeyExW(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_SET_VALUE, addr k) != 0: return
-  if on:
-    let v = newWideCString("\"" & getAppFilename() & "\"")
-    discard RegSetValueExW(k, "SpatialLauncher", 0, REG_SZ, cast[ptr BYTE](unsafeAddr v[0]), DWORD((v.len + 1) * 2))
-  else: discard RegDeleteValueW(k, "SpatialLauncher")
-  RegCloseKey(k)
+proc applyHotkey() = hotkeyOk = installHotkey(hwnd, IdHotkey, cfg.hotkey)
+proc applyHook() = installMouse(hwnd, cfg.mouseTrigger)
 
 proc applyConfig() =
   grid = Grid(cols: cfg.cols, rows: cfg.rows, tw: cfg.tileW, th: cfg.tileH, gap: cfg.gap)
@@ -532,9 +363,8 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
       if GetAsyncKeyState(VK_LBUTTON) >= 0:   # losgelassen; Drop-Nachricht noch abwarten
         KillTimer(h, 2); SetTimer(h, 3, 300, nil)
     of 5:   # Windows entfernt hängende LL-Hooks still: regelmäßig neu setzen
-      if kbHook != 0 or hook != 0:
-        if hook != 0: (UnhookWindowsHookEx(hook); hook = 0)
-        applyHotkey(); applyHook()
+      if hooksActive():
+        dropMouseHook(); applyHotkey(); applyHook()
     of 4:   # Klick außerhalb: über dieselbe Nachfrist wie beim Drag schließen (Drop auf Kachel bleibt möglich)
       let down = GetAsyncKeyState(VK_LBUTTON) < 0 or GetAsyncKeyState(VK_RBUTTON) < 0 or GetAsyncKeyState(VK_MBUTTON) < 0
       var pt: POINT
