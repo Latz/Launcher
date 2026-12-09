@@ -42,3 +42,13 @@ doAssert fromJson(ca.toJson) == ca
 var rs = ca; rs.cols = 5; rs.hotkey = "Ctrl+F1"; rs.pages[0].tiles[0] = Tile(name: "A", path: "a.exe")
 resetSettings(rs)
 doAssert rs.cols == 3 and rs.hotkey == "Alt+Space" and rs.accent == "blue" and rs.pages[0].tiles[0].name == "A"
+
+# Seitenverwaltung + "Zuletzt gestartet"
+var pc = defaultConfig()
+addPage(pc); doAssert pc.pages.len == 4 and pc.pages[3].name == "Seite 4"
+addPage(pc); doAssert pc.pages.len == 4                  # max. 4 Seiten
+removePage(pc, 0); doAssert pc.pages.len == 3 and pc.pages[0].name == "Dev"
+removePage(pc, 9); doAssert pc.pages.len == 3            # ungültiger Index
+removePage(pc, 0); removePage(pc, 0); removePage(pc, 0); doAssert pc.pages.len == 1   # letzte Seite bleibt
+doAssert not d.rememberLast and fromJson(parseJson("""{"remember_last": true}""")).rememberLast
+doAssert fromJson(pc.toJson) == pc

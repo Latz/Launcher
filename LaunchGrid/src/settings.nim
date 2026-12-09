@@ -1,7 +1,7 @@
 ## Einstellungsdialog (Direct2D, dunkle Karte wie im Mockup). Arbeitet auf einer Kopie (`draft`);
 ## "Speichern" übergibt sie per Callback, ESC verwirft.
 import winim/lean
-import std/strutils
+import std/[strutils, unicode]
 import config, d2d
 
 const
@@ -31,6 +31,10 @@ const
   IdMouse = 52
   IdNumpad = 53
   IdAuto = 54
+  IdLast = 55
+  IdPageName = 70  # 70..73
+  IdPageDel = 80   # 80..83
+  IdPageAdd = 90
   IdReset = 60
   IdSave = 61
   AccentNames = ["Blau", "Cyan", "Amber", "Slate"]
@@ -52,6 +56,10 @@ var
   draft: Config
   saveCb: proc(c: Config) {.nimcall.}
   capturing: bool
+  nameEdit = -1      # Seite, deren Name gerade getippt wird
+  nameBackup: string
+  baseScale = 1'f32  # DPI-Skalierung vor der Höhenanpassung
+  workArea: RECT
   hoverId: int
 
 proc rf(x, y, w, h: float32): RectF = RectF(l: x, t: y, r: x + w, b: y + h)
@@ -104,6 +112,15 @@ proc build(): (seq[Widget], float32) =
   sel = Accents.find(draft.accent)
   row "Akzentfarbe"; seg(AccentNames, 56, IdAccent, sel); endRow()
   y += 2
+  if draft.pages.len < 4: add kStep, rf(right - 26, y - 3, 26, 22), "+", IdPageAdd
+  section "SEITEN"
+  for i, pg in draft.pages:
+    row "Seite " & $(i + 1)
+    let editing = nameEdit == i
+    add kChip, rf(right - (if draft.pages.len > 1: 34 else: 0) - 200, y + 3, 200, 26), pg.name & (if editing: "▏" else: ""), IdPageName + i, editing
+    if draft.pages.len > 1: add kStep, rf(right - 26, y + 3, 26, 26), "×", IdPageDel + i
+    endRow()
+  y += 2
   section "BEDIENUNG & HOTKEYS"
   row "Globaler Hotkey"
   add kChip, rf(right - 160, y + 3, 160, 26), (if capturing: "Tastenkombination …" else: draft.hotkey), IdHotkey, capturing
@@ -111,6 +128,7 @@ proc build(): (seq[Widget], float32) =
   row "Einzeltasten-Start"; toggle(IdQuick, draft.quickLaunch); endRow()
   row "Maus-Daumentaste (XButton1)"; toggle(IdMouse, draft.mouseTrigger); endRow()
   row "Ziffernblock-Tasten (nur 3×3)"; toggle(IdNumpad, draft.numpad); endRow()
+  row "Zuletzt gestartete Kachel vorwählen"; toggle(IdLast, draft.rememberLast); endRow()
   row "Mit Windows starten"; toggle(IdAuto, draft.autostart); endRow()
   y += 2
   add kLine, rf(0, y, BaseW, 1)
@@ -198,10 +216,34 @@ proc paint() =
   if endDraw(srt) == RecreateTarget: (release sbrush; release srt)
 
 proc closeDlg() =
-  capturing = false
+  capturing = false; nameEdit = -1
   ShowWindow(hw, SW_HIDE)
 
+proc commitName() =
+  if nameEdit in 0 ..< draft.pages.len and draft.pages[nameEdit].name.strip.len == 0:
+    draft.pages[nameEdit].name = "Seite " & $(nameEdit + 1)
+  nameEdit = -1
+
+proc fit(center = false) =
+  ## Fenstergröße an den Inhalt (Seitenzahl) und den Bildschirm anpassen; Position bleibt, soweit möglich.
+  let (_, totalH) = build()
+  let avail = float32(workArea.bottom - workArea.top) - 24
+  scale = baseScale
+  if totalH * scale > avail: scale = avail / totalH   # kleiner Bildschirm / hohe Skalierung: verkleinern statt abschneiden
+  makeFonts()
+  let w = int(BaseW * scale)
+  let h = int(totalH * scale)
+  var rc: RECT
+  GetWindowRect(hw, addr rc)
+  let x = if center: max(int workArea.left, int(workArea.left + workArea.right) div 2 - w div 2) else: int rc.left
+  var y = if center: int(workArea.top + workArea.bottom) div 2 - h div 2 else: int rc.top
+  y = max(int workArea.top, min(y, int workArea.bottom - h))
+  SetWindowPos(hw, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
+  SetWindowRgn(hw, CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32(2 * Radius * scale), int32(2 * Radius * scale)), TRUE)
+  if srt != nil: resizeRT(srt, w, h)
+
 proc activate(id: int) =
+  if nameEdit >= 0 and id != IdPageName + nameEdit: commitName()
   case id
   of IdClose: closeDlg(); return
   of IdGrid .. IdGrid + 3: (draft.cols, draft.rows) = Presets[id - IdGrid]
@@ -214,6 +256,12 @@ proc activate(id: int) =
   of IdKeys: draft.hideKeys = not draft.hideKeys
   of IdGlow: draft.glow = not draft.glow
   of IdAuto: draft.autostart = not draft.autostart
+  of IdLast: draft.rememberLast = not draft.rememberLast
+  of IdPageName .. IdPageName + 3:
+    if id - IdPageName < draft.pages.len and nameEdit != id - IdPageName:
+      nameEdit = id - IdPageName; nameBackup = draft.pages[nameEdit].name; capturing = false
+  of IdPageDel .. IdPageDel + 3: (removePage(draft, id - IdPageDel); fit())
+  of IdPageAdd: (addPage(draft); fit())
   of IdAccent .. IdAccent + 3: draft.accent = Accents[id - IdAccent]
   of IdHotkey: capturing = not capturing
   of IdQuick: draft.quickLaunch = not draft.quickLaunch
@@ -227,6 +275,11 @@ proc activate(id: int) =
   InvalidateRect(hw, nil, FALSE)
 
 proc onKey(vk: int) =
+  if nameEdit >= 0:   # Tippen kommt über WM_CHAR; hier nur Abbrechen
+    if vk == VK_ESCAPE:
+      draft.pages[nameEdit].name = nameBackup; nameEdit = -1
+      InvalidateRect(hw, nil, FALSE)
+    return
   if not capturing:
     if vk == VK_ESCAPE: closeDlg()
     return
@@ -266,12 +319,21 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     let id = hit(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
     if id != 0: activate(id)
   of WM_KEYDOWN, WM_SYSKEYDOWN: onKey(int wp)
+  of WM_CHAR:
+    if nameEdit >= 0:
+      let c = int wp
+      if c == 13: commitName()
+      elif c == 8:
+        let n = draft.pages[nameEdit].name
+        if n.len > 0: draft.pages[nameEdit].name = n[0 ..< n.len - lastRune(n, n.high)[1]]
+      elif c >= 32 and c < 0xD800 and draft.pages[nameEdit].name.runeLen < 24: draft.pages[nameEdit].name.add $Rune(c)
+      InvalidateRect(h, nil, FALSE)
   of WM_CLOSE: closeDlg()
   else: return DefWindowProcW(h, msg, wp, lp)
   0
 
 proc openSettings*(cur: Config, onSave: proc(c: Config) {.nimcall.}) =
-  draft = cur; saveCb = onSave; capturing = false; hoverId = 0
+  draft = cur; saveCb = onSave; capturing = false; hoverId = 0; nameEdit = -1
   let inst = GetModuleHandleW(nil)
   if hw == 0:
     var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
@@ -285,19 +347,9 @@ proc openSettings*(cur: Config, onSave: proc(c: Config) {.nimcall.}) =
   GetMonitorInfoW(mon, addr mi)
   var dx, dy: UINT
   if getDpiMon(mon, 0, addr dx, addr dy) < 0: dx = 96
-  scale = float32(dx) / 96
-  let (_, totalH) = build()
-  let avail = float32(mi.rcWork.bottom - mi.rcWork.top) - 24
-  if totalH * scale > avail: scale = avail / totalH   # kleiner Bildschirm / hohe Skalierung: Dialog verkleinern statt abschneiden
-  makeFonts()
-  let w = int(BaseW * scale)
-  let h = int(totalH * scale)
-  let wa = mi.rcWork
-  let x = max(int wa.left, int(wa.left + wa.right) div 2 - w div 2)
-  let y = max(int wa.top, int(wa.top + wa.bottom) div 2 - h div 2)
-  SetWindowPos(hw, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
-  SetWindowRgn(hw, CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32(2 * Radius * scale), int32(2 * Radius * scale)), TRUE)
-  if srt != nil: resizeRT(srt, w, h)
+  baseScale = float32(dx) / 96
+  workArea = mi.rcWork
+  fit(true)
   ShowWindow(hw, SW_SHOW)
   SetForegroundWindow(hw)
   InvalidateRect(hw, nil, FALSE)

@@ -26,6 +26,7 @@ var
   hwnd: HWND
   rt, brush, fmtName, fmtBadge, fmtInit, fmtLeft: pointer
   showHelp: bool     # Tastenübersicht über den Kacheln
+  lastPage, lastSlot = -1   # zuletzt gestartete Kachel (nur im Speicher)
   dragFrom = -1      # Kachel, auf der die linke Maustaste gedrückt wurde (Klick oder Umsortieren)
   cAccent = 0x5E81AC   # Akzentfarbe aus cfg.accent (applyConfig)
   curDpi = 96
@@ -176,6 +177,7 @@ proc showOverlay() =
   SetWindowRgn(hwnd, CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32 sc(20, curDpi), int32 sc(20, curDpi)), TRUE)
   if rt != nil: resizeRT(rt, w, h)
   showHelp = false
+  if cfg.rememberLast and lastSlot in 0 ..< grid.slots and lastPage in 0 ..< cfg.pages.len: (page = lastPage; focus = lastSlot)
   ShowWindow(hwnd, SW_SHOW)
   grabFocus()
   wasDown = true   # laufender Klick (z.B. Maus-Trigger) zählt nicht als Außenklick
@@ -203,6 +205,7 @@ proc preloadIcons() =
 proc launch(slot: int, keepOpen, admin: bool) =
   var t = cfg.pages[page].tiles[slot]
   if t.path.len == 0: return
+  (lastPage, lastSlot) = (page, slot)
   if t.path.toLowerAscii.endsWith(".lnk"):
     let r = resolveLnk(t.path)
     if r.path.len > 0:   # UWP-/Spezial-Links ohne Dateipfad gehen unverändert an die Shell
@@ -268,11 +271,10 @@ proc saveCfg() =
   except IOError: MessageBeep(MB_ICONERROR)   # z.B. kein Schreibrecht neben der exe
 
 proc onSettingsSave(c: Config) =
-  ## Einstellungen übernehmen; die Kacheln (pages) kommen aus dem laufenden Stand, nicht aus der Dialog-Kopie.
-  let pages = cfg.pages
+  ## Einstellungen übernehmen (inkl. Seiten aus der Dialog-Kopie).
   if cfg.autostart and not c.autostart: setAutostart(false)   # nur bei bewusster Änderung (kein fremder Run-Eintrag wird beim Start gelöscht)
-  cfg = c
-  cfg.pages = pages
+  cfg = c   # Seiten (Namen/Anzahl) kommen aus dem Dialog
+  page = min(page, cfg.pages.len - 1)
   saveCfg()
   applyConfig()
 
