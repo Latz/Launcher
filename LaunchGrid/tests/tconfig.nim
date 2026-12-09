@@ -27,3 +27,13 @@ doAssert fromJson(parseJson("""{"grid": "7x7"}""")).cols == 3 and fromJson(parse
 var big = defaultConfig(); big.cols = 5; big.pages[0].tiles[14] = Tile(name: "x", path: "x.exe")
 doAssert fromJson(big.toJson) == big and big.toJson["pages"][0]["tiles"].len == 15
 doAssert defaultConfig().toJson["pages"][0]["tiles"].len == 9
+
+# Darstellung/Verhalten: Defaults, Validierung, Reset behält Kacheln
+doAssert d.translucent and d.quickLaunch and not d.hideLabels and d.accent == "blue"
+let ca = fromJson(parseJson("""{"hide_labels": true, "translucent": false, "quick_launch": false, "accent": "amber"}"""))
+doAssert ca.hideLabels and not ca.translucent and not ca.quickLaunch and ca.accent == "amber"
+doAssert fromJson(parseJson("""{"accent": "pink"}""")).accent == "blue"
+doAssert fromJson(ca.toJson) == ca
+var rs = ca; rs.cols = 5; rs.hotkey = "Ctrl+F1"; rs.pages[0].tiles[0] = Tile(name: "A", path: "a.exe")
+resetSettings(rs)
+doAssert rs.cols == 3 and rs.hotkey == "Win+Space" and rs.accent == "blue" and rs.pages[0].tiles[0].name == "A"

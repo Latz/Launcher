@@ -1,0 +1,292 @@
+## Einstellungsdialog (Direct2D, dunkle Karte wie im Mockup). Arbeitet auf einer Kopie (`draft`);
+## "Speichern" übergibt sie per Callback, ESC verwirft.
+import winim/lean
+import std/strutils
+import config, d2d
+
+const
+  ClsName = "SpatialLauncherSettings"
+  Cyan = 0x3DD6F5
+  CBg = 0x15171C
+  CRow = 0x20242C
+  CHov = 0x2E3440
+  CHi = 0x3B4252
+  CText = 0xECEFF4
+  CMuted = 0x8F98A8
+  BaseW = 560'f32
+  Pad = 24'f32
+  RowH = 40'f32
+  Radius = 16
+  IdClose = 1
+  IdGrid = 10      # 10..13
+  IdTile = 20      # 20 -, 21 +
+  IdGap = 22       # 22 -, 23 +
+  IdAlpha = 30
+  IdHide = 31
+  IdAccent = 40    # 40..43
+  IdHotkey = 50
+  IdQuick = 51
+  IdMouse = 52
+  IdNumpad = 53
+  IdReset = 60
+  IdSave = 61
+  AccentNames = ["Blau", "Cyan", "Amber", "Slate"]
+  GridNames = ["3×3", "4×3", "5×3", "6×2"]
+
+type
+  Kind = enum kRow, kLine, kDot, kTitle, kLabel, kSection, kSegBg, kSeg, kToggle, kStep, kValue, kChip, kBtn, kClose
+  Widget = object
+    kind: Kind
+    r: RectF            # Basiskoordinaten (96 DPI)
+    text: string
+    id: int             # 0 = nicht klickbar
+    on, primary: bool
+
+var
+  hw: HWND
+  srt, sbrush, fTitle, fLabel, fSection, fCtr: pointer
+  scale = 1'f32
+  draft: Config
+  saveCb: proc(c: Config) {.nimcall.}
+  capturing: bool
+  hoverId: int
+
+proc rf(x, y, w, h: float32): RectF = RectF(l: x, t: y, r: x + w, b: y + h)
+
+proc build(): (seq[Widget], float32) =
+  ## Alle Widgets in Zeichenreihenfolge + Gesamthöhe. Wird für Zeichnen UND Hit-Test benutzt.
+  var ws: seq[Widget]
+  var y = 20'f32
+  let right = BaseW - Pad - 12   # rechte Kante der Steuerelemente in einer Zeile
+  template add(k: Kind, rect: RectF, t = "", i = 0, o = false, p = false) =
+    ws.add Widget(kind: k, r: rect, text: t, id: i, on: o, primary: p)
+  template section(name: string) =
+    add kSection, rf(Pad, y, 360, 20), name
+    y += 24
+  template row(label: string) =
+    add kRow, rf(Pad, y, BaseW - 2 * Pad, RowH)
+    add kLabel, rf(Pad + 14, y, 300, RowH), label
+  template endRow() = y += RowH + 6
+  template seg(texts: openArray[string], ow: float32, id0, sel: int) =
+    let total = float32(texts.len) * ow + 8
+    add kSegBg, rf(right - total, y + 5, total, RowH - 10)
+    for i, t in texts:
+      add kSeg, rf(right - total + 4 + float32(i) * ow, y + 9, ow, RowH - 18), t, id0 + i, i == sel
+  template toggle(id: int, o: bool) = add kToggle, rf(right - 42, y + 9, 42, 22), "", id, o
+  template stepper(id0: int, value: string) =
+    add kStep, rf(right - 26, y + 7, 26, 26), "+", id0 + 1
+    add kValue, rf(right - 26 - 84, y + 7, 84, 26), value
+    add kStep, rf(right - 26 - 84 - 26, y + 7, 26, 26), "−", id0
+
+  add kDot, rf(Pad, y + 12, 8, 8)
+  add kTitle, rf(Pad + 20, y, 300, 32), "Einstellungen"
+  add kClose, rf(BaseW - Pad - 52, y + 3, 52, 26), "ESC", IdClose
+  y += 44
+  add kLine, rf(0, y, BaseW, 1)
+  y += 14
+
+  section "RASTER & GEOMETRIE"
+  var sel = -1
+  for i, (c, r) in Presets:
+    if (c, r) == (draft.cols, draft.rows): sel = i
+  row "Matrix-Layout"; seg(GridNames, 50, IdGrid, sel); endRow()
+  row "Kachelgröße"; stepper(IdTile, $draft.tileW & " × " & $draft.tileH); endRow()
+  row "Abstand (Gap)"; stepper(IdGap, $draft.gap & " px"); endRow()
+  y += 6
+  section "DARSTELLUNG & FOKUS"
+  row "Transparenz"; toggle(IdAlpha, draft.translucent); endRow()
+  row "Beschriftungen ausblenden"; toggle(IdHide, draft.hideLabels); endRow()
+  sel = Accents.find(draft.accent)
+  row "Akzentfarbe"; seg(AccentNames, 56, IdAccent, sel); endRow()
+  y += 6
+  section "BEDIENUNG & HOTKEYS"
+  row "Globaler Hotkey"
+  add kChip, rf(right - 160, y + 7, 160, 26), (if capturing: "Tastenkombination …" else: draft.hotkey), IdHotkey, capturing
+  endRow()
+  row "Einzeltasten-Start"; toggle(IdQuick, draft.quickLaunch); endRow()
+  row "Maus-Daumentaste (XButton1)"; toggle(IdMouse, draft.mouseTrigger); endRow()
+  row "Ziffernblock-Tasten (nur 3×3)"; toggle(IdNumpad, draft.numpad); endRow()
+  y += 6
+  add kLine, rf(0, y, BaseW, 1)
+  y += 14
+  add kBtn, rf(Pad, y, 190, 34), "Standard zurücksetzen", IdReset
+  add kBtn, rf(BaseW - Pad - 140, y, 140, 34), "Speichern", IdSave, true, true
+  (ws, y + 34 + Pad)
+
+proc sr(r: RectF): RectF =
+  RectF(l: r.l * scale, t: r.t * scale, r: r.r * scale, b: r.b * scale)
+
+proc hit(x, y: int): int =
+  let (ws, _) = build()
+  for i in countdown(ws.high, 0):
+    let r = sr(ws[i].r)
+    if ws[i].id != 0 and float32(x) >= r.l and float32(x) < r.r and float32(y) >= r.t and float32(y) < r.b:
+      return ws[i].id
+
+proc makeFonts() =
+  release fTitle; release fLabel; release fSection; release fCtr
+  fTitle = makeFmt(20 * scale, 600, true, 0)
+  fLabel = makeFmt(13 * scale, 400, true, 0)
+  fSection = makeFmt(11 * scale, 600, true, 0)
+  fCtr = makeFmt(12 * scale, 600, true, 2)
+
+proc paint() =
+  var rc: RECT
+  GetClientRect(hw, addr rc)
+  if srt == nil: (srt, sbrush) = makeHwndTarget(hw, rc.right, rc.bottom)
+  if srt == nil or fTitle == nil or fLabel == nil or fSection == nil or fCtr == nil: return
+  proc fill(c: int) =
+    var cc = col(c)
+    setColor(sbrush, cc)
+  proc rrect(r: RectF, rad: float32): RRect = RRect(rc: r, rx: rad * scale, ry: rad * scale)
+  var bg = col(CBg)
+  beginDraw(srt)
+  clear(srt, bg)
+  let (ws, _) = build()
+  for w in ws:
+    var r = sr(w.r)
+    let hov = w.id != 0 and w.id == hoverId
+    case w.kind
+    of kRow:
+      var rr = rrect(r, 8); fill(CRow); fillRR(srt, rr, sbrush)
+    of kLine:
+      var rr = rrect(r, 0); fill(CHov); fillRR(srt, rr, sbrush)
+    of kDot:
+      fill(Cyan); fillEllipse(srt, (r.l + r.r) / 2, (r.t + r.b) / 2, 4 * scale, sbrush)
+    of kTitle:
+      fill(CText); drawText(srt, w.text, fTitle, r, sbrush)
+    of kLabel:
+      fill(CText); drawText(srt, w.text, fLabel, r, sbrush)
+    of kSection:
+      fill(CMuted); drawText(srt, w.text, fSection, r, sbrush)
+    of kSegBg:
+      var rr = rrect(r, 8); fill(CBg); fillRR(srt, rr, sbrush)
+    of kSeg:
+      if w.on:
+        var rr = rrect(r, 6); fill(Cyan); fillRR(srt, rr, sbrush)
+        fill(CBg)
+      else:
+        if hov: (var rr = rrect(r, 6); fill(CHov); fillRR(srt, rr, sbrush))
+        fill(CText)
+      drawText(srt, w.text, fCtr, r, sbrush)
+    of kToggle:
+      var rr = rrect(r, 11); fill(if w.on: Cyan else: CHi); fillRR(srt, rr, sbrush)
+      fill(if w.on: CBg else: CText)
+      fillEllipse(srt, (if w.on: r.r - 11 * scale else: r.l + 11 * scale), (r.t + r.b) / 2, 8 * scale, sbrush)
+    of kStep, kClose, kChip:
+      var rr = rrect(r, 6); fill(if hov: CHi else: CHov); fillRR(srt, rr, sbrush)
+      if w.on:   # Hotkey-Aufnahme aktiv: Cyan-Rahmen
+        fill(Cyan); drawRR(srt, rr, sbrush, 1.5 * scale)
+      fill(if w.kind == kChip: Cyan elif w.kind == kClose: CMuted else: CText)
+      drawText(srt, w.text, fCtr, r, sbrush)
+    of kValue:
+      fill(CText); drawText(srt, w.text, fCtr, r, sbrush)
+    of kBtn:
+      var rr = rrect(r, 6)
+      fill(if w.primary: (if hov: 0x6FE3F8 else: Cyan) else: (if hov: CHi else: CHov)); fillRR(srt, rr, sbrush)
+      fill(if w.primary: CBg else: CText)
+      drawText(srt, w.text, fCtr, r, sbrush)
+  var border = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(rc.right) - 0.5, b: float32(rc.bottom) - 0.5),
+                     rx: Radius * scale, ry: Radius * scale)
+  fill(CHov); drawRR(srt, border, sbrush, 1)
+  if endDraw(srt) == RecreateTarget: (release sbrush; release srt)
+
+proc closeDlg() =
+  capturing = false
+  ShowWindow(hw, SW_HIDE)
+
+proc activate(id: int) =
+  case id
+  of IdClose: closeDlg(); return
+  of IdGrid .. IdGrid + 3: (draft.cols, draft.rows) = Presets[id - IdGrid]
+  of IdTile: draft.tileW = max(80, draft.tileW - 8); draft.tileH = max(80, draft.tileH - 8)
+  of IdTile + 1: draft.tileW = min(200, draft.tileW + 8); draft.tileH = min(200, draft.tileH + 8)
+  of IdGap: draft.gap = max(0, draft.gap - 2)
+  of IdGap + 1: draft.gap = min(32, draft.gap + 2)
+  of IdAlpha: draft.translucent = not draft.translucent
+  of IdHide: draft.hideLabels = not draft.hideLabels
+  of IdAccent .. IdAccent + 3: draft.accent = Accents[id - IdAccent]
+  of IdHotkey: capturing = not capturing
+  of IdQuick: draft.quickLaunch = not draft.quickLaunch
+  of IdMouse: draft.mouseTrigger = not draft.mouseTrigger
+  of IdNumpad: draft.numpad = not draft.numpad
+  of IdReset: resetSettings(draft)
+  of IdSave:
+    if saveCb != nil: saveCb(draft)
+    closeDlg(); return
+  else: discard
+  InvalidateRect(hw, nil, FALSE)
+
+proc onKey(vk: int) =
+  if not capturing:
+    if vk == VK_ESCAPE: closeDlg()
+    return
+  var key: string
+  if vk == VK_ESCAPE: capturing = false
+  elif vk in [int VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]: return   # reine Modifier abwarten
+  else:
+    if vk == VK_SPACE: key = "Space"
+    elif vk in ord('A') .. ord('Z') or vk in ord('0') .. ord('9'): key = $char(vk)
+    elif vk in int(VK_F1) .. int(VK_F12): key = "F" & $(vk - int(VK_F1) + 1)
+    else: return   # nicht unterstützte Taste (siehe parseHotkey)
+    var mods: seq[string]
+    if GetKeyState(VK_LWIN) < 0 or GetKeyState(VK_RWIN) < 0: mods.add "Win"
+    if GetKeyState(VK_CONTROL) < 0: mods.add "Ctrl"
+    if GetKeyState(VK_MENU) < 0: mods.add "Alt"
+    if GetKeyState(VK_SHIFT) < 0: mods.add "Shift"
+    if mods.len == 0:
+      MessageBeep(MB_ICONWARNING); return   # ohne Modifier würde die Taste überall abgefangen
+    draft.hotkey = (mods & key).join("+")
+    capturing = false
+  InvalidateRect(hw, nil, FALSE)
+
+proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
+  case msg
+  of WM_PAINT:
+    var ps: PAINTSTRUCT
+    BeginPaint(h, addr ps); paint(); EndPaint(h, addr ps)
+  of WM_ERASEBKGND: return 1
+  of WM_MOUSEMOVE:
+    let id = hit(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
+    if id != hoverId: (hoverId = id; InvalidateRect(h, nil, FALSE))
+  of WM_LBUTTONDOWN:   # Kopfbereich ohne Steuerelement: Fenster ziehen
+    if hit(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp)) == 0 and float32(GET_Y_LPARAM(lp)) < 64 * scale:
+      ReleaseCapture()
+      SendMessageW(h, WM_NCLBUTTONDOWN, HTCAPTION, 0)
+  of WM_LBUTTONUP:
+    let id = hit(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
+    if id != 0: activate(id)
+  of WM_KEYDOWN, WM_SYSKEYDOWN: onKey(int wp)
+  of WM_CLOSE: closeDlg()
+  else: return DefWindowProcW(h, msg, wp, lp)
+  0
+
+proc openSettings*(cur: Config, onSave: proc(c: Config) {.nimcall.}) =
+  draft = cur; saveCb = onSave; capturing = false; hoverId = 0
+  let inst = GetModuleHandleW(nil)
+  if hw == 0:
+    var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
+      hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: ClsName)
+    RegisterClassExW(addr wc)
+    hw = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, ClsName, "Einstellungen", WS_POPUP, 0, 0, 100, 100, 0, 0, inst, nil)
+  var pt: POINT
+  GetCursorPos(addr pt)
+  let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
+  var mi = MONITORINFO(cbSize: DWORD sizeof(MONITORINFO))
+  GetMonitorInfoW(mon, addr mi)
+  var dx, dy: UINT
+  if getDpiMon(mon, 0, addr dx, addr dy) < 0: dx = 96
+  scale = float32(dx) / 96
+  makeFonts()
+  let (_, totalH) = build()
+  let w = int(BaseW * scale)
+  let h = int(totalH * scale)
+  let wa = mi.rcWork
+  let x = max(int wa.left, int(wa.left + wa.right) div 2 - w div 2)
+  let y = max(int wa.top, int(wa.top + wa.bottom) div 2 - h div 2)
+  SetWindowPos(hw, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
+  SetWindowRgn(hw, CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32(2 * Radius * scale), int32(2 * Radius * scale)), TRUE)
+  if srt != nil: resizeRT(srt, w, h)
+  ShowWindow(hw, SW_SHOW)
+  SetForegroundWindow(hw)
+  InvalidateRect(hw, nil, FALSE)

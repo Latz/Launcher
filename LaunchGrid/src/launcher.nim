@@ -4,104 +4,33 @@ import winim/lean
 import winim/inc/shellapi
 import std/os
 import std/[strutils, tables]
-import layout, config
+import layout, config, d2d, settings
 
 const
   WmToggle = WM_APP + 2   # später vom WH_MOUSE_LL-Hook gepostet
   WmTray = WM_APP + 1
   IdHotkey = 1
   IdQuit = 100
-  RecreateTarget = 0x8899000C'i32
-
-type
-  Col = object
-    r, g, b, a: float32
-  RectF = object
-    l, t, r, b: float32
-  RRect = object
-    rc: RectF
-    rx, ry: float32
-  SizeU = object
-    w, h: uint32
-  RTProps = object
-    typ: uint32
-    fmt, alpha: uint32
-    dx, dy: float32
-    usage, minLevel: uint32
-  HwProps = object
-    hwnd: HWND
-    w, h: uint32
-    present: uint32
-
-proc d2d1CreateFactory(t: uint32, riid: ptr GUID, o: pointer, f: ptr pointer): HRESULT
-  {.stdcall, dynlib: "d2d1", importc: "D2D1CreateFactory".}
-proc dwriteCreateFactory(t: uint32, riid: ptr GUID, f: ptr pointer): HRESULT
-  {.stdcall, dynlib: "dwrite", importc: "DWriteCreateFactory".}
-proc getDpiMon(m: HMONITOR, t: int32, x, y: ptr UINT): HRESULT
-  {.stdcall, dynlib: "shcore", importc: "GetDpiForMonitor".}
-proc setDpiCtx(c: pointer): WINBOOL
-  {.stdcall, dynlib: "user32", importc: "SetProcessDpiAwarenessContext".}
 proc shGetImageList(i: int32, iid: ptr GUID, o: ptr pointer): HRESULT
   {.stdcall, dynlib: "shell32", importc: "SHGetImageList".}
 proc msgFilter(h: HWND, m: UINT, a: DWORD, p: pointer): WINBOOL
   {.stdcall, dynlib: "user32", importc: "ChangeWindowMessageFilterEx".}
 
-template vt(o: pointer, i: int): pointer =
-  cast[ptr UncheckedArray[pointer]](cast[ptr pointer](o)[])[i]
-
-proc release(o: var pointer) =
-  if o != nil:
-    discard cast[proc(t: pointer): uint32 {.stdcall.}](vt(o, 2))(o)
-    o = nil
-
-# Methoden-Indizes (ID2D1RenderTarget / Brush / DWrite)
-proc fillRR(rt: pointer, r: var RRect, br: pointer) =
-  cast[proc(t: pointer, r: ptr RRect, b: pointer) {.stdcall.}](vt(rt, 19))(rt, addr r, br)
-proc drawRR(rt: pointer, r: var RRect, br: pointer, w: float32) =
-  cast[proc(t: pointer, r: ptr RRect, b: pointer, w: float32, s: pointer) {.stdcall.}](vt(rt, 18))(rt, addr r, br, w, nil)
-proc fillEllipse(rt: pointer, x, y, rad: float32, br: pointer) =
-  var e = [x, y, rad, rad]
-  cast[proc(t: pointer, e: pointer, b: pointer) {.stdcall.}](vt(rt, 21))(rt, addr e, br)
-proc drawText(rt: pointer, s: string, fmt: pointer, r: var RectF, br: pointer) =
-  let w = newWideCString(s)
-  cast[proc(t: pointer, s: pointer, n: uint32, f: pointer, r: ptr RectF, b: pointer,
-            o: uint32, m: int32) {.stdcall.}](vt(rt, 27))(rt, unsafeAddr w[0], uint32(w.len), fmt, addr r, br, 2, 0)
-proc clear(rt: pointer, c: var Col) =
-  cast[proc(t: pointer, c: ptr Col) {.stdcall.}](vt(rt, 47))(rt, addr c)
-proc beginDraw(rt: pointer) = cast[proc(t: pointer) {.stdcall.}](vt(rt, 48))(rt)
-proc endDraw(rt: pointer): HRESULT =
-  cast[proc(t, a, b: pointer): HRESULT {.stdcall.}](vt(rt, 49))(rt, nil, nil)
-proc resizeRT(rt: pointer, w, h: int) =
-  var s = SizeU(w: uint32 w, h: uint32 h)
-  discard cast[proc(t: pointer, s: ptr SizeU): HRESULT {.stdcall.}](vt(rt, 58))(rt, addr s)
-proc setColor(br: pointer, c: var Col) =
-  cast[proc(t: pointer, c: ptr Col) {.stdcall.}](vt(br, 8))(br, addr c)
-proc drawBitmap(rt, bmp: pointer, d: var RectF) =
-  cast[proc(t, b: pointer, d: ptr RectF, o: float32, m: uint32, s: pointer) {.stdcall.}](vt(rt, 26))(rt, bmp, addr d, 1.0, 1, nil)
-
-type BmpProps = object
-  fmt, alpha: uint32
-  dx, dy: float32
-
 proc getIcon(path: string): pointer   # Cache, unten
 proc clearIcons()
-
-proc col(hex: int, a = 1'f32): Col =
-  Col(r: float32((hex shr 16) and 255) / 255, g: float32((hex shr 8) and 255) / 255,
-      b: float32(hex and 255) / 255, a: a)
 
 const
   CBg = 0x181A1F
   CTile = 0x232730
   CHover = 0x2E3440
-  CAccent = 0x5E81AC
   CText = 0xECEFF4
   Palette = [0x5E81AC, 0x88C0D0, 0xA3BE8C, 0xEBCB8B, 0xD08770, 0xB48EAD, 0xBF616A, 0x81A1C1, 0x8FBCBB]
 
 
 var
   hwnd: HWND
-  d2dF, dwF, rt, brush, fmtName, fmtBadge, fmtInit: pointer
+  rt, brush, fmtName, fmtBadge, fmtInit: pointer
+  cAccent = 0x5E81AC   # Akzentfarbe aus cfg.accent (applyConfig)
   curDpi = 96
   page = 0
   focus = 0
@@ -112,35 +41,10 @@ var
 
 proc keys(): string = keyChars(grid, cfg.numpad)
 
-proc makeFmt(size: float32, weight: int32, vAlignCenter: bool): pointer =
-  let name = newWideCString("Segoe UI")
-  let loc = newWideCString("de-DE")
-  let hr = cast[proc(t: pointer, n: pointer, c: pointer, w, s, st: int32, sz: float32,
-                    l: pointer, o: ptr pointer): HRESULT {.stdcall.}](vt(dwF, 15))(
-    dwF, unsafeAddr name[0], nil, weight, 0, 5, size, unsafeAddr loc[0], addr result)
-  if hr < 0: return nil
-  discard cast[proc(t: pointer, a: int32): HRESULT {.stdcall.}](vt(result, 3))(result, 2)  # zentriert
-  if vAlignCenter: discard cast[proc(t: pointer, a: int32): HRESULT {.stdcall.}](vt(result, 4))(result, 2)
-  discard cast[proc(t: pointer, a: int32): HRESULT {.stdcall.}](vt(result, 5))(result, 1)  # kein Umbruch
-
-proc guid(a: int32, b, c: uint16, d: array[8, byte]): GUID =
-  GUID(Data1: a, Data2: b, Data3: c, Data4: d)
-
-proc initGfx(): bool =
-  var g1 = guid(0x06152247, 0x6f50, 0x465a, [0x92'u8, 0x45, 0x11, 0x8b, 0xfd, 0x3b, 0x60, 0x07])
-  var g2 = guid(0xb859ee5a'i32, 0xd838, 0x4b5b, [0xa2'u8, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48])
-  d2d1CreateFactory(0, addr g1, nil, addr d2dF) >= 0 and dwriteCreateFactory(0, addr g2, addr dwF) >= 0
-
 proc makeTarget() =
   if rt != nil: return
-  var p = RTProps(dx: 96, dy: 96)
   let (w, h) = winSize(grid, curDpi)
-  var hp = HwProps(hwnd: hwnd, w: uint32 w, h: uint32 h)
-  discard cast[proc(t: pointer, p: ptr RTProps, h: ptr HwProps, o: ptr pointer): HRESULT {.stdcall.}](
-    vt(d2dF, 14))(d2dF, addr p, addr hp, addr rt)
-  var c = col(CText)
-  discard cast[proc(t: pointer, c: ptr Col, bp: pointer, o: ptr pointer): HRESULT {.stdcall.}](
-    vt(rt, 8))(rt, addr c, nil, addr brush)
+  (rt, brush) = makeHwndTarget(hwnd, w, h)
 
 proc makeFormats() =
   release fmtName; release fmtBadge; release fmtInit
@@ -169,7 +73,7 @@ proc paint() =
     fillRR(rt, rr, brush)
     if i == focus:
       rr.rc = RectF(l: rr.rc.l + 0.5, t: rr.rc.t + 0.5, r: rr.rc.r - 0.5, b: rr.rc.b - 0.5)
-      fill(CAccent); drawRR(rt, rr, brush, s(1))
+      fill(cAccent); drawRR(rt, rr, brush, s(1))
     # Tastatur-Badge 18x18 oben links
     var br = RRect(rc: RectF(l: L + s(6), t: T + s(6), r: L + s(24), b: T + s(24)), rx: s(4), ry: s(4))
     fill(CBg); fillRR(rt, br, brush)
@@ -177,12 +81,14 @@ proc paint() =
     if name.len == 0: continue
     # Icon-Platzhalter 48x48 (echte Icons: Meilenstein 3)
     let cx = (L + R) / 2
-    var ic = RRect(rc: RectF(l: cx - s(24), t: T + s(14), r: cx + s(24), b: T + s(62)), rx: s(10), ry: s(10))
+    let iy = if cfg.hideLabels: (T + B) / 2 - s(24) else: T + s(14)   # ohne Beschriftung mittig
+    var ic = RRect(rc: RectF(l: cx - s(24), t: iy, r: cx + s(24), b: iy + s(48)), rx: s(10), ry: s(10))
     let ico = getIcon(cfg.pages[page].tiles[i].path)
     if ico != nil: drawBitmap(rt, ico, ic.rc)
     else:   # kein Icon auffindbar (z.B. ms-settings:): farbiger Platzhalter mit Anfangsbuchstabe
       fill(Palette[(i + page * 3) mod Palette.len]); fillRR(rt, ic, brush)
       fill(CBg); drawText(rt, $name[0], fmtInit, ic.rc, brush)
+    if cfg.hideLabels: continue
     var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
     fill(CText); drawText(rt, ellipsize(name), fmtName, tr, brush)
   # Seiten-Indikator
@@ -190,7 +96,7 @@ proc paint() =
   let n = cfg.pages.len
   let cy = float32(h - sc(BotPad, dpi) - sc(IndH, dpi) div 2)
   for k in 0 ..< n:
-    fill(if k == page: CAccent else: CHover)
+    fill(if k == page: cAccent else: CHover)
     fillEllipse(rt, float32(w) / 2 + (float32(k) - float32(n - 1) / 2) * s(14), cy, s(3), brush)
   if endDraw(rt) == RecreateTarget:
     clearIcons()   # Bitmaps gehören zum Target
@@ -423,6 +329,12 @@ proc applyHook() =
 proc applyConfig() =
   grid = Grid(cols: cfg.cols, rows: cfg.rows, tw: cfg.tileW, th: cfg.tileH, gap: cfg.gap)
   focus = 0   # Slot-Anzahl kann sich geändert haben
+  cAccent = (case cfg.accent
+    of "cyan": 0x3DD6F5
+    of "amber": 0xF5A524
+    of "slate": 0x7B88A1
+    else: 0x5E81AC)
+  SetLayeredWindowAttributes(hwnd, 0, if cfg.translucent: 235 else: 255, LWA_ALPHA)
   applyHotkey(); applyHook()
   clearIcons(); preloadIcons()
   InvalidateRect(hwnd, nil, FALSE)
@@ -435,6 +347,14 @@ proc reloadConfig() =
 proc saveCfg() =
   try: saveConfig(cfg, cfgPath)
   except IOError: MessageBeep(MB_ICONERROR)   # z.B. kein Schreibrecht neben der exe
+
+proc onSettingsSave(c: Config) =
+  ## Einstellungen übernehmen; die Kacheln (pages) kommen aus dem laufenden Stand, nicht aus der Dialog-Kopie.
+  let pages = cfg.pages
+  cfg = c
+  cfg.pages = pages
+  saveCfg()
+  applyConfig()
 
 proc tileMenu(i: int) =
   let t = cfg.pages[page].tiles[i]
@@ -467,7 +387,8 @@ proc tileMenu(i: int) =
 
 proc trayMenu() =
   let m = CreatePopupMenu()
-  AppendMenuW(m, MF_STRING, 101, "Konfiguration öffnen")
+  AppendMenuW(m, MF_STRING, 103, "Einstellungen …")
+  AppendMenuW(m, MF_STRING, 101, "Konfigurationsdatei öffnen")
   AppendMenuW(m, MF_STRING, 102, "Neu laden")
   AppendMenuW(m, MF_STRING, IdQuit, "Beenden")
   var pt: POINT
@@ -477,6 +398,7 @@ proc trayMenu() =
   of IdQuit: DestroyWindow(hwnd)
   of 101: discard shellRun("open", "notepad.exe", "\"" & cfgPath & "\"", "")
   of 102: reloadConfig()
+  of 103: openSettings(cfg, onSettingsSave)
   else: discard
   DestroyMenu(m)
 
@@ -548,10 +470,11 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     let slot = if ch < 128: keys().find(char ch) else: -1
     if slot >= 0:   # 1-Tasten-Start; Umschalt = Overlay bleibt offen, Strg = als Admin
       setFocus slot
-      launch(slot, shift, ctrl)
+      if cfg.quickLaunch: launch(slot, shift, ctrl)   # sonst nur fokussieren, Enter startet
       return 0
     case ch
     of VK_ESCAPE: hideOverlay()
+    of VK_F2: (hideOverlay(); openSettings(cfg, onSettingsSave))
     of VK_RETURN: launch(focus, shift, ctrl)
     of VK_TAB: setPage(page + (if shift: -1 else: 1))
     of VK_SPACE: setPage(page + 1)
@@ -578,7 +501,7 @@ proc main() =
   RegisterClassExW(addr wc)
   hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_LAYERED, "SpatialLauncherWnd",
     "SpatialLauncher", WS_POPUP, 0, 0, 388, 384, 0, 0, inst, nil)
-  SetLayeredWindowAttributes(hwnd, 0, 245, LWA_ALPHA)
+
   discard coInit(nil, 2)
   cfgPath = getAppFilename().parentDir / "config.json"
   cfg = loadConfig(cfgPath)

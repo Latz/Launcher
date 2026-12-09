@@ -4,6 +4,7 @@ import std/[json, os, strutils]
 const
   MaxSlots* = 15   # größtes Preset (5x3); so gehen beim Wechsel des Rasters keine Kacheln verloren
   Presets* = [(3, 3), (4, 3), (5, 3), (6, 2)]
+  Accents* = ["blue", "cyan", "amber", "slate"]
 
 type
   Tile* = object
@@ -15,6 +16,8 @@ type
   Config* = object
     hotkey*: string
     openAtCursor*, numpad*, mouseTrigger*: bool
+    hideLabels*, translucent*, quickLaunch*: bool   # Namen ausblenden, leicht durchsichtig, Taste startet sofort
+    accent*: string   # blue | cyan | amber | slate
     cols*, rows*, tileW*, tileH*, gap*: int   # Raster (nur Presets), Kachelgröße und Abstand bei 96 DPI
     pages*: seq[Page]   # 1..4
 
@@ -23,7 +26,8 @@ proc page(name: string, t: openArray[(string, string)]): Page =
   for i, (n, p) in t: result.tiles[i] = Tile(name: n, path: p)
 
 proc defaultConfig*(): Config =
-  Config(hotkey: "Win+Space", cols: 3, rows: 3, tileW: 112, tileH: 104, gap: 10, pages: @[
+  Config(hotkey: "Win+Space", cols: 3, rows: 3, tileW: 112, tileH: 104, gap: 10,
+         translucent: true, quickLaunch: true, accent: "blue", pages: @[
     page("Alltag", {"Explorer": "explorer.exe", "Notepad": "notepad.exe", "Rechner": "calc.exe",
       "Terminal": "wt.exe", "Einstellungen": "ms-settings:", "Paint": "mspaint.exe",
       "Taskmanager": "taskmgr.exe", "Dienste": "services.msc", "Systeminfo": "msinfo32.exe"}),
@@ -33,7 +37,8 @@ proc defaultConfig*(): Config =
 proc toJson*(c: Config): JsonNode =
   result = %*{"hotkey": c.hotkey, "open_at_cursor": c.openAtCursor, "mouse_trigger": c.mouseTrigger,
               "keys": (if c.numpad: "numpad" else: "qwertz"),
-              "grid": $c.cols & "x" & $c.rows, "tile_w": c.tileW, "tile_h": c.tileH, "gap": c.gap, "pages": []}
+              "grid": $c.cols & "x" & $c.rows, "hide_labels": c.hideLabels, "translucent": c.translucent,
+              "quick_launch": c.quickLaunch, "accent": c.accent, "tile_w": c.tileW, "tile_h": c.tileH, "gap": c.gap, "pages": []}
   for p in c.pages:
     var last = c.cols * c.rows - 1   # mindestens das sichtbare Raster, dahinter nur bis zur letzten belegten Kachel
     for i, t in p.tiles:
@@ -53,7 +58,9 @@ proc fromJson*(n: JsonNode): Config =
   let d = defaultConfig()
   result = Config(hotkey: n{"hotkey"}.getStr(d.hotkey), openAtCursor: n{"open_at_cursor"}.getBool(false),
                   mouseTrigger: n{"mouse_trigger"}.getBool(false), numpad: n{"keys"}.getStr("qwertz") == "numpad",
-                  cols: d.cols, rows: d.rows,
+                  cols: d.cols, rows: d.rows, hideLabels: n{"hide_labels"}.getBool(false),
+                  translucent: n{"translucent"}.getBool(true), quickLaunch: n{"quick_launch"}.getBool(true),
+                  accent: (if n{"accent"}.getStr in Accents: n{"accent"}.getStr else: d.accent),
                   tileW: clamp(n{"tile_w"}.getInt(d.tileW), 80, 200),   # Icon + Badge brauchen Platz
                   tileH: clamp(n{"tile_h"}.getInt(d.tileH), 80, 200),
                   gap: clamp(n{"gap"}.getInt(d.gap), 0, 32))
@@ -99,3 +106,9 @@ proc parseHotkey*(s: string): tuple[ok: bool, mods, vk: int] =
       result.vk = 0x70 + parseInt(p[1..^1]) - 1
     else: return
   result.ok = result.mods != 0 and result.vk != 0
+
+proc resetSettings*(c: var Config) =
+  ## Alle Einstellungen auf Standard, die Kacheln (pages) bleiben.
+  let pages = c.pages
+  c = defaultConfig()
+  c.pages = pages
