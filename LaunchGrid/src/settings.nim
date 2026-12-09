@@ -15,7 +15,7 @@ const
   CMuted = 0x8F98A8
   BaseW = 560'f32
   Pad = 24'f32
-  RowH = 40'f32
+  RowH = 32'f32
   Radius = 16
   IdClose = 1
   IdGrid = 10      # 10..13
@@ -57,34 +57,34 @@ proc rf(x, y, w, h: float32): RectF = RectF(l: x, t: y, r: x + w, b: y + h)
 proc build(): (seq[Widget], float32) =
   ## Alle Widgets in Zeichenreihenfolge + Gesamthöhe. Wird für Zeichnen UND Hit-Test benutzt.
   var ws: seq[Widget]
-  var y = 20'f32
+  var y = 14'f32
   let right = BaseW - Pad - 12   # rechte Kante der Steuerelemente in einer Zeile
   template add(k: Kind, rect: RectF, t = "", i = 0, o = false, p = false) =
     ws.add Widget(kind: k, r: rect, text: t, id: i, on: o, primary: p)
   template section(name: string) =
     add kSection, rf(Pad, y, 360, 20), name
-    y += 24
+    y += 22
   template row(label: string) =
     add kRow, rf(Pad, y, BaseW - 2 * Pad, RowH)
     add kLabel, rf(Pad + 14, y, 300, RowH), label
-  template endRow() = y += RowH + 6
+  template endRow() = y += RowH + 4
   template seg(texts: openArray[string], ow: float32, id0, sel: int) =
     let total = float32(texts.len) * ow + 8
-    add kSegBg, rf(right - total, y + 5, total, RowH - 10)
+    add kSegBg, rf(right - total, y + 3, total, RowH - 6)
     for i, t in texts:
-      add kSeg, rf(right - total + 4 + float32(i) * ow, y + 9, ow, RowH - 18), t, id0 + i, i == sel
-  template toggle(id: int, o: bool) = add kToggle, rf(right - 42, y + 9, 42, 22), "", id, o
+      add kSeg, rf(right - total + 4 + float32(i) * ow, y + 6, ow, RowH - 12), t, id0 + i, i == sel
+  template toggle(id: int, o: bool) = add kToggle, rf(right - 42, y + 5, 42, 22), "", id, o
   template stepper(id0: int, value: string) =
-    add kStep, rf(right - 26, y + 7, 26, 26), "+", id0 + 1
-    add kValue, rf(right - 26 - 84, y + 7, 84, 26), value
-    add kStep, rf(right - 26 - 84 - 26, y + 7, 26, 26), "−", id0
+    add kStep, rf(right - 26, y + 3, 26, 26), "+", id0 + 1
+    add kValue, rf(right - 26 - 84, y + 3, 84, 26), value
+    add kStep, rf(right - 26 - 84 - 26, y + 3, 26, 26), "−", id0
 
   add kDot, rf(Pad, y + 12, 8, 8)
   add kTitle, rf(Pad + 20, y, 300, 32), "Einstellungen"
   add kClose, rf(BaseW - Pad - 52, y + 3, 52, 26), "ESC", IdClose
-  y += 44
+  y += 36
   add kLine, rf(0, y, BaseW, 1)
-  y += 14
+  y += 10
 
   section "RASTER & GEOMETRIE"
   var sel = -1
@@ -93,24 +93,24 @@ proc build(): (seq[Widget], float32) =
   row "Matrix-Layout"; seg(GridNames, 50, IdGrid, sel); endRow()
   row "Kachelgröße"; stepper(IdTile, $draft.tileW & " × " & $draft.tileH); endRow()
   row "Abstand (Gap)"; stepper(IdGap, $draft.gap & " px"); endRow()
-  y += 6
+  y += 2
   section "DARSTELLUNG & FOKUS"
   row "Transparenz"; toggle(IdAlpha, draft.translucent); endRow()
   row "Beschriftungen einblenden"; toggle(IdHide, not draft.hideLabels); endRow()
   row "Starttasten einblenden"; toggle(IdKeys, not draft.hideKeys); endRow()
   sel = Accents.find(draft.accent)
   row "Akzentfarbe"; seg(AccentNames, 56, IdAccent, sel); endRow()
-  y += 6
+  y += 2
   section "BEDIENUNG & HOTKEYS"
   row "Globaler Hotkey"
-  add kChip, rf(right - 160, y + 7, 160, 26), (if capturing: "Tastenkombination …" else: draft.hotkey), IdHotkey, capturing
+  add kChip, rf(right - 160, y + 3, 160, 26), (if capturing: "Tastenkombination …" else: draft.hotkey), IdHotkey, capturing
   endRow()
   row "Einzeltasten-Start"; toggle(IdQuick, draft.quickLaunch); endRow()
   row "Maus-Daumentaste (XButton1)"; toggle(IdMouse, draft.mouseTrigger); endRow()
   row "Ziffernblock-Tasten (nur 3×3)"; toggle(IdNumpad, draft.numpad); endRow()
-  y += 6
+  y += 2
   add kLine, rf(0, y, BaseW, 1)
-  y += 14
+  y += 10
   add kBtn, rf(Pad, y, 190, 34), "Standard zurücksetzen", IdReset
   add kBtn, rf(BaseW - Pad - 140, y, 140, 34), "Speichern", IdSave, true, true
   (ws, y + 34 + Pad)
