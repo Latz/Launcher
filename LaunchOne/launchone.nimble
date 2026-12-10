@@ -11,6 +11,8 @@ task test, "Tests ausführen":
   exec "nim r --hints:off tests/test_anim.nim"
   exec "nim r --hints:off tests/test_config.nim"
   exec "nim r --hints:off tests/test_textedit.nim"
+  exec "nim r --hints:off tests/test_shell.nim"
+  exec "nim r --hints:off tests/test_render.nim"
 
 task icon, "App-Icon neu erzeugen (braucht Python + Pillow, windres)":
   exec "python tools/make_icon.py"

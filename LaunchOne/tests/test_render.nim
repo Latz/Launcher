@@ -1,0 +1,191 @@
+## Direct2D-Bindings (handgeschriebene vtable-Indizes) über echte Pixel prüfen + Stage-Zustandsmaschine.
+import std/[unittest, os]
+import winim/lean
+import ../src/[d2d, stage, config]
+
+const N = 100
+
+var
+  f = createD2DFactory()
+  dw = createDWriteFactory()
+  rt = createDCRenderTarget(f)
+  brush = createSolidBrush(rt)
+  dc = CreateCompatibleDC(0)
+  bits: ptr UncheckedArray[uint32]
+
+block:
+  var bi = BITMAPINFO()
+  bi.bmiHeader = BITMAPINFOHEADER(biSize: sizeof(BITMAPINFOHEADER).DWORD, biWidth: N, biHeight: -N,
+                                  biPlanes: 1, biBitCount: 32)
+  let dib = CreateDIBSection(dc, bi.addr, DIB_RGB_COLORS, cast[ptr pointer](bits.addr), 0, 0)
+  doAssert dib != 0
+  SelectObject(dc, dib)
+  bindDC(rt, dc, N, N)
+
+const
+  Red = 0xFFFF0000'u32      # BGRA im Speicher = 0xAARRGGBB als uint32
+  Green = 0xFF00FF00'u32
+  Blue = 0xFF0000FF'u32
+
+proc col(c: uint32): D2D1_COLOR_F =
+  D2D1_COLOR_F(r: float32((c shr 16) and 0xFF) / 255, g: float32((c shr 8) and 0xFF) / 255,
+               b: float32(c and 0xFF) / 255, a: float32(c shr 24) / 255)
+
+proc px(x, y: int): uint32 = bits[y * N + x]
+
+template draw(dpi: float32, body: untyped) =
+  setDpi(rt, dpi)
+  beginDraw(rt)
+  clear(rt, D2D1_COLOR_F())
+  setTransform(rt, D2D1_MATRIX_3X2_F(m11: 1, m22: 1))
+  body
+  check endDraw(rt) == S_OK
+  GdiFlush()
+
+proc paint(c: uint32) = setColor(brush, col(c))
+proc r(l, t, rr, b: float32): D2D1_RECT_F = D2D1_RECT_F(left: l, top: t, right: rr, bottom: b)
+proc rr(l, t, r2, b: float32): D2D1_ROUNDED_RECT = D2D1_ROUNDED_RECT(rect: r(l, t, r2, b))
+proc circ(x, y, rad: float32): D2D1_ELLIPSE =
+  D2D1_ELLIPSE(point: D2D1_POINT_2F(x: x, y: y), radiusX: rad, radiusY: rad)
+
+suite "Direct2D-Bindings":
+  test "clear, fillEllipse, fillRoundedRect":
+    draw(96):
+      paint(Blue); fillRoundedRect(rt, rr(0, 0, 50, 100), brush)
+      paint(Red); fillEllipse(rt, circ(75, 50, 10), brush)
+    check px(10, 10) == Blue
+    check px(75, 50) == Red
+    check px(95, 5) == 0              # transparent geblieben
+
+  test "drawEllipse, drawRoundedRect, drawLine zeichnen nur Konturen":
+    draw(96):
+      paint(Red); drawEllipse(rt, circ(50, 50, 30), brush, 4)
+      paint(Green); drawRoundedRect(rt, rr(4, 4, 96, 96), brush, 4)
+      paint(Blue); drawLine(rt, D2D1_POINT_2F(x: 20, y: 50), D2D1_POINT_2F(x: 30, y: 50), brush, 4)
+    check px(80, 50) == Red           # auf dem Ring
+    check px(50, 50) == 0             # Ring ist innen leer
+    check px(4, 50) == Green          # Rahmen
+    check px(25, 50) == Blue          # Linie
+
+  test "setTransform verschiebt":
+    draw(96):
+      setTransform(rt, D2D1_MATRIX_3X2_F(m11: 1, m22: 1, dx: 40, dy: 0))
+      paint(Red); fillEllipse(rt, circ(10, 50, 5), brush)
+    check px(50, 50) == Red
+    check px(10, 50) == 0
+
+  test "pushClip / popClip":
+    draw(96):
+      pushClip(rt, r(0, 0, 50, 100))
+      paint(Green); fillRoundedRect(rt, rr(0, 0, 100, 100), brush)
+      popClip(rt)
+      paint(Blue); fillEllipse(rt, circ(90, 90, 4), brush)   # nach popClip wieder überall
+    check px(25, 50) == Green
+    check px(75, 50) == 0
+    check px(90, 90) == Blue
+
+  test "setDpi skaliert DIPs":
+    draw(192):
+      paint(Red); fillEllipse(rt, circ(25, 25, 4), brush)  # 25 DIP = 50 px
+    check px(50, 50) == Red
+    check px(25, 25) == 0
+
+  test "createBitmap / drawBitmap":
+    var pix = [Green, Green, Green, Green]
+    var bmp = createBitmap(rt, 2, 2, pix[0].addr)
+    defer: release(bmp)
+    draw(96):
+      drawBitmap(rt, bmp, r(10, 10, 40, 40), 1)
+    check px(25, 25) == Green
+    check px(60, 60) == 0
+
+  test "drawText erzeugt sichtbare Pixel":
+    var fmt = createTextFormat(dw, "Segoe UI", 40, weight = 700)
+    defer: release(fmt)
+    draw(96):
+      paint(0xFFFFFFFF'u32); drawText(rt, +$"M", fmt, r(0, 0, N, N), brush)
+    var lit = 0
+    for i in 0 ..< N * N:
+      if (bits[i] shr 24) > 128: inc lit
+    check lit > 100
+
+  test "Text-Layout: Cursorpositionen und Treffertest":
+    var fmt = createTextFormat(dw, "Segoe UI", 13, leading = true)
+    var lay = createTextLayout(dw, +$"abcdef", fmt, 10000, 30)
+    defer:
+      release(lay)
+      release(fmt)
+    check lay.caretX(0) == 0
+    check lay.caretX(1) > 0
+    check lay.caretX(3) > lay.caretX(1)
+    check lay.hitTest(lay.caretX(2) + 0.5, 15) == 2      # Klick knapp hinter Zeichen 2
+    check lay.hitTest(-20, 15) == 0
+    check lay.hitTest(5000, 15) == 6                      # rechts daneben → Ende
+
+proc run(s: var Stage, secs: float) =
+  ## Frames wie der 16-ms-Timer; Zeit läuft echt (QueryPerformanceCounter).
+  for _ in 0 .. int(secs / 0.016) + 2:
+    sleep(16)
+    discard s.frame(0, 0, 0)
+
+suite "Stage-Zustände":
+  var s: Stage
+  s.init()
+  s.resize(96)
+  s.outroSec = 0.05
+
+  test "idle ⇄ peek":
+    s.start()
+    check s.state == idle
+    check s.frame(0, 0, 0)
+    s.setPeek(true)
+    check s.state == peek
+    s.setPeek(false)
+    check s.state == idle
+
+  test "unbelegte Taste: Shake, dann zurück zu idle":
+    s.start()
+    s.invalid("X")
+    check s.state == triggerInvalid
+    s.run(0.25)
+    check s.state == idle
+
+  test "Umschalt-Start bleibt offen und kehrt zu idle zurück":
+    s.start()
+    s.launch("N", "Notepad", 0xEBCB8B, nil, close = false)
+    check s.state == triggerLaunch and not s.busy
+    s.run(0.5)
+    check s.state == idle
+
+  test "normaler Start klingt aus und meldet Ende":
+    s.start()
+    s.launch("N", "Notepad", 0xEBCB8B, nil, close = true)
+    check s.busy
+    var ended = false
+    for _ in 1 .. 40:
+      sleep(16)
+      if not s.frame(0, 0, 0): (ended = true; break)
+    check ended
+
+  test "Zuweisen: Shake kehrt zum Prompt zurück, Peek gesperrt, Abbrechen":
+    s.start()
+    s.prompt("mspaint", nil)
+    check s.state == assign
+    s.setPeek(true)
+    check s.state == assign
+    s.invalid("E")
+    s.run(0.25)
+    check s.state == assign
+    s.cancelPrompt()
+    check s.state == idle
+
+  test "alle Animationsmodi zeichnen fehlerfrei":
+    for m in AnimMode:
+      s.mode = m
+      s.start()
+      s.run(0.05)
+      s.launch("A", "Test", 0x88C0D0, nil, close = false)
+      s.run(0.1)
+      s.invalid("B")
+      s.run(0.05)
+      check s.state in {triggerInvalid, idle}

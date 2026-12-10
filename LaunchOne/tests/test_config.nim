@@ -1,5 +1,5 @@
 import std/unittest
-import std/strutils
+import std/[os, strutils]
 import ../src/config
 
 suite "config":
@@ -85,3 +85,85 @@ suite "config":
     c.bindings.setLen(c.bindings.len - 1)
     c.hotkey = "K"
     expect ValueError: discard renderConfig(DefaultJson, c)
+
+  test "parseColor":
+    check parseColor("#000000") == 0
+    check parseColor("#ffFFff") == 0xFFFFFF'u32
+    check parseColor("  #5E81AC ") == 0x5E81AC'u32
+    for bad in ["5E81AC", "#5E81A", "#5E81ACC", "#GGGGGG", ""]:
+      expect ValueError: discard parseColor(bad)
+
+  test "colorHex ist Umkehrung von parseColor":
+    for c in [0'u32, 0x5E81AC, 0xFFFFFF, 0x0000FF]:
+      check parseColor(colorHex(c)) == c
+    check colorHex(0xAB) == "#0000AB"
+
+  test "Hotkey-Parser: Schreibweisen und Grenzen":
+    check parseHotkey("strg+alt+space") == (ModCtrl or ModAlt, 0x20'u32)
+    check parseHotkey(" Control + Leertaste ") == (ModCtrl, 0x20'u32)
+    check parseHotkey("Alt+F1") == (ModAlt, 0x70'u32)
+    check parseHotkey("Alt+F24") == (ModAlt, 0x87'u32)
+    check parseHotkey("Shift+Tab") == (ModShift, 0x09'u32)
+    check parseHotkey("Win+Enter") == (ModWin, 0x0D'u32)
+    check parseHotkey("Ctrl+Alt+Shift+Win+Z") == (ModCtrl or ModAlt or ModShift or ModWin, 0x5A'u32)
+    for bad in ["Alt+", "Alt+F0", "Alt+ä", "Alt+Space+K", "Alt+Esc", ""]:
+      expect ValueError: discard parseHotkey(bad)
+
+  test "Ausklingdauer wird begrenzt":
+    check parseConfig("""{"outro_duration_ms": 5}""").outroMs == 60
+    check parseConfig("""{"outro_duration_ms": 99999}""").outroMs == 2000
+
+  test "ungültige Strukturen":
+    expect ValueError: discard parseConfig("[]")
+    expect ValueError: discard parseConfig("""{"bindings": []}""")
+    expect ValueError: discard parseConfig("""{"bindings": {"a": "notepad.exe"}}""")   # Wert ist kein Objekt
+    expect CatchableError: discard parseConfig("{kaputt")
+
+  test "leere Konfiguration nutzt Defaults":
+    let c = parseConfig("{}")
+    check c.hotkey == "Alt+Space" and c.animation == ripple and c.outroMs == 180
+    check c.bindings.len == 0 and not c.caseSensitive and not c.openAtCursor
+
+  test "Umlaute und Sonderzeichen als Tasten":
+    let c = parseConfig("""{"bindings": {"Ü": {"target": "u"}, "ß": {"target": "s"}, "#": {"target": "h"}}}""")
+    check c.find("ü") == 0 and c.find("Ü") == 0
+    check c.find("ß") == 1
+    check c.find("#") == 2
+    check c.displayKey(c.bindings[0]) == "Ü"
+    check c.lookup("Ü", "ü", true) == (0, true)
+
+  test "lookup: Umschalt ohne passende Grundtaste":
+    let c = parseConfig("""{"bindings": {"a": {"target": "a"}}}""")
+    check c.lookup("!", "1", true) == (-1, false)
+    check c.lookup("A", "", true) == (0, false)      # Grundzeichen unbekannt: Umschalt zählt nicht als "offen lassen"
+
+  test "loadConfig legt fehlende Datei mit Defaults an":
+    let dir = getTempDir() / "launchone_test_" & $getCurrentProcessId()
+    let path = dir / "sub" / "config.json"
+    defer: removeDir(dir)
+    let c = loadConfig(path)
+    check fileExists(path)
+    check readFile(path) == DefaultJson
+    check c.bindings.len == parseConfig(DefaultJson).bindings.len
+    writeFile(path, """{"bindings": {"q": {"target": "x.exe"}}}""")
+    check loadConfig(path).bindings[0].key == "q"     # vorhandene Datei bleibt unangetastet
+
+  test "renderConfig: Rundreise erhält alles":
+    let a = parseConfig(DefaultJson)
+    let b = parseConfig(renderConfig(DefaultJson, a))
+    check b == a
+
+  test "renderConfig: case_sensitive erlaubt t und T":
+    var c = parseConfig("""{"case_sensitive": true}""")
+    c.bindings.add Binding(key: "t", label: "a", target: "a.exe")
+    c.bindings.add Binding(key: "T", label: "b", target: "b.exe")
+    check parseConfig(renderConfig("{}", c)).bindings.len == 2
+
+  test "withBinding: Farben reihum":
+    var t = "{}"
+    for k in ["a", "b", "c", "d", "e", "f", "g", "h"]:
+      t = withBinding(t, k, k, k & ".exe")
+    let c = parseConfig(t)
+    check c.bindings[0].color == 0x5E81AC'u32
+    check c.bindings[7].color == c.bindings[0].color     # nach 7 Farben wieder von vorn
+    check c.bindings[1].color != c.bindings[0].color

@@ -57,3 +57,29 @@ suite "anim":
     check d.alive
     check d.x >= 16 and d.x <= 224
     check d.vx < 0
+
+  test "scale rundet wie MulDiv":
+    check scale(1, 144) == 2          # 1.5 → 2
+    check scale(1, 120) == 1          # 1.25 → 1
+    check scale(0, 192) == 0
+    check scale(48, 192) == 96
+
+  test "centerIn bei ungeraden Größen und zu kleinem Bereich":
+    check centerIn(241, 241, 0, 0, 1920, 1080) == (839, 419)
+    check centerIn(300, 300, 0, 0, 200, 200) == (-50, -50)   # zentriert, auch wenn größer
+
+  test "clampInto: Fenster größer als Arbeitsbereich klebt oben links":
+    check clampInto(500, 500, 300, 300, 0, 0, 200, 200) == (0, 0)
+
+  test "fadeIn steigt monoton":
+    var last = -1.0
+    for i in 0 .. 20:
+      let v = fadeIn(i.float * 0.01, 0.09, 0.35)
+      check v >= last
+      last = v
+
+  test "Partikel ohne Dämpfung behält Tempo":
+    var p = Particle(x: 100, y: 100, vx: 10, vy: -5)
+    p.step(0.5, 0, 0, 240)
+    check p.vx == 10 and p.vy == -5
+    check p.x == 105 and p.y == 97.5

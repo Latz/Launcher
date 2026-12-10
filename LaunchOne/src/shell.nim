@@ -16,7 +16,7 @@ proc copyW(dst: var array[2048, WCHAR], s: string) =
   for i in 0 ..< n: dst[i] = w[i]
   dst[n] = 0
 
-proc expandEnv(s: string): string =
+proc expandEnv*(s: string): string =
   ## %VAR% wie in Windows ersetzen; unbekannte Variablen bleiben stehen.
   var i = 0
   while i < s.len:
