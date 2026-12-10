@@ -2,6 +2,7 @@
 ## Aufruf über vtable-Index aus d2d1.h / dwrite.h; nur die genutzten Methoden.
 ## Keine Methoden mit Struct-Rückgabe (GetSize o. ä.): deren ABI unterscheidet sich bei MinGW.
 import std/strutils, winim/lean
+import i18n
 
 type
   D2D1_COLOR_F* = object
@@ -75,7 +76,7 @@ proc DWriteCreateFactory(typ: uint32, riid: ptr GUID, f: ptr pointer): HRESULT
 template vt(o: typed, i: int, T: typedesc): untyped = cast[T](o.vtbl[i])
 
 proc check(hr: HRESULT, what: string) =
-  if FAILED(hr): raise newException(OSError, what & " fehlgeschlagen (HRESULT 0x" & toHex(hr.int32) & ")")
+  if FAILED(hr): raise newException(OSError, tr(mFailed, what) & " (HRESULT 0x" & toHex(hr.int32) & ")")
 
 proc release*[T](o: var ptr T) =
   if o != nil:

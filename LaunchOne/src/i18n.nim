@@ -1,0 +1,115 @@
+## Mehrsprachigkeit: Englisch (Standard) und Deutsch, gewählt nach der Windows-Anzeigesprache.
+## Neue Sprache: Lang erweitern und jede Zeile der Tabelle ergänzen (der Compiler prüft die Vollständigkeit).
+import std/strutils
+
+type
+  Lang* = enum en, de
+  Txt* = enum
+    # Kachel
+    mHint, mPromptKey, mEscCancel, mNoBindings
+    # Tray & Meldungen
+    mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
+    mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuAnim, mMenuExit
+    mMenuRipple, mMenuLissajous, mMenuParticles
+    # config.json-Prüfung
+    mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrColor, mErrNotObject, mErrAnim, mErrBindingsObj,
+    mErrKeyLen, mErrKeyDup, mErrNoTarget
+    # Standardbelegung
+    mDefCmd, mDefSettings, mDefCalc
+    # Einstellungsfenster
+    mSetTitle, mSetWindow, mTabKeys, mTabGeneral
+    mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs
+    mUnnamed, mNewKey, mNoSelection, mBrowse, mColor, mDeleteKey
+    mHotkeyLabel, mPressCombo, mClickToChange, mAnimation, mModeRipple, mModeLissajous, mModeParticles
+    mCaseSens, mAtCursor, mOutro, mCancel, mSave, mFilterPrograms, mFilterAll
+    mConfigBroken, mBadHotkeyKey, mNeedModifier, mKeySpace, mKeyCtrl, mKeyShift
+
+const T: array[Txt, array[Lang, string]] = [
+  mHint: ["Press a key · ? for overview", "Taste drücken · ? für Belegung"],
+  mPromptKey: ["Press the desired key …", "Gewünschte Taste drücken …"],
+  mEscCancel: ["Esc = cancel", "Esc = Abbrechen"],
+  mNoBindings: ["No keys assigned", "Keine Tasten belegt"],
+
+  mHotkeyTaken: ["$1 is already in use. Choose another hotkey in the settings or open the overlay by clicking the tray icon.",
+                 "$1 ist bereits belegt. Bitte in den Einstellungen einen anderen Hotkey wählen oder das Overlay per Klick auf das Tray-Icon öffnen."],
+  mConfigLoaded: ["Configuration loaded: $1 keys assigned.", "Konfiguration geladen: $1 Tasten belegt."],
+  mConfigInvalid: ["config.json is invalid", "config.json fehlerhaft"],
+  mShowFailed: ["Could not show the overlay: $1", "Overlay konnte nicht angezeigt werden: $1"],
+  mConfigNotSaved: ["config.json not saved", "config.json nicht gespeichert"],
+  mDropOnlyExe: ["Only .exe and .lnk files can be assigned to a key.", "Nur .exe- und .lnk-Dateien können einer Taste zugewiesen werden."],
+  mLaunchFailed: ["Launch failed", "Start fehlgeschlagen"],
+  mFailed: ["$1 failed", "$1 fehlgeschlagen"],
+  mMenuSettings: ["Settings …", "Einstellungen …"],
+  mMenuOpenConfig: ["Open configuration file", "Konfiguration öffnen"],
+  mMenuReload: ["Reload configuration", "Konfiguration neu laden"],
+  mMenuAnim: ["Animation mode", "Animationsmodus wechseln"],
+  mMenuExit: ["Exit", "Beenden"],
+  mMenuRipple: ["Ripple (shock wave)", "Ripple (Schockwelle)"],
+  mMenuLissajous: ["Lissajous (oscilloscope)", "Lissajous (Oszilloskop)"],
+  mMenuParticles: ["Particles (spark burst)", "Partikel (Funkenimpuls)"],
+
+  mErrModifier: ["Unknown modifier in hotkey: $1", "Unbekannter Modifier im Hotkey: $1"],
+  mErrHotkeyKey: ["Unknown key in hotkey: $1", "Unbekannte Taste im Hotkey: $1"],
+  mErrNoModifier: ["Hotkey needs at least one modifier: $1", "Hotkey braucht mindestens einen Modifier: $1"],
+  mErrColor: ["Color must be #RRGGBB: $1", "Farbe muss #RRGGBB sein: $1"],
+  mErrNotObject: ["config.json must be a JSON object", "config.json muss ein JSON-Objekt sein"],
+  mErrAnim: ["Unknown animation mode: $1", "Unbekannter Animationsmodus: $1"],
+  mErrBindingsObj: ["\"bindings\" must be an object", "\"bindings\" muss ein Objekt sein"],
+  mErrKeyLen: ["Key must be exactly one character: \"$1\"", "Taste muss genau ein Zeichen sein: \"$1\""],
+  mErrKeyDup: ["Key assigned twice: \"$1\"", "Taste doppelt belegt: \"$1\""],
+  mErrNoTarget: ["Key \"$1\": \"target\" is missing", "Taste \"$1\": \"target\" fehlt"],
+
+  mDefCmd: ["Command Prompt", "Eingabeaufforderung"],
+  mDefSettings: ["Settings", "Einstellungen"],
+  mDefCalc: ["Calculator", "Rechner"],
+
+  mSetTitle: ["LaunchOne  ·  Settings", "LaunchOne  ·  Einstellungen"],
+  mSetWindow: ["LaunchOne – Settings", "LaunchOne – Einstellungen"],
+  mTabKeys: ["Keys", "Tasten"],
+  mTabGeneral: ["General", "Allgemein"],
+  mFieldKey: ["Key", "Taste"],
+  mFieldLabel: ["Label", "Bezeichnung"],
+  mFieldTarget: ["Target (program, file, folder or address)", "Ziel (Programm, Datei, Ordner oder Adresse)"],
+  mFieldArgs: ["Arguments (optional)", "Argumente (optional)"],
+  mUnnamed: ["(no label)", "(ohne Bezeichnung)"],
+  mNewKey: ["+  New key", "+  Neue Taste"],
+  mNoSelection: ["No key selected", "Keine Taste ausgewählt"],
+  mBrowse: ["Browse …", "Durchsuchen …"],
+  mColor: ["Color", "Farbe"],
+  mDeleteKey: ["Delete key", "Taste löschen"],
+  mHotkeyLabel: ["Hotkey to open", "Hotkey zum Öffnen"],
+  mPressCombo: ["Press a new combination …  (Esc = cancel)", "Neue Kombination drücken …  (Esc = abbrechen)"],
+  mClickToChange: ["Click to change", "Zum Ändern anklicken"],
+  mAnimation: ["Animation", "Animation"],
+  mModeRipple: ["Ripple", "Ripple"],
+  mModeLissajous: ["Lissajous", "Lissajous"],
+  mModeParticles: ["Particles", "Partikel"],
+  mCaseSens: ["Case-sensitive keys (t and T can be assigned separately)", "Groß-/Kleinschreibung unterscheiden (t und T getrennt belegbar)"],
+  mAtCursor: ["Open at the mouse pointer instead of the screen center", "Am Mauszeiger öffnen statt in der Bildschirmmitte"],
+  mOutro: ["Fade-out after launch: $1 ms", "Ausklingdauer nach dem Start: $1 ms"],
+  mCancel: ["Cancel", "Abbrechen"],
+  mSave: ["Save", "Speichern"],
+  mFilterPrograms: ["Programs and shortcuts", "Programme und Verknüpfungen"],
+  mFilterAll: ["All files", "Alle Dateien"],
+  mConfigBroken: ["config.json is invalid ($1). Saving will overwrite it.", "config.json fehlerhaft ($1). Speichern überschreibt sie."],
+  mBadHotkeyKey: ["This key cannot be used as a hotkey (allowed: A–Z, 0–9, F1–F24, Space, Tab, Enter).",
+                  "Diese Taste geht nicht als Hotkey (erlaubt: A–Z, 0–9, F1–F24, Leertaste, Tab, Enter)."],
+  mNeedModifier: ["Please also hold Ctrl, Alt, Shift or Win.", "Bitte zusätzlich Strg, Alt, Umschalt oder Win gedrückt halten."],
+  mKeySpace: ["Space", "Leertaste"],
+  mKeyCtrl: ["Ctrl", "Strg"],
+  mKeyShift: ["Shift", "Umschalt"],
+]
+
+proc langFromId*(langId: uint16): Lang =
+  ## Windows-LANGID → Sprache; Primärsprache 0x07 = Deutsch (alle Varianten), sonst Englisch.
+  if (langId and 0x3FF) == 0x07: de else: en
+
+proc GetUserDefaultUILanguage(): uint16 {.stdcall, dynlib: "kernel32", importc.}
+
+var lang* = langFromId(GetUserDefaultUILanguage())
+
+proc tr*(m: Txt, args: varargs[string, `$`]): string =
+  ## Text in der aktuellen Sprache; $1, $2 … werden durch args ersetzt.
+  T[m][lang] % args
+
+proc rawText*(m: Txt, l: Lang): string = T[m][l]   # für Tests

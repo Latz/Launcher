@@ -2,7 +2,7 @@
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, Modi lissajous/particles, Zuweisen per Drag-and-Drop.
 import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
-import stage, anim, config, shell, d2d, settings
+import stage, anim, config, shell, d2d, settings, i18n
 
 {.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
 
@@ -72,8 +72,7 @@ proc addTray() =
 proc registerHotkey() =
   UnregisterHotKey(hwnd, HotkeyId)
   if RegisterHotKey(hwnd, HotkeyId, UINT(cfg.hotMods or MOD_NOREPEAT), UINT(cfg.hotVk)) == 0:
-    balloon(AppName, cfg.hotkey & " ist bereits belegt. Bitte in config.json einen anderen \"hotkey\" eintragen " &
-                     "oder das Overlay per Klick auf das Tray-Icon öffnen.")
+    balloon(AppName, tr(mHotkeyTaken, cfg.hotkey))
 
 proc iconFor(target: string): ptr ID2D1Bitmap =
   # shortcut: Icons in System-DPI-Größe; auf Monitoren mit anderer DPI skaliert Direct2D. Bei Unschärfe pro DPI cachen.
@@ -84,11 +83,11 @@ proc reloadConfig(initial: bool, quiet = false) =
   ## Bei Fehlern bleibt die bisherige Konfiguration aktiv (beim Start: eingebaute Defaults).
   try:
     cfg = loadConfig(cfgPath)
-    if not initial and not quiet: balloon(AppName, "Konfiguration geladen: " & $cfg.bindings.len & " Tasten belegt.", warn = false)
+    if not initial and not quiet: balloon(AppName, tr(mConfigLoaded, cfg.bindings.len), warn = false)
   except CatchableError as e:
-    balloon("config.json fehlerhaft", e.msg)
+    balloon(tr(mConfigInvalid), e.msg)
     if not initial: return
-    cfg = parseConfig(DefaultJson)
+    cfg = parseConfig(defaultJson())
   st.outroSec = cfg.outroMs / 1000
   st.mode = cfg.animation
   for ic in icons.mitems: release(ic)
@@ -137,7 +136,7 @@ proc showOverlay() =
 
 proc safeShow() =
   try: showOverlay()
-  except CatchableError as e: balloon(AppName, "Overlay konnte nicht angezeigt werden: " & e.msg)
+  except CatchableError as e: balloon(AppName, tr(mShowFailed, e.msg))
 
 proc keyChar(vk: int, scan: UINT, ks: var array[256, BYTE]): string =
   ## Zeichen der Taste unter dem gegebenen Tastaturzustand. Tottasten (^, ´) liefern ihr Zeichen sofort.
@@ -154,7 +153,7 @@ proc saveAndReload(newText: proc(old: string): string): bool =
   try:
     writeFile(cfgPath, newText(readFile(cfgPath)))
   except CatchableError as e:
-    balloon("config.json nicht gespeichert", e.msg)
+    balloon(tr(mConfigNotSaved), e.msg)
     return false
   reloadConfig(initial = false, quiet = true)
   true
@@ -176,7 +175,7 @@ proc onDrop(path: string) =
   if not visible or st.busy: return
   if splitFile(path).ext.toLowerAscii notin [".exe", ".lnk"]:
     st.invalid("✕")
-    balloon(AppName, "Nur .exe- und .lnk-Dateien können einer Taste zugewiesen werden.", warn = false)
+    balloon(AppName, tr(mDropOnlyExe), warn = false)
     return
   clearDrop()
   dropPath = path
@@ -226,7 +225,7 @@ proc onLaunchFail(err: DWORD, tag: int) =
     launch(hwnd, "notepad.exe", "\"" & cfgPath & "\"", false, TagConfig - 1)
     return
   let what = if tag in 0 ..< cfg.bindings.len: "„" & cfg.bindings[tag].label & "“" else: "config.json"
-  balloon("Start fehlgeschlagen", what & ": " & osErrorMsg(OSErrorCode(err)))
+  balloon(tr(mLaunchFailed), what & ": " & osErrorMsg(OSErrorCode(err)))
 
 proc showSettings() =
   openSettings(cfgPath,
@@ -236,18 +235,18 @@ proc showSettings() =
 
 proc showTrayMenu() =
   let m = CreatePopupMenu()
-  AppendMenuW(m, MF_STRING, IdmSettings, "Einstellungen …")
+  AppendMenuW(m, MF_STRING, IdmSettings, +$tr(mMenuSettings))
   SetMenuDefaultItem(m, IdmSettings, FALSE)
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
-  AppendMenuW(m, MF_STRING, IdmOpen, "Konfiguration öffnen")
-  AppendMenuW(m, MF_STRING, IdmReload, "Konfiguration neu laden")
+  AppendMenuW(m, MF_STRING, IdmOpen, +$tr(mMenuOpenConfig))
+  AppendMenuW(m, MF_STRING, IdmReload, +$tr(mMenuReload))
   let sub = CreatePopupMenu()
-  const names: array[AnimMode, string] = ["Ripple (Schockwelle)", "Lissajous (Oszilloskop)", "Partikel (Funkenimpuls)"]
+  const names: array[AnimMode, Txt] = [mMenuRipple, mMenuLissajous, mMenuParticles]
   for mode in AnimMode:
-    AppendMenuW(sub, UINT(MF_STRING or (if mode == cfg.animation: MF_CHECKED else: 0)), UINT_PTR(IdmModeBase + ord(mode)), names[mode])
-  AppendMenuW(m, MF_POPUP, cast[UINT_PTR](sub), "Animationsmodus wechseln")   # wird mit `m` zerstört
+    AppendMenuW(sub, UINT(MF_STRING or (if mode == cfg.animation: MF_CHECKED else: 0)), UINT_PTR(IdmModeBase + ord(mode)), +$tr(names[mode]))
+  AppendMenuW(m, MF_POPUP, cast[UINT_PTR](sub), +$tr(mMenuAnim))   # wird mit `m` zerstört
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
-  AppendMenuW(m, MF_STRING, IdmExit, "Beenden")
+  AppendMenuW(m, MF_STRING, IdmExit, +$tr(mMenuExit))
   var pt: POINT
   GetCursorPos(pt.addr)
   SetForegroundWindow(hwnd)            # sonst schließt das Menü nicht bei Klick daneben
@@ -316,10 +315,10 @@ proc main() =
   let inst = GetModuleHandleW(nil)
   var wc = WNDCLASSEXW(cbSize: sizeof(WNDCLASSEXW).UINT, lpfnWndProc: wndProc, hInstance: inst,
                        hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: "LaunchOneStage")
-  if RegisterClassExW(wc.addr) == 0: raise newException(OSError, "RegisterClassExW fehlgeschlagen")
+  if RegisterClassExW(wc.addr) == 0: raise newException(OSError, tr(mFailed, "RegisterClassExW"))
   hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_LAYERED, "LaunchOneStage", AppName,
                          WS_POPUP, 0, 0, 0, 0, 0, 0, inst, nil)
-  if hwnd == 0: raise newException(OSError, "CreateWindowExW fehlgeschlagen")
+  if hwnd == 0: raise newException(OSError, tr(mFailed, "CreateWindowExW"))
 
   discard CoInitializeEx(nil, COINIT_APARTMENTTHREADED)   # für IShellLink / Shell-Icons
   DragAcceptFiles(hwnd, TRUE)

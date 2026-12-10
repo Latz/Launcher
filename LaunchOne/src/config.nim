@@ -1,5 +1,6 @@
 ## config.json: Laden, Defaults, Hotkey-Parser und Tastensuche. Ohne Win32 → testbar.
 import std/[json, os, strutils, unicode]
+import i18n
 
 type
   AnimMode* = enum ripple = "ripple", lissajous = "lissajous", particles = "particles"
@@ -21,7 +22,10 @@ const
   ModShift* = 4'u32
   ModWin* = 8'u32
   DefaultColor = 0x88C0D0'u32
-  DefaultJson* = """{
+
+proc defaultJson*(): string =
+  ## Erstbelegung in der aktuellen Sprache.
+  """{
   "hotkey": "Alt+Space",
   "animation": "ripple",
   "case_sensitive": false,
@@ -30,14 +34,14 @@ const
   "bindings": {
     "e": { "label": "Explorer", "target": "explorer.exe", "args": "", "color": "#5E81AC" },
     "t": { "label": "Terminal", "target": "wt.exe", "args": "", "color": "#A3BE8C" },
-    "c": { "label": "Eingabeaufforderung", "target": "cmd.exe", "args": "", "color": "#4C566A" },
+    "c": { "label": "$1", "target": "cmd.exe", "args": "", "color": "#4C566A" },
     "p": { "label": "PowerShell", "target": "powershell.exe", "args": "", "color": "#5E81AC" },
     "n": { "label": "Notepad", "target": "notepad.exe", "args": "", "color": "#EBCB8B" },
-    "s": { "label": "Einstellungen", "target": "ms-settings:", "args": "", "color": "#88C0D0" },
-    "1": { "label": "Rechner", "target": "calc.exe", "args": "", "color": "#B48EAD" }
+    "s": { "label": "$2", "target": "ms-settings:", "args": "", "color": "#88C0D0" },
+    "1": { "label": "$3", "target": "calc.exe", "args": "", "color": "#B48EAD" }
   }
 }
-"""
+""" % [tr(mDefCmd), tr(mDefSettings), tr(mDefCalc)]
 
 proc parseHotkey*(s: string): tuple[mods, vk: uint32] =
   ## "Alt+Space", "Ctrl+Shift+K", "Win+F2" → RegisterHotKey-Modifier + virtueller Tastencode.
@@ -50,7 +54,7 @@ proc parseHotkey*(s: string): tuple[mods, vk: uint32] =
       of "ctrl", "control", "strg": result.mods = result.mods or ModCtrl
       of "shift": result.mods = result.mods or ModShift
       of "win": result.mods = result.mods or ModWin
-      else: raise newException(ValueError, "Unbekannter Modifier im Hotkey: " & raw.strip)
+      else: raise newException(ValueError, tr(mErrModifier, raw.strip))
     elif p.len == 1 and p[0] in {'a'..'z', '0'..'9'}:
       result.vk = p.toUpperAscii[0].uint32
     elif p.len in 2..3 and p[0] == 'f' and p[1..^1].allCharsInSet(Digits) and p[1..^1].parseInt in 1..24:
@@ -60,12 +64,12 @@ proc parseHotkey*(s: string): tuple[mods, vk: uint32] =
       of "space", "leertaste": result.vk = 0x20
       of "tab": result.vk = 0x09
       of "enter": result.vk = 0x0D
-      else: raise newException(ValueError, "Unbekannte Taste im Hotkey: " & raw.strip)
-  if result.mods == 0: raise newException(ValueError, "Hotkey braucht mindestens einen Modifier: " & s)
+      else: raise newException(ValueError, tr(mErrHotkeyKey, raw.strip))
+  if result.mods == 0: raise newException(ValueError, tr(mErrNoModifier, s))
 
 proc parseColor*(s: string): uint32 =
   let h = s.strip
-  if h.len != 7 or h[0] != '#': raise newException(ValueError, "Farbe muss #RRGGBB sein: " & s)
+  if h.len != 7 or h[0] != '#': raise newException(ValueError, tr(mErrColor, s))
   fromHex[uint32](h[1..^1])
 
 proc norm(c: Config, s: string): string =
@@ -79,22 +83,22 @@ proc find*(c: Config, key: string): int =
 
 proc parseConfig*(text: string): Config =
   let j = parseJson(text)
-  if j.kind != JObject: raise newException(ValueError, "config.json muss ein JSON-Objekt sein")
+  if j.kind != JObject: raise newException(ValueError, tr(mErrNotObject))
   result.hotkey = j{"hotkey"}.getStr("Alt+Space")
   (result.hotMods, result.hotVk) = parseHotkey(result.hotkey)
   let anim = j{"animation"}.getStr("ripple")
   try: result.animation = parseEnum[AnimMode](anim)
-  except ValueError: raise newException(ValueError, "Unbekannter Animationsmodus: " & anim)
+  except ValueError: raise newException(ValueError, tr(mErrAnim, anim))
   result.caseSensitive = j{"case_sensitive"}.getBool(false)
   result.openAtCursor = j{"open_at_cursor"}.getBool(false)
   result.outroMs = clamp(j{"outro_duration_ms"}.getInt(180), 60, 2000)
   let bs = j{"bindings"}
-  if bs != nil and bs.kind != JObject: raise newException(ValueError, "\"bindings\" muss ein Objekt sein")
+  if bs != nil and bs.kind != JObject: raise newException(ValueError, tr(mErrBindingsObj))
   for key, b in (if bs == nil: newJObject() else: bs).pairs:
-    if key.runeLen != 1: raise newException(ValueError, "Taste muss genau ein Zeichen sein: \"" & key & "\"")
-    if result.find(key) >= 0: raise newException(ValueError, "Taste doppelt belegt: \"" & key & "\"")
+    if key.runeLen != 1: raise newException(ValueError, tr(mErrKeyLen, key))
+    if result.find(key) >= 0: raise newException(ValueError, tr(mErrKeyDup, key))
     let target = b{"target"}.getStr
-    if target.len == 0: raise newException(ValueError, "Taste \"" & key & "\": \"target\" fehlt")
+    if target.len == 0: raise newException(ValueError, tr(mErrNoTarget, key))
     let col = b{"color"}.getStr
     result.bindings.add Binding(
       key: result.norm(key),
@@ -112,7 +116,7 @@ proc configPath*(): string =
 proc loadConfig*(path: string): Config =
   if not fileExists(path):
     createDir(parentDir(path))
-    writeFile(path, DefaultJson)
+    writeFile(path, defaultJson())
   parseConfig(readFile(path))
 
 proc lookup*(c: Config, full, base: string, shift: bool): tuple[idx: int, keepOpen: bool] =
@@ -159,7 +163,7 @@ proc renderConfig*(base: string, c: Config): string =
   j["outro_duration_ms"] = %c.outroMs
   let bs = newJObject()
   for b in c.bindings:
-    if bs.hasKey(b.key): raise newException(ValueError, "Taste doppelt belegt: \"" & b.key & "\"")
+    if bs.hasKey(b.key): raise newException(ValueError, tr(mErrKeyDup, b.key))
     bs[b.key] = %*{"label": b.label, "target": b.target, "args": b.args, "color": colorHex(b.color)}
   j["bindings"] = bs
   result = j.pretty & "\n"

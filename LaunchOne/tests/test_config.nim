@@ -1,10 +1,10 @@
 import std/unittest
 import std/[os, strutils]
-import ../src/config
+import ../src/[config, i18n]
 
 suite "config":
   test "Default-Konfiguration ist gültig":
-    let c = parseConfig(DefaultJson)
+    let c = parseConfig(defaultJson())
     check c.hotMods == ModAlt
     check c.hotVk == 0x20
     check c.animation == ripple
@@ -49,20 +49,20 @@ suite "config":
     check c.displayKey(c.bindings[0]) == "t"
 
   test "withBinding ergänzt und prüft":
-    let t = withBinding(DefaultJson, "x", "Tool", r"C:\Tools\tool.exe")
+    let t = withBinding(defaultJson(), "x", "Tool", r"C:\Tools\tool.exe")
     let c = parseConfig(t)
     check c.bindings.len == 8
     check c.bindings[^1].key == "x"
     check c.bindings[^1].target == r"C:\Tools\tool.exe"
     check c.bindings[0].key == "e"                       # bestehende Reihenfolge bleibt
-    expect ValueError: discard withBinding(DefaultJson, "E", "Doppelt", "x.exe")
+    expect ValueError: discard withBinding(defaultJson(), "E", "Doppelt", "x.exe")
     check parseConfig(withBinding("{}", "ö", "A", "a.exe")).bindings[0].key == "ö"
 
   test "withAnimation":
-    check parseConfig(withAnimation(DefaultJson, particles)).animation == particles
+    check parseConfig(withAnimation(defaultJson(), particles)).animation == particles
 
   test "renderConfig schreibt alles und behält Unbekanntes":
-    var c = parseConfig(DefaultJson)
+    var c = parseConfig(defaultJson())
     c.hotkey = "Ctrl+Alt+K"
     c.animation = lissajous
     c.openAtCursor = true
@@ -77,14 +77,14 @@ suite "config":
     check renderConfig("kaputt{", c).len > 0         # kaputte Basis → frisch schreiben
 
   test "renderConfig lehnt Ungültiges ab":
-    var c = parseConfig(DefaultJson)
+    var c = parseConfig(defaultJson())
     c.bindings.add Binding(key: "", label: "leer", target: "x.exe")
-    expect ValueError: discard renderConfig(DefaultJson, c)
+    expect ValueError: discard renderConfig(defaultJson(), c)
     c.bindings[^1].key = "E"                        # doppelt (ohne Groß-/Kleinschreibung)
-    expect ValueError: discard renderConfig(DefaultJson, c)
+    expect ValueError: discard renderConfig(defaultJson(), c)
     c.bindings.setLen(c.bindings.len - 1)
     c.hotkey = "K"
-    expect ValueError: discard renderConfig(DefaultJson, c)
+    expect ValueError: discard renderConfig(defaultJson(), c)
 
   test "parseColor":
     check parseColor("#000000") == 0
@@ -143,14 +143,14 @@ suite "config":
     defer: removeDir(dir)
     let c = loadConfig(path)
     check fileExists(path)
-    check readFile(path) == DefaultJson
-    check c.bindings.len == parseConfig(DefaultJson).bindings.len
+    check readFile(path) == defaultJson()
+    check c.bindings.len == parseConfig(defaultJson()).bindings.len
     writeFile(path, """{"bindings": {"q": {"target": "x.exe"}}}""")
     check loadConfig(path).bindings[0].key == "q"     # vorhandene Datei bleibt unangetastet
 
   test "renderConfig: Rundreise erhält alles":
-    let a = parseConfig(DefaultJson)
-    let b = parseConfig(renderConfig(DefaultJson, a))
+    let a = parseConfig(defaultJson())
+    let b = parseConfig(renderConfig(defaultJson(), a))
     check b == a
 
   test "renderConfig: case_sensitive erlaubt t und T":
@@ -167,3 +167,26 @@ suite "config":
     check c.bindings[0].color == 0x5E81AC'u32
     check c.bindings[7].color == c.bindings[0].color     # nach 7 Farben wieder von vorn
     check c.bindings[1].color != c.bindings[0].color
+
+  test "Standardbelegung in beiden Sprachen gültig und übersetzt":
+    let old = lang
+    defer: lang = old
+    lang = en
+    let e = parseConfig(defaultJson())
+    lang = de
+    let d = parseConfig(defaultJson())
+    check e.bindings.len == d.bindings.len
+    check e.bindings[e.find("1")].label == "Calculator"
+    check d.bindings[d.find("1")].label == "Rechner"
+    check e.bindings[e.find("c")].target == d.bindings[d.find("c")].target
+
+  test "Fehlermeldungen folgen der Sprache":
+    let old = lang
+    defer: lang = old
+    for l, expected in [en: "Key assigned twice", de: "Taste doppelt belegt"]:
+      lang = l
+      try:
+        discard parseConfig("""{"bindings": {"a": {"target": "x"}, "A": {"target": "y"}}}""")
+        check false
+      except ValueError as e:
+        check expected in e.msg

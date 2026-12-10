@@ -2,7 +2,7 @@
 ## komplett mit Direct2D gezeichnet (native Edit-Controls würden auf Glas durchsichtig).
 ## Aufbau "immediate mode": paint() zeichnet und merkt sich Klickzonen, die Maus-Events nutzen.
 import std/[math, os, strutils], winim/lean, winim/inc/commdlg
-import d2d, anim, config, textedit
+import d2d, anim, config, textedit, i18n
 
 const
   W = 760.0                 # Fenstergröße in DIP
@@ -17,8 +17,8 @@ const
   EX = 332.0                # linker Rand des Editors
   ER = W - 36               # rechter Rand des Editors
   Palette = [0x5E81AC'u32, 0xA3BE8C, 0xEBCB8B, 0xB48EAD, 0xD08770, 0x88C0D0, 0xBF616A, 0x8FBCBB]
-  FieldNames = ["Taste", "Bezeichnung", "Ziel (Programm, Datei, Ordner oder Adresse)", "Argumente (optional)"]
-  ModeNames: array[AnimMode, string] = ["Ripple", "Lissajous", "Partikel"]
+  FieldNames = [mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs]
+  ModeNames: array[AnimMode, Txt] = [mModeRipple, mModeLissajous, mModeParticles]
   CaretTimer = 1
   WM_DPICHANGED = 0x02E0
   WCA_ACCENT_POLICY = 19'i32
@@ -143,8 +143,8 @@ proc loadModel() =
     c = loadConfig(ui.cfgPath)
     ui.error = ""
   except CatchableError as e:
-    c = parseConfig(DefaultJson)
-    ui.error = "config.json fehlerhaft (" & e.msg & "). Speichern überschreibt sie."
+    c = parseConfig(defaultJson())
+    ui.error = tr(mConfigBroken, e.msg)
   ui.binds.setLen(0)
   for b in c.bindings: ui.binds.add newBind(b)
   ui.sel = if ui.binds.len > 0: 0 else: -1
@@ -237,33 +237,33 @@ proc drawBindings() =
     stroke(badge, rgb(b.color, 0.9), 7)
     label(toStr(b.f[0].s), badge, ui.badgeFmt, rgb(Light))
     let name = toStr(b.f[1].s)
-    label(if name.len > 0: name else: "(ohne Bezeichnung)", rect(r.left + 48, r.top + 3, r.right - 8, r.top + 21),
+    label(if name.len > 0: name else: tr(mUnnamed), rect(r.left + 48, r.top + 3, r.right - 8, r.top + 21),
           ui.bodyFmt, rgb(Light, if name.len > 0: 1.0 else: 0.5))
     label(toStr(b.f[2].s), rect(r.left + 48, r.top + 20, r.right - 8, r.top + 37), ui.smallFmt, rgb(Sub, 0.55))
     zone(rect(r.left, max(r.top, area.top), r.right, min(r.bottom, area.bottom)), zRow, i)
   popClip(ui.rt)
-  button(rect(L.left + 8, L.bottom - 44, L.right - 8, L.bottom - 8), "+  Neue Taste", zAdd)
+  button(rect(L.left + 8, L.bottom - 44, L.right - 8, L.bottom - 8), tr(mNewKey), zAdd)
 
   let E = rect(316, 96, W - 20, H - 72)
   panel(E)
   if ui.sel < 0:
-    label("Keine Taste ausgewählt", E, ui.centerFmt, rgb(Sub, 0.5))
+    label(tr(mNoSelection), E, ui.centerFmt, rgb(Sub, 0.5))
     return
   for i in 0 .. 3:
     let r = fieldRect(i)
-    label(FieldNames[i], rect(EX, r.top - 24, ER, r.top - 4), ui.smallFmt, rgb(Sub, 0.7))
+    label(tr(FieldNames[i]), rect(EX, r.top - 24, ER, r.top - 4), ui.smallFmt, rgb(Sub, 0.7))
     textField(i, r)
-  button(rect(ER - 112, 264, ER, 300), "Durchsuchen …", zBrowse)
-  label("Farbe", rect(EX, 380, ER, 400), ui.smallFmt, rgb(Sub, 0.7))
+  button(rect(ER - 112, 264, ER, 300), tr(mBrowse), zBrowse)
+  label(tr(mColor), rect(EX, 380, ER, 400), ui.smallFmt, rgb(Sub, 0.7))
   for i, c in Palette:
     let r = rect(EX + i.float * 38, 404, EX + i.float * 38 + 28, 432)
     if ui.binds[ui.sel].color == c: stroke(rect(r.left - 4, r.top - 4, r.right + 4, r.bottom + 4), rgb(Light, 0.9), 9, 1.5)
     fill(r, rgb(c, if hovered(zSwatch, i): 1.0 else: 0.85), 7)
     zone(r, zSwatch, i)
-  button(rect(EX, E.bottom - 48, EX + 150, E.bottom - 12), "Taste löschen", zDelete, danger = true)
+  button(rect(EX, E.bottom - 48, EX + 150, E.bottom - 12), tr(mDeleteKey), zDelete, danger = true)
 
 proc prettyHotkey(s: string): string =
-  s.replace("+", " + ").replace("Space", "Leertaste").replace("Ctrl", "Strg").replace("Shift", "Umschalt")
+  s.replace("+", " + ").replace("Space", tr(mKeySpace)).replace("Ctrl", tr(mKeyCtrl)).replace("Shift", tr(mKeyShift))
 
 proc switch(on: bool, y: float, text: string, k: ZoneKind) =
   let row = rect(40, y, W - 40, y + 36)
@@ -280,31 +280,31 @@ proc sliderX(): float = 52 + 320 * (ui.outroMs - 60) / (1000 - 60)
 
 proc drawGeneral() =
   panel(rect(20, 96, W - 20, H - 72))
-  label("Hotkey zum Öffnen", rect(52, 112, W - 52, 132), ui.smallFmt, rgb(Sub, 0.7))
+  label(tr(mHotkeyLabel), rect(52, 112, W - 52, 132), ui.smallFmt, rgb(Sub, 0.7))
   let hk = rect(52, 136, 372, 172)
   fill(hk, rgb(0x000000, 0.28), 6)
   stroke(hk, if ui.capturing: rgb(Accent, 0.9) elif hovered(zHotkey): rgb(Light, 0.22) else: rgb(Light, 0.12), 6)
-  label(if ui.capturing: "Neue Kombination drücken …  (Esc = abbrechen)" else: prettyHotkey(ui.hotkey),
+  label(if ui.capturing: tr(mPressCombo) else: prettyHotkey(ui.hotkey),
         rect(hk.left + 12, hk.top, hk.right - 8, hk.bottom), ui.bodyFmt, rgb(Light, if ui.capturing: 0.7 else: 1.0))
   zone(hk, zHotkey)
-  label("Zum Ändern anklicken", rect(388, 136, W - 52, 172), ui.smallFmt, rgb(Sub, 0.5))
+  label(tr(mClickToChange), rect(388, 136, W - 52, 172), ui.smallFmt, rgb(Sub, 0.5))
 
-  label("Animation", rect(52, 190, W - 52, 210), ui.smallFmt, rgb(Sub, 0.7))
+  label(tr(mAnimation), rect(52, 190, W - 52, 210), ui.smallFmt, rgb(Sub, 0.7))
   for m in AnimMode:
     let r = rect(52 + ord(m).float * 140, 214, 52 + ord(m).float * 140 + 132, 250)
     if m == ui.mode:
       fill(r, rgb(Accent, 0.85), 8)
-      label(ModeNames[m], r, ui.centerFmt, rgb(0x16181D))
+      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(0x16181D))
     else:
       fill(r, rgb(Light, if hovered(zMode, ord(m)): 0.14 else: 0.07), 8)
-      label(ModeNames[m], r, ui.centerFmt, rgb(Light))
+      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(Light))
     stroke(r, rgb(Light, 0.12), 8)
     zone(r, zMode, ord(m))
 
-  switch(ui.caseSens, 270, "Groß-/Kleinschreibung unterscheiden (t und T getrennt belegbar)", zCase)
-  switch(ui.atCursor, 312, "Am Mauszeiger öffnen statt in der Bildschirmmitte", zCursor)
+  switch(ui.caseSens, 270, tr(mCaseSens), zCase)
+  switch(ui.atCursor, 312, tr(mAtCursor), zCursor)
 
-  label("Ausklingdauer nach dem Start: " & $ui.outroMs & " ms", rect(52, 364, W - 52, 384), ui.smallFmt, rgb(Sub, 0.7))
+  label(tr(mOutro, ui.outroMs), rect(52, 364, W - 52, 384), ui.smallFmt, rgb(Sub, 0.7))
   fill(rect(52, 400, 372, 404), rgb(Light, 0.16), 2)
   fill(rect(52, 400, sliderX(), 404), rgb(Accent, 0.9), 2)
   setColor(ui.brush, rgb(Light))
@@ -320,13 +320,13 @@ proc paint() =
   fill(rect(0, 0, W, H), rgb(0x16181D, if ui.glass: 0.25 else: 1.0))
   fill(rect(0, 0, W, TitleH), rgb(Light, 0.03))
   stroke(rect(0, 0, W, H), rgb(Light, 0.14))
-  label("LaunchOne  ·  Einstellungen", rect(20, 0, W - 60, TitleH), ui.titleFmt, rgb(Light))
+  label(tr(mSetTitle), rect(20, 0, W - 60, TitleH), ui.titleFmt, rgb(Light))
   let cl = rect(W - 46, 0, W, 36)
   if hovered(zClose): fill(cl, rgb(0xE81123, 0.9))
   label("✕", cl, ui.centerFmt, rgb(Light))
   zone(cl, zClose)
 
-  for i, t in ["Tasten", "Allgemein"]:
+  for i, t in [tr(mTabKeys), tr(mTabGeneral)]:
     let r = rect(20 + i.float * 120, 54, 132 + i.float * 120, 86)
     if ui.tab == i: fill(r, rgb(Light, 0.12), 8)
     elif hovered(zTab, i): fill(r, rgb(Light, 0.06), 8)
@@ -336,8 +336,8 @@ proc paint() =
   if ui.tab == 0: drawBindings() else: drawGeneral()
 
   label(ui.error, rect(20, H - 58, W - 250, H - 18), ui.smallFmt, rgb(Warn))
-  button(rect(W - 236, H - 56, W - 132, H - 20), "Abbrechen", zCancel)
-  button(rect(W - 120, H - 56, W - 20, H - 20), "Speichern", zSave, primary = true)
+  button(rect(W - 236, H - 56, W - 132, H - 20), tr(mCancel), zCancel)
+  button(rect(W - 120, H - 56, W - 20, H - 20), tr(mSave), zSave, primary = true)
   discard endDraw(rt)
 
 proc resizeSurface(dpi: int) =
@@ -401,7 +401,7 @@ proc clipGet(): seq[uint16] =
 proc browse() =
   var buf: array[1024, WCHAR]
   var filter: seq[uint16]
-  for part in ["Programme und Verknüpfungen", "*.exe;*.lnk;*.bat;*.cmd", "Alle Dateien", "*.*"]:
+  for part in [tr(mFilterPrograms), "*.exe;*.lnk;*.bat;*.cmd", tr(mFilterAll), "*.*"]:
     filter.add toU16(part)
     filter.add 0
   filter.add 0
@@ -435,7 +435,7 @@ proc capture(vk: int) =
     elif vk == VK_RETURN: "Enter"
     else: ""
   if name.len == 0:
-    ui.error = "Diese Taste geht nicht als Hotkey (erlaubt: A–Z, 0–9, F1–F24, Leertaste, Tab, Enter)."
+    ui.error = tr(mBadHotkeyKey)
     return
   var parts: seq[string]
   if GetKeyState(VK_CONTROL) < 0: parts.add "Ctrl"
@@ -443,7 +443,7 @@ proc capture(vk: int) =
   if GetKeyState(VK_SHIFT) < 0: parts.add "Shift"
   if GetKeyState(VK_LWIN) < 0 or GetKeyState(VK_RWIN) < 0: parts.add "Win"
   if parts.len == 0:
-    ui.error = "Bitte zusätzlich Strg, Alt, Umschalt oder Win gedrückt halten."
+    ui.error = tr(mNeedModifier)
     return
   parts.add name
   ui.hotkey = parts.join("+")
@@ -663,7 +663,7 @@ proc openSettings*(cfgPath: string, onSaved: proc(), onCapture: proc(active: boo
   resizeSurface(dx.int)
   let w = mi.rcWork
   let (x, y) = centerIn(ui.pw, ui.ph, w.left, w.top, w.right, w.bottom)
-  ui.hwnd = CreateWindowExW(WS_EX_APPWINDOW, "LaunchOneSettings", "LaunchOne – Einstellungen",
+  ui.hwnd = CreateWindowExW(WS_EX_APPWINDOW, "LaunchOneSettings", +$tr(mSetWindow),
                             WS_POPUP or WS_MINIMIZEBOX or WS_SYSMENU, x.int32, y.int32, ui.pw, ui.ph, 0, 0, inst, nil)
   ui.glass = setAccent(ACCENT_ENABLE_ACRYLICBLURBEHIND)
   SetTimer(ui.hwnd, CaretTimer, 530, nil)

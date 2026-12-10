@@ -2,10 +2,11 @@
 ## Rendert per ID2D1DCRenderTarget in eine 32-bit-DIB und gibt sie mit UpdateLayeredWindow aus
 ## (HwndRenderTarget kann kein Per-Pixel-Alpha für runde Ecken / Fade).
 import std/[math, random, sequtils], winim/lean
-import d2d, anim, config
+import d2d, anim, config, i18n
 
 const
-  TileDip* = 240        # Kachelgröße bei 96 dpi
+  TileDip* = 240        # Zeichenraster: alle Maße unten beziehen sich auf eine 240er-Kachel
+  TilePx = 200          # tatsächliche Kachelgröße bei 96 dpi; das Raster wird darauf skaliert
   IconDip* = 48
   RadiusDip = 20'f32
   BorderDip = 1.5'f32
@@ -98,7 +99,7 @@ proc resize*(s: var Stage, dpi: int) =
   ## DIB passend zur Monitor-DPI neu anlegen; gezeichnet wird danach in DIPs.
   if dpi == s.dpi: return
   s.dpi = dpi
-  s.px = scale(TileDip, dpi).int32
+  s.px = scale(TilePx, dpi).int32
   if s.dib != 0:
     SelectObject(s.memDc, s.oldBmp)
     DeleteObject(s.dib)
@@ -110,10 +111,10 @@ proc resize*(s: var Stage, dpi: int) =
   bi.bmiHeader.biBitCount = 32
   var bits: pointer
   s.dib = CreateDIBSection(s.memDc, bi.addr, DIB_RGB_COLORS, bits.addr, 0, 0)
-  if s.dib == 0: raise newException(OSError, "CreateDIBSection fehlgeschlagen")
+  if s.dib == 0: raise newException(OSError, tr(mFailed, "CreateDIBSection"))
   s.oldBmp = SelectObject(s.memDc, s.dib)
   bindDC(s.rt, s.memDc, s.px, s.px)
-  setDpi(s.rt, dpi.float32)
+  setDpi(s.rt, float32(dpi * TilePx / TileDip))   # 240er-Raster füllt genau TilePx
 
 # --- Zustandswechsel ------------------------------------------------------------
 
@@ -268,9 +269,9 @@ proc drawLaunchInfo(s: Stage, p: float) =
 proc drawPrompt(s: Stage) =
   s.drawIcon(s.assignIcon, 34)
   s.text(s.assignName, s.labelFmt, rect(10, 88, TileDip - 10, 118), rgb(0xE5E9F0))
-  s.text(+$"Gewünschte Taste drücken …", s.hintFmt, rect(0, 136, TileDip, 160),
+  s.text(+$tr(mPromptKey), s.hintFmt, rect(0, 136, TileDip, 160),
          rgb(Accent, 0.6 + 0.4 * breath(s.t, 1.6)))
-  s.text(+$"Esc = Abbrechen", s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(0xD8DEE9, 0.4))
+  s.text(+$tr(mEscCancel), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(0xD8DEE9, 0.4))
 
 proc drawPeek(s: Stage) =
   ## Ghost-Peek: kompakte Belegungsübersicht über der Animation.
@@ -278,7 +279,7 @@ proc drawPeek(s: Stage) =
   fillRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: rect(6, 6, TileDip - 6, TileDip - 6), radiusX: 16, radiusY: 16), s.brush)
   let n = s.peekItems.len
   if n == 0:
-    s.text(+$"Keine Tasten belegt", s.hintFmt, rect(0, 0, TileDip, TileDip), rgb(0xD8DEE9, 0.6))
+    s.text(+$tr(mNoBindings), s.hintFmt, rect(0, 0, TileDip, TileDip), rgb(0xD8DEE9, 0.6))
     return
   let cols = if n <= 9: 1 elif n <= 22: 2 else: 3
   let rows = (n + cols - 1) div cols
@@ -312,7 +313,7 @@ proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
   of idle, peek:
     drawIdle(s)
     if s.state == peek: drawPeek(s)
-    else: s.text(+$"Taste drücken · ? für Belegung", s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(0xD8DEE9, 0.45))
+    else: s.text(+$tr(mHint), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(0xD8DEE9, 0.45))
   of assign:
     drawPrompt(s)          # ohne Idle-Animation: sie läge über Icon und Name
     border = rgb(Accent, 0.5 + 0.5 * breath(s.t, 1.6))

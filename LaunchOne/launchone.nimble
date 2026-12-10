@@ -11,6 +11,7 @@ task test, "Tests ausführen":
   exec "nim r --hints:off tests/test_anim.nim"
   exec "nim r --hints:off tests/test_config.nim"
   exec "nim r --hints:off tests/test_textedit.nim"
+  exec "nim r --hints:off tests/test_i18n.nim"
   exec "nim r --hints:off tests/test_shell.nim"
   exec "nim r --hints:off tests/test_render.nim"
 
