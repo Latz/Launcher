@@ -2,7 +2,7 @@
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, Modi lissajous/particles, Zuweisen per Drag-and-Drop.
 import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
-import stage, anim, config, shell, d2d, settings, i18n
+import stage, anim, config, shell, d2d, settings, i18n, msgbox
 
 {.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
 
@@ -41,6 +41,7 @@ var
   icons: seq[ptr ID2D1Bitmap]   # parallel zu cfg.bindings
   dropPath: string              # gedroppte Datei, wartet auf ihre Taste
   dropIcon: ptr ID2D1Bitmap
+  inDialog: bool                # Fehlerfenster offen: Fokusverlust schließt die Kachel nicht
   dragTicks: int                # >0: Fokus beim Ziehen einer Datei verloren, zählt Frames nach dem Loslassen
 
 proc setW[N: static int](dst: var array[N, WCHAR], s: string) =
@@ -172,8 +173,14 @@ proc saveAndReload(newText: proc(old: string): string): bool =
   true
 
 proc assignKey(full: string) =
-  if full == "?" or cfg.find(full) >= 0:        # reserviert oder schon belegt
+  let taken = cfg.find(full)
+  if full == "?" or taken >= 0:                 # reserviert oder schon belegt
     st.invalid(if cfg.caseSensitive: full else: unicode.toUpper(full))
+    let msg = if taken >= 0: (let b = cfg.bindings[taken]; tr(mKeyTaken, cfg.displayKey(b), if b.label.len > 0: b.label else: b.target))
+              else: tr(mKeyReserved)
+    inDialog = true
+    glassMessage(hwnd, AppName, msg)   # Kachel wartet danach weiter auf eine Taste
+    inDialog = false
     return
   let key = if cfg.caseSensitive: full else: unicode.toLower(full)
   let (path, label) = (dropPath, splitFile(dropPath).name)
@@ -290,7 +297,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   of WM_SYSKEYDOWN, WM_SYSKEYUP, WM_SYSCHAR:
     discard                            # Alt vom Hotkey darf kein Systemmenü / Alt+F4 auslösen
   of WM_ACTIVATE:
-    if LOWORD(wp) == WA_INACTIVE and visible:
+    if LOWORD(wp) == WA_INACTIVE and visible and not inDialog:
       if st.busy: discard              # Ausklingen läuft weiter, das Overlay blendet sich selbst aus
       elif GetTickCount64() < keepFocusUntil: PostMessageW(h, WM_REFOCUS, 0, 0)
       elif mouseDown(): dragTicks = 1     # evtl. wird gerade eine Datei hergezogen

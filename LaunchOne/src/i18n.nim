@@ -8,7 +8,7 @@ type
     # Kachel
     mHint, mPromptKey, mEscCancel, mNoBindings
     # Tray & Meldungen
-    mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
+    mKeyTaken, mKeyReserved, mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
     mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuExit
     # config.json-Prüfung
     mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrColor, mErrNotObject, mErrAnim, mErrBindingsObj,
@@ -29,6 +29,10 @@ const T: array[Txt, array[Lang, string]] = [
   mEscCancel: ["Esc = cancel", "Esc = Abbrechen"],
   mNoBindings: ["No keys assigned", "Keine Tasten belegt"],
 
+  mKeyTaken: ["Key \"$1\" is already assigned to \"$2\".\nPress a different key or Esc to cancel.",
+              "Die Taste „$1“ ist bereits mit „$2“ belegt.\nBitte eine andere Taste drücken oder mit Esc abbrechen."],
+  mKeyReserved: ["\"?\" is reserved for the key overview.\nPress a different key or Esc to cancel.",
+                 "„?“ ist für die Tastenübersicht reserviert.\nBitte eine andere Taste drücken oder mit Esc abbrechen."],
   mHotkeyTaken: ["$1 is already in use. Choose another hotkey in the settings or open the overlay by clicking the tray icon.",
                  "$1 ist bereits belegt. Bitte in den Einstellungen einen anderen Hotkey wählen oder das Overlay per Klick auf das Tray-Icon öffnen."],
   mConfigLoaded: ["Configuration loaded: $1 keys assigned.", "Konfiguration geladen: $1 Tasten belegt."],
