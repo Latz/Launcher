@@ -4,6 +4,8 @@
 import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
 import stage, anim, config, shell, d2d
 
+{.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
+
 const
   AppName = "LaunchOne"
   WM_TRAY = WM_APP + 1
@@ -59,7 +61,10 @@ proc addTray() =
   nid.uID = 1
   nid.uFlags = NIF_ICON or NIF_MESSAGE or NIF_TIP
   nid.uCallbackMessage = WM_TRAY
-  nid.hIcon = LoadIconW(0, IDI_APPLICATION)
+  if nid.hIcon == 0:   # kleines Icon in Tray-Größe der aktuellen DPI, sonst Windows-Standardsymbol
+    nid.hIcon = LoadImageW(GetModuleHandleW(nil), MAKEINTRESOURCE(1), IMAGE_ICON,
+                           GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0)
+    if nid.hIcon == 0: nid.hIcon = LoadIconW(0, IDI_APPLICATION)
   setW(nid.szTip, AppName)
   Shell_NotifyIconW(NIM_ADD, nid.addr)
 
