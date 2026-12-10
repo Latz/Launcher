@@ -2,7 +2,7 @@
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, Modi lissajous/particles, Zuweisen per Drag-and-Drop.
 import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
-import stage, anim, config, shell, d2d
+import stage, anim, config, shell, d2d, settings
 
 {.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
 
@@ -19,6 +19,7 @@ const
   IdmOpen = 101
   IdmReload = 102
   IdmExit = 104
+  IdmSettings = 105
   IdmModeBase = 110         # + ord(AnimMode)
   WM_COPYGLOBALDATA = 0x0049
   DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = HANDLE(-4)
@@ -227,8 +228,17 @@ proc onLaunchFail(err: DWORD, tag: int) =
   let what = if tag in 0 ..< cfg.bindings.len: "„" & cfg.bindings[tag].label & "“" else: "config.json"
   balloon("Start fehlgeschlagen", what & ": " & osErrorMsg(OSErrorCode(err)))
 
+proc showSettings() =
+  openSettings(cfgPath,
+    onSaved = proc() = reloadConfig(initial = false),
+    onCapture = proc(active: bool) =
+      if active: UnregisterHotKey(hwnd, HotkeyId) else: registerHotkey())
+
 proc showTrayMenu() =
   let m = CreatePopupMenu()
+  AppendMenuW(m, MF_STRING, IdmSettings, "Einstellungen …")
+  SetMenuDefaultItem(m, IdmSettings, FALSE)
+  AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmOpen, "Konfiguration öffnen")
   AppendMenuW(m, MF_STRING, IdmReload, "Konfiguration neu laden")
   let sub = CreatePopupMenu()
@@ -245,6 +255,7 @@ proc showTrayMenu() =
   PostMessageW(hwnd, WM_NULL, 0, 0)
   DestroyMenu(m)
   case cmd
+  of IdmSettings: showSettings()
   of IdmOpen: launch(hwnd, cfgPath, "", false, TagConfig)
   of IdmReload: reloadConfig(initial = false)
   of IdmExit: DestroyWindow(hwnd)
@@ -286,6 +297,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   of WM_TRAY:
     case LOWORD(lp)
     of WM_LBUTTONUP: safeShow()
+    of WM_LBUTTONDBLCLK: showSettings()
     of WM_RBUTTONUP, WM_CONTEXTMENU: showTrayMenu()
     else: discard
   of WM_DESTROY:

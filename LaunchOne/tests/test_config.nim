@@ -1,4 +1,5 @@
 import std/unittest
+import std/strutils
 import ../src/config
 
 suite "config":
@@ -59,3 +60,28 @@ suite "config":
 
   test "withAnimation":
     check parseConfig(withAnimation(DefaultJson, particles)).animation == particles
+
+  test "renderConfig schreibt alles und behält Unbekanntes":
+    var c = parseConfig(DefaultJson)
+    c.hotkey = "Ctrl+Alt+K"
+    c.animation = lissajous
+    c.openAtCursor = true
+    c.bindings.del(0)
+    c.bindings.add Binding(key: "ä", label: "Ä-Tool", target: "a.exe", color: 0xABCDEF)
+    let t = renderConfig("""{"eigenes": 42, "hotkey": "Alt+Space"}""", c)
+    let r = parseConfig(t)
+    check r.hotVk == 0x4B and r.animation == lissajous and r.openAtCursor
+    check r.bindings[^1].key == "ä" and r.bindings[^1].color == 0xABCDEF'u32
+    check r.find("e") == -1
+    check "\"eigenes\": 42" in t
+    check renderConfig("kaputt{", c).len > 0         # kaputte Basis → frisch schreiben
+
+  test "renderConfig lehnt Ungültiges ab":
+    var c = parseConfig(DefaultJson)
+    c.bindings.add Binding(key: "", label: "leer", target: "x.exe")
+    expect ValueError: discard renderConfig(DefaultJson, c)
+    c.bindings[^1].key = "E"                        # doppelt (ohne Groß-/Kleinschreibung)
+    expect ValueError: discard renderConfig(DefaultJson, c)
+    c.bindings.setLen(c.bindings.len - 1)
+    c.hotkey = "K"
+    expect ValueError: discard renderConfig(DefaultJson, c)

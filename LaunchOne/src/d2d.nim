@@ -42,6 +42,13 @@ type
     vtbl: Vtbl
   ID2D1Bitmap* = object
     vtbl: Vtbl
+  IDWriteTextLayout* = object
+    vtbl: Vtbl
+  DWRITE_HIT_TEST_METRICS* = object
+    textPosition*, length*: uint32
+    left*, top*, width*, height*: float32
+    bidiLevel*: uint32
+    isText*, isTrimmed*: int32
   IDWriteFactory* = object
     vtbl: Vtbl
   IDWriteTextFormat* = object
@@ -178,3 +185,35 @@ proc drawBitmap*(rt: ptr ID2D1DCRenderTarget, b: ptr ID2D1Bitmap, dst: D2D1_RECT
 
 proc drawLine*(rt: ptr ID2D1DCRenderTarget, a, b: D2D1_POINT_2F, br: ptr ID2D1SolidColorBrush, w: float32) =
   vt(rt, 15, proc(this: pointer, a, b: D2D1_POINT_2F, br: pointer, w: float32, s: pointer) {.stdcall.})(rt, a, b, br, w, nil)
+
+# --- Text-Layouts (Textfelder: Cursor, Markierung, Klickposition) ------------------
+
+proc createTextLayout*(f: ptr IDWriteFactory, text: wstring, fmt: ptr IDWriteTextFormat, w, h: float32): ptr IDWriteTextLayout =
+  check vt(f, 18, proc(this: pointer, s: ptr WCHAR, n: uint32, fmt: pointer, w, h: float32,
+      o: ptr ptr IDWriteTextLayout): HRESULT {.stdcall.})(f, &text, text.len.uint32, fmt, w, h, result.addr), "CreateTextLayout"
+
+proc caretX*(l: ptr IDWriteTextLayout, pos: int): float32 =
+  ## x-Position vor dem Zeichen `pos`.
+  var x, y: float32
+  var m: DWRITE_HIT_TEST_METRICS
+  discard vt(l, 65, proc(this: pointer, pos: uint32, trailing: int32, x, y: ptr float32,
+      m: ptr DWRITE_HIT_TEST_METRICS): HRESULT {.stdcall.})(l, pos.uint32, 0, x.addr, y.addr, m.addr)
+  x
+
+proc hitTest*(l: ptr IDWriteTextLayout, x, y: float32): int =
+  ## Zeichenposition für einen Klick (relativ zum Layout-Ursprung).
+  var trailing, inside: int32
+  var m: DWRITE_HIT_TEST_METRICS
+  discard vt(l, 64, proc(this: pointer, x, y: float32, trailing, inside: ptr int32,
+      m: ptr DWRITE_HIT_TEST_METRICS): HRESULT {.stdcall.})(l, x, y, trailing.addr, inside.addr, m.addr)
+  m.textPosition.int + (if trailing != 0: m.length.int else: 0)
+
+proc drawTextLayout*(rt: ptr ID2D1DCRenderTarget, origin: D2D1_POINT_2F, l: ptr IDWriteTextLayout, b: ptr ID2D1SolidColorBrush) =
+  vt(rt, 28, proc(this: pointer, o: D2D1_POINT_2F, l, b: pointer, opt: uint32) {.stdcall.})(rt, origin, l, b, 0)
+
+proc pushClip*(rt: ptr ID2D1DCRenderTarget, r: D2D1_RECT_F) =
+  var r = r
+  vt(rt, 45, proc(this: pointer, r: ptr D2D1_RECT_F, aa: uint32) {.stdcall.})(rt, r.addr, 0)
+
+proc popClip*(rt: ptr ID2D1DCRenderTarget) =
+  vt(rt, 46, proc(this: pointer) {.stdcall.})(rt)

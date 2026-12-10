@@ -144,3 +144,23 @@ proc withAnimation*(text: string, mode: AnimMode): string =
   let j = parseJson(text)
   j["animation"] = %($mode)
   j.pretty & "\n"
+
+proc colorHex*(c: uint32): string = "#" & toHex(c and 0xFFFFFF, 6)
+
+proc renderConfig*(base: string, c: Config): string =
+  ## Ganze Konfiguration als config.json-Text; unbekannte Felder aus `base` bleiben erhalten.
+  ## Wirft ValueError (deutsche Meldung), wenn das Ergebnis ungültig wäre.
+  var j = try: parseJson(base) except CatchableError: newJObject()
+  if j.kind != JObject: j = newJObject()
+  j["hotkey"] = %c.hotkey
+  j["animation"] = %($c.animation)
+  j["case_sensitive"] = %c.caseSensitive
+  j["open_at_cursor"] = %c.openAtCursor
+  j["outro_duration_ms"] = %c.outroMs
+  let bs = newJObject()
+  for b in c.bindings:
+    if bs.hasKey(b.key): raise newException(ValueError, "Taste doppelt belegt: \"" & b.key & "\"")
+    bs[b.key] = %*{"label": b.label, "target": b.target, "args": b.args, "color": colorHex(b.color)}
+  j["bindings"] = bs
+  result = j.pretty & "\n"
+  discard parseConfig(result)
