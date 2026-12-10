@@ -9,16 +9,16 @@ type
     mHint, mPromptKey, mEscCancel, mNoBindings
     # Tray & Meldungen
     mKeyTaken, mKeyReserved, mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
-    mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuExit
+    mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuLight, mMenuExit
     # config.json-Prüfung
-    mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrColor, mErrNotObject, mErrAnim, mErrBindingsObj,
+    mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrNotObject, mErrAnim, mErrTheme, mErrBindingsObj,
     mErrKeyLen, mErrKeyDup, mErrNoTarget
     # Standardbelegung
     mDefCmd, mDefSettings, mDefCalc
     # Einstellungsfenster
     mSetTitle, mSetWindow, mTabKeys, mTabGeneral
     mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs
-    mUnnamed, mNewKey, mNoSelection, mBrowse, mColor, mDeleteKey
+    mUnnamed, mNewKey, mNoSelection, mBrowse, mDeleteKey
     mHotkeyLabel, mPressCombo, mClickToChange, mAnimation, mModeRipple, mModeLissajous, mModeParticles
     mCaseSens, mAtCursor, mOutro, mCancel, mSave, mFilterPrograms, mFilterAll
     mConfigBroken, mBadHotkeyKey, mNeedModifier, mKeySpace, mKeyCtrl, mKeyShift
@@ -45,14 +45,15 @@ const T: array[Txt, array[Lang, string]] = [
   mMenuSettings: ["Settings …", "Einstellungen …"],
   mMenuOpenConfig: ["Open configuration file", "Konfiguration öffnen"],
   mMenuReload: ["Reload configuration", "Konfiguration neu laden"],
+  mMenuLight: ["Light mode", "Heller Modus"],
   mMenuExit: ["Exit", "Beenden"],
 
   mErrModifier: ["Unknown modifier in hotkey: $1", "Unbekannter Modifier im Hotkey: $1"],
   mErrHotkeyKey: ["Unknown key in hotkey: $1", "Unbekannte Taste im Hotkey: $1"],
   mErrNoModifier: ["Hotkey needs at least one modifier: $1", "Hotkey braucht mindestens einen Modifier: $1"],
-  mErrColor: ["Color must be #RRGGBB: $1", "Farbe muss #RRGGBB sein: $1"],
   mErrNotObject: ["config.json must be a JSON object", "config.json muss ein JSON-Objekt sein"],
   mErrAnim: ["Unknown animation mode: $1", "Unbekannter Animationsmodus: $1"],
+  mErrTheme: ["Unknown theme (system, dark or light): $1", "Unbekanntes Design (system, dark oder light): $1"],
   mErrBindingsObj: ["\"bindings\" must be an object", "\"bindings\" muss ein Objekt sein"],
   mErrKeyLen: ["Key must be exactly one character: \"$1\"", "Taste muss genau ein Zeichen sein: \"$1\""],
   mErrKeyDup: ["Key assigned twice: \"$1\"", "Taste doppelt belegt: \"$1\""],
@@ -74,7 +75,6 @@ const T: array[Txt, array[Lang, string]] = [
   mNewKey: ["+  New key", "+  Neue Taste"],
   mNoSelection: ["No key selected", "Keine Taste ausgewählt"],
   mBrowse: ["Browse …", "Durchsuchen …"],
-  mColor: ["Color", "Farbe"],
   mDeleteKey: ["Delete key", "Taste löschen"],
   mHotkeyLabel: ["Hotkey to open", "Hotkey zum Öffnen"],
   mPressCombo: ["Press a new combination …  (Esc = cancel)", "Neue Kombination drücken …  (Esc = abbrechen)"],

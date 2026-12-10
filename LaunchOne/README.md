@@ -1,4 +1,4 @@
-﻿# LaunchOne
+# LaunchOne
 
 Ein schneller, nativer Programmstarter für Windows ohne Suchfeld und ohne Kachel-Gitter.
 Ein Hotkey öffnet **eine einzige Kachel**, **ein Tastendruck** startet das zugehörige Programm,
@@ -7,6 +7,7 @@ und eine kurze Animation auf der Kachel bestätigt den Start.
 - Nim + Win32 + Direct2D/DirectWrite, keine Frameworks, ca. 440 KB Exe
 - Im Hintergrund 0 % CPU und ca. 2–4 MB Arbeitsspeicher (nur das Tray-Icon ist aktiv)
 - Per-Monitor-DPI: Kachel, Schrift und Animationen sind auf jedem Bildschirm scharf
+- Hell oder dunkel: folgt dem App-Modus von Windows, umschaltbar im Tray-Menü („Heller Modus“)
 - Sprache: Englisch (Standard) oder Deutsch, je nach Windows-Anzeigesprache. Texte stehen in
   `src/i18n.nim`, eine neue Sprache ist dort eine zusätzliche Spalte.
 
@@ -25,12 +26,12 @@ Eine unbelegte Taste lässt die Kachel kurz rot wackeln, die Kachel bleibt dabei
 Das Programm startet sofort, die Animation läuft parallel.
 
 **Tray-Icon:** Linksklick öffnet die Kachel, Doppelklick öffnet die Einstellungen.
-Rechtsklick zeigt ein Menü mit Einstellungen, Konfigurationsdatei öffnen und neu laden und Beenden.
+Rechtsklick zeigt ein Menü mit Einstellungen, Konfigurationsdatei öffnen und neu laden, Heller Modus und Beenden.
 
 ### Tasten belegen
 
 1. **Einstellungsfenster** (Doppelklick aufs Tray-Icon): Tasten anlegen, ändern und löschen,
-   Ziel per „Durchsuchen …“ wählen, Farbe festlegen. Im Tab „Allgemein“ stellst du Hotkey,
+   Ziel per „Durchsuchen …“ wählen. Im Tab „Allgemein“ stellst du Hotkey,
    Animationsmodus und weitere Optionen ein.
 2. **Drag-and-Drop:** Kachel per Hotkey öffnen, *während* du eine `.exe` oder `.lnk` aus dem
    Explorer ziehst, auf der Kachel loslassen und die gewünschte Taste drücken.
@@ -52,13 +53,14 @@ Standardprogrammen angelegt.
 {
   "hotkey": "Alt+Space",
   "animation": "ripple",
+  "theme": "system",
   "case_sensitive": false,
   "open_at_cursor": false,
   "outro_duration_ms": 180,
   "bindings": {
-    "e": { "label": "Explorer", "target": "explorer.exe", "args": "", "color": "#5E81AC" },
-    "t": { "label": "Terminal", "target": "wt.exe", "args": "", "color": "#A3BE8C" },
-    "1": { "label": "Rechner", "target": "calc.exe", "args": "", "color": "#B48EAD" }
+    "e": { "label": "Explorer", "target": "explorer.exe", "args": "" },
+    "t": { "label": "Terminal", "target": "wt.exe", "args": "" },
+    "1": { "label": "Rechner", "target": "calc.exe", "args": "" }
   }
 }
 ```
@@ -67,12 +69,13 @@ Standardprogrammen angelegt.
 |---|---|
 | `hotkey` | Modifier (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) plus eine Taste: `A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`. Beispiel: `Ctrl+Alt+Space` |
 | `animation` | `ripple`, `lissajous` oder `particles` |
+| `theme` | `system` (folgt Windows), `dark` oder `light`; das Tray-Menü setzt `dark`/`light` |
 | `case_sensitive` | `true`: `t` und `T` können verschiedene Programme starten |
 | `open_at_cursor` | `true`: Kachel am Mauszeiger statt in der Bildschirmmitte |
 | `outro_duration_ms` | Dauer der Ausklang-Animation (60–2000 ms) |
 | `bindings` | Taste (genau ein Zeichen, auch `ä`, `#` …; `?` ist reserviert) → Eintrag |
 | `target` | Programmname, voller Pfad, `.lnk`, Ordner oder URI (`ms-settings:`); `%VAR%` wird ersetzt |
-| `label`, `args`, `color` | Optional: Name, Startargumente, Farbe als `#RRGGBB` |
+| `label`, `args` | Optional: Name und Startargumente |
 
 Fehler in der Datei meldet das Tray-Icon. In diesem Fall bleibt die bisherige Konfiguration aktiv.
 
@@ -82,7 +85,7 @@ Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW, Paket `winim` (`
 
 ```sh
 nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 69 Tests: Konfiguration, Textfelder, Animation, Shell, Direct2D-Rendering
+nimble test         # 70 Tests: Konfiguration, Textfelder, Animation, Shell, Direct2D-Rendering
 nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow und windres)
 ```
 

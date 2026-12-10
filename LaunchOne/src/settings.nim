@@ -2,21 +2,15 @@
 ## komplett mit Direct2D gezeichnet (native Edit-Controls würden auf Glas durchsichtig).
 ## Aufbau "immediate mode": paint() zeichnet und merkt sich Klickzonen, die Maus-Events nutzen.
 import std/[math, os, strutils], winim/lean, winim/inc/commdlg
-import d2d, anim, config, textedit, i18n
+import d2d, anim, config, textedit, i18n, theme
 
 const
   W = 760.0                 # Fenstergröße in DIP
   H = 580.0
   TitleH = 44.0
-  Light = 0xECEFF4'u32
-  Sub = 0xD8DEE9'u32
-  Accent = 0x88C0D0'u32
-  Warn = 0xBF616A'u32
-  Tint = 0xCC1F1A18'u32     # Acrylic-Tönung, ABGR: #181A1F mit 80 % Deckkraft
   RowH = 44.0
   EX = 332.0                # linker Rand des Editors
   ER = W - 36               # rechter Rand des Editors
-  Palette = [0x5E81AC'u32, 0xA3BE8C, 0xEBCB8B, 0xB48EAD, 0xD08770, 0x88C0D0, 0xBF616A, 0x8FBCBB]
   FieldNames = [mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs]
   ModeNames: array[AnimMode, Txt] = [mModeRipple, mModeLissajous, mModeParticles]
   CaretTimer = 1
@@ -26,7 +20,7 @@ const
   ACCENT_ENABLE_ACRYLICBLURBEHIND = 4'i32
 
 type
-  ZoneKind = enum zNone, zClose, zTab, zSave, zCancel, zAdd, zDelete, zBrowse, zRow, zSwatch, zField,
+  ZoneKind = enum zNone, zClose, zTab, zSave, zCancel, zAdd, zDelete, zBrowse, zRow, zField,
                   zMode, zCase, zCursor, zHotkey, zSlider
   Zone = object
     r: D2D1_RECT_F
@@ -34,7 +28,6 @@ type
     idx: int
   BindEdit = object
     f: array[4, TextField]  # Taste, Bezeichnung, Ziel, Argumente
-    color: uint32
   AccentPolicy = object
     state, flags: int32
     color: uint32
@@ -135,7 +128,6 @@ proc newBind(b: Binding): BindEdit =
   result.f[1].setText(toU16(b.label))
   result.f[2].setText(toU16(b.target))
   result.f[3].setText(toU16(b.args))
-  result.color = b.color
 
 proc loadModel() =
   var c: Config
@@ -162,7 +154,7 @@ proc save() =
     let target = toStr(b.f[2].s).strip
     var lbl = toStr(b.f[1].s).strip
     if lbl.len == 0: lbl = splitFile(target).name
-    c.bindings.add Binding(key: toStr(b.f[0].s), label: lbl, target: target, args: toStr(b.f[3].s), color: b.color)
+    c.bindings.add Binding(key: toStr(b.f[0].s), label: lbl, target: target, args: toStr(b.f[3].s))
   try:
     let base = try: readFile(ui.cfgPath) except IOError: ""
     let text = renderConfig(base, c)
@@ -180,20 +172,20 @@ proc save() =
 proc button(r: D2D1_RECT_F, text: string, k: ZoneKind, idx = 0, primary = false, danger = false) =
   let h = hovered(k, idx)
   if primary: fill(r, rgb(Accent, if h: 1.0 else: 0.85), 8)
-  else: fill(r, rgb(Light, if h: 0.14 else: 0.07), 8)
-  stroke(r, rgb(Light, 0.12), 8)
-  let tc = if primary: rgb(0x16181D) elif danger: rgb(Warn) else: rgb(Light)
+  else: fill(r, rgb(Fg, if h: 0.14 else: 0.07), 8)
+  stroke(r, rgb(Fg, 0.12), 8)
+  let tc = if primary: rgb(OnAccent) elif danger: rgb(Warn) else: rgb(Fg)
   label(text, r, ui.centerFmt, tc)
   zone(r, k, idx)
 
 proc panel(r: D2D1_RECT_F) =
-  fill(r, rgb(Light, 0.04), 10)
-  stroke(r, rgb(Light, 0.08), 10)
+  fill(r, rgb(Fg, 0.04), 10)
+  stroke(r, rgb(Fg, 0.08), 10)
 
 proc textField(i: int, r: D2D1_RECT_F) =
   let focused = ui.focus == i
-  fill(r, rgb(0x000000, 0.28), 6)
-  stroke(r, if focused: rgb(Accent, 0.9) elif hovered(zField, i): rgb(Light, 0.22) else: rgb(Light, 0.12), 6)
+  fill(r, rgb(Well, WellAlpha), 6)
+  stroke(r, if focused: rgb(Accent, 0.9) elif hovered(zField, i): rgb(Fg, 0.22) else: rgb(Fg, 0.12), 6)
   zone(r, zField, i)
   let f = ui.binds[ui.sel].f[i].addr
   let inner = rect(r.left + 10, r.top, r.right - 10, r.bottom)
@@ -206,10 +198,10 @@ proc textField(i: int, r: D2D1_RECT_F) =
   if focused and f[].hasSel:
     let (a, b) = f[].selRange
     fill(rect(ox + lay.caretX(a), r.top + 8, ox + lay.caretX(b), r.bottom - 8), rgb(Accent, 0.35))
-  setColor(ui.brush, rgb(Light))
+  setColor(ui.brush, rgb(Fg))
   drawTextLayout(ui.rt, pt(ox, r.top), lay, ui.brush)
   if focused and ui.caretOn and not f[].hasSel:
-    fill(rect(ox + cx, r.top + 9, ox + cx + 1.2, r.bottom - 9), rgb(Light))
+    fill(rect(ox + cx, r.top + 9, ox + cx + 1.2, r.bottom - 9), rgb(Fg))
   popClip(ui.rt)
 
 proc fieldRect(i: int): D2D1_RECT_F =
@@ -229,16 +221,16 @@ proc drawBindings() =
     if y + RowH < area.top or y > area.bottom: continue
     let r = rect(area.left, y, area.right, y + RowH - 4)
     if i == ui.sel:
-      fill(r, rgb(Light, 0.10), 8)
+      fill(r, rgb(Fg, 0.10), 8)
       fill(rect(r.left, r.top + 10, r.left + 3, r.bottom - 10), rgb(Accent), 1.5)
-    elif hovered(zRow, i): fill(r, rgb(Light, 0.05), 8)
+    elif hovered(zRow, i): fill(r, rgb(Fg, 0.05), 8)
     let badge = rect(r.left + 10, r.top + 6, r.left + 38, r.top + 34)
-    fill(badge, rgb(b.color, 0.22), 7)
-    stroke(badge, rgb(b.color, 0.9), 7)
-    label(toStr(b.f[0].s), badge, ui.badgeFmt, rgb(Light))
+    fill(badge, rgb(Accent, 0.18), 7)
+    stroke(badge, rgb(Accent, 0.7), 7)
+    label(toStr(b.f[0].s), badge, ui.badgeFmt, rgb(Fg))
     let name = toStr(b.f[1].s)
     label(if name.len > 0: name else: tr(mUnnamed), rect(r.left + 48, r.top + 3, r.right - 8, r.top + 21),
-          ui.bodyFmt, rgb(Light, if name.len > 0: 1.0 else: 0.5))
+          ui.bodyFmt, rgb(Fg, if name.len > 0: 1.0 else: 0.5))
     label(toStr(b.f[2].s), rect(r.left + 48, r.top + 20, r.right - 8, r.top + 37), ui.smallFmt, rgb(Sub, 0.55))
     zone(rect(r.left, max(r.top, area.top), r.right, min(r.bottom, area.bottom)), zRow, i)
   popClip(ui.rt)
@@ -254,12 +246,6 @@ proc drawBindings() =
     label(tr(FieldNames[i]), rect(EX, r.top - 24, ER, r.top - 4), ui.smallFmt, rgb(Sub, 0.7))
     textField(i, r)
   button(rect(ER - 112, 264, ER, 300), tr(mBrowse), zBrowse)
-  label(tr(mColor), rect(EX, 380, ER, 400), ui.smallFmt, rgb(Sub, 0.7))
-  for i, c in Palette:
-    let r = rect(EX + i.float * 38, 404, EX + i.float * 38 + 28, 432)
-    if ui.binds[ui.sel].color == c: stroke(rect(r.left - 4, r.top - 4, r.right + 4, r.bottom + 4), rgb(Light, 0.9), 9, 1.5)
-    fill(r, rgb(c, if hovered(zSwatch, i): 1.0 else: 0.85), 7)
-    zone(r, zSwatch, i)
   button(rect(EX, E.bottom - 48, EX + 150, E.bottom - 12), tr(mDeleteKey), zDelete, danger = true)
 
 proc prettyHotkey(s: string): string =
@@ -267,13 +253,13 @@ proc prettyHotkey(s: string): string =
 
 proc switch(on: bool, y: float, text: string, k: ZoneKind) =
   let row = rect(40, y, W - 40, y + 36)
-  if hovered(k): fill(row, rgb(Light, 0.04), 8)
+  if hovered(k): fill(row, rgb(Fg, 0.04), 8)
   let track = rect(52, y + 8, 92, y + 28)
-  fill(track, if on: rgb(Accent, 0.9) else: rgb(Light, 0.16), 10)
+  fill(track, if on: rgb(Accent, 0.9) else: rgb(Fg, 0.16), 10)
   let kx = if on: track.right - 10 else: track.left + 10
-  setColor(ui.brush, rgb(Light))
+  setColor(ui.brush, rgb(Fg))
   fillEllipse(ui.rt, D2D1_ELLIPSE(point: pt(kx, y + 18), radiusX: 7, radiusY: 7), ui.brush)
-  label(text, rect(106, y, W - 50, y + 36), ui.bodyFmt, rgb(Light))
+  label(text, rect(106, y, W - 50, y + 36), ui.bodyFmt, rgb(Fg))
   zone(row, k)
 
 proc sliderX(): float = 52 + 320 * (ui.outroMs - 60) / (1000 - 60)
@@ -282,10 +268,10 @@ proc drawGeneral() =
   panel(rect(20, 96, W - 20, H - 72))
   label(tr(mHotkeyLabel), rect(52, 112, W - 52, 132), ui.smallFmt, rgb(Sub, 0.7))
   let hk = rect(52, 136, 372, 172)
-  fill(hk, rgb(0x000000, 0.28), 6)
-  stroke(hk, if ui.capturing: rgb(Accent, 0.9) elif hovered(zHotkey): rgb(Light, 0.22) else: rgb(Light, 0.12), 6)
+  fill(hk, rgb(Well, WellAlpha), 6)
+  stroke(hk, if ui.capturing: rgb(Accent, 0.9) elif hovered(zHotkey): rgb(Fg, 0.22) else: rgb(Fg, 0.12), 6)
   label(if ui.capturing: tr(mPressCombo) else: prettyHotkey(ui.hotkey),
-        rect(hk.left + 12, hk.top, hk.right - 8, hk.bottom), ui.bodyFmt, rgb(Light, if ui.capturing: 0.7 else: 1.0))
+        rect(hk.left + 12, hk.top, hk.right - 8, hk.bottom), ui.bodyFmt, rgb(Fg, if ui.capturing: 0.7 else: 1.0))
   zone(hk, zHotkey)
   label(tr(mClickToChange), rect(388, 136, W - 52, 172), ui.smallFmt, rgb(Sub, 0.5))
 
@@ -294,20 +280,20 @@ proc drawGeneral() =
     let r = rect(52 + ord(m).float * 140, 214, 52 + ord(m).float * 140 + 132, 250)
     if m == ui.mode:
       fill(r, rgb(Accent, 0.85), 8)
-      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(0x16181D))
+      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(OnAccent))
     else:
-      fill(r, rgb(Light, if hovered(zMode, ord(m)): 0.14 else: 0.07), 8)
-      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(Light))
-    stroke(r, rgb(Light, 0.12), 8)
+      fill(r, rgb(Fg, if hovered(zMode, ord(m)): 0.14 else: 0.07), 8)
+      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(Fg))
+    stroke(r, rgb(Fg, 0.12), 8)
     zone(r, zMode, ord(m))
 
   switch(ui.caseSens, 270, tr(mCaseSens), zCase)
   switch(ui.atCursor, 312, tr(mAtCursor), zCursor)
 
   label(tr(mOutro, ui.outroMs), rect(52, 364, W - 52, 384), ui.smallFmt, rgb(Sub, 0.7))
-  fill(rect(52, 400, 372, 404), rgb(Light, 0.16), 2)
+  fill(rect(52, 400, 372, 404), rgb(Fg, 0.16), 2)
   fill(rect(52, 400, sliderX(), 404), rgb(Accent, 0.9), 2)
-  setColor(ui.brush, rgb(Light))
+  setColor(ui.brush, rgb(Fg))
   fillEllipse(ui.rt, D2D1_ELLIPSE(point: pt(sliderX(), 402), radiusX: 8, radiusY: 8), ui.brush)
   zone(rect(40, 386, 384, 418), zSlider)
 
@@ -317,20 +303,20 @@ proc paint() =
   beginDraw(rt)
   clear(rt, D2D1_COLOR_F())
   # Glas: Acrylic liefert Unschärfe + Grundton; ohne Acrylic deckend zeichnen.
-  fill(rect(0, 0, W, H), rgb(0x16181D, if ui.glass: 0.25 else: 1.0))
-  fill(rect(0, 0, W, TitleH), rgb(Light, 0.03))
-  stroke(rect(0, 0, W, H), rgb(Light, 0.14))
-  label(tr(mSetTitle), rect(20, 0, W - 60, TitleH), ui.titleFmt, rgb(Light))
+  fill(rect(0, 0, W, H), rgb(Bg, if ui.glass: 0.25 else: 1.0))
+  fill(rect(0, 0, W, TitleH), rgb(Fg, 0.03))
+  stroke(rect(0, 0, W, H), rgb(Fg, 0.14))
+  label(tr(mSetTitle), rect(20, 0, W - 60, TitleH), ui.titleFmt, rgb(Fg))
   let cl = rect(W - 46, 0, W, 36)
   if hovered(zClose): fill(cl, rgb(0xE81123, 0.9))
-  label("✕", cl, ui.centerFmt, rgb(Light))
+  label("✕", cl, ui.centerFmt, rgb(Fg))
   zone(cl, zClose)
 
   for i, t in [tr(mTabKeys), tr(mTabGeneral)]:
     let r = rect(20 + i.float * 120, 54, 132 + i.float * 120, 86)
-    if ui.tab == i: fill(r, rgb(Light, 0.12), 8)
-    elif hovered(zTab, i): fill(r, rgb(Light, 0.06), 8)
-    label(t, r, ui.centerFmt, rgb(Light, if ui.tab == i: 1.0 else: 0.65))
+    if ui.tab == i: fill(r, rgb(Fg, 0.12), 8)
+    elif hovered(zTab, i): fill(r, rgb(Fg, 0.06), 8)
+    label(t, r, ui.centerFmt, rgb(Fg, if ui.tab == i: 1.0 else: 0.65))
     zone(r, zTab, i)
 
   if ui.tab == 0: drawBindings() else: drawGeneral()
@@ -459,7 +445,7 @@ proc onMouseDown(p: D2D1_POINT_2F) =
   of zTab: ui.tab = z.idx
   of zSave: save(); return
   of zAdd:
-    var b = newBind(Binding(color: Palette[ui.binds.len mod Palette.len]))
+    var b = newBind(Binding())
     ui.binds.add b
     ui.sel = ui.binds.high
     ui.focus = 0
@@ -469,7 +455,6 @@ proc onMouseDown(p: D2D1_POINT_2F) =
     ui.sel = min(ui.sel, ui.binds.high)
   of zBrowse: browse()
   of zRow: ui.sel = z.idx
-  of zSwatch: ui.binds[ui.sel].color = Palette[z.idx]
   of zField:
     ui.focus = z.idx
     clickField(z, p, extend = GetKeyState(VK_SHIFT) < 0)
@@ -623,6 +608,12 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   else:
     return DefWindowProcW(h, msg, wp, lp)
   0
+
+proc refreshSettings*() =
+  ## Nach einem Wechsel von Hell/Dunkel neu tönen und zeichnen.
+  if ui.hwnd == 0: return
+  if ui.glass: discard setAccent(ACCENT_ENABLE_ACRYLICBLURBEHIND)
+  invalidate()
 
 proc openSettings*(cfgPath: string, onSaved: proc(), onCapture: proc(active: bool)) =
   ## Öffnet das Fenster (oder holt es nach vorn). onCapture(true/false): globalen Hotkey aus-/einschalten.

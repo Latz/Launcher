@@ -2,7 +2,7 @@
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, Modi lissajous/particles, Zuweisen per Drag-and-Drop.
 import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
-import stage, anim, config, shell, d2d, settings, i18n, msgbox
+import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme
 
 {.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
 
@@ -20,6 +20,7 @@ const
   IdmReload = 102
   IdmExit = 104
   IdmSettings = 105
+  IdmLight = 106
   WM_COPYGLOBALDATA = 0x0049
   DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = HANDLE(-4)
   MDT_EFFECTIVE_DPI = 0'i32
@@ -91,6 +92,8 @@ proc reloadConfig(initial: bool, quiet = false) =
     cfg = parseConfig(defaultJson())
   st.outroSec = cfg.outroMs / 1000
   st.mode = cfg.animation
+  applyTheme(cfg.theme)
+  refreshSettings()
   for ic in icons.mitems: release(ic)
   icons.setLen(0)
   for b in cfg.bindings: icons.add iconFor(b.target)   # einmal jetzt, damit beim Tastendruck kein I/O anfällt
@@ -189,7 +192,7 @@ proc assignKey(full: string) =
   let i = cfg.find(key)
   if i >= 0:
     let b = cfg.bindings[i]
-    st.launch(cfg.displayKey(b), b.label, b.color, icons[i], close = false)   # Bestätigung, ohne zu starten
+    st.launch(cfg.displayKey(b), b.label, icons[i], close = false)   # Bestätigung, ohne zu starten
 
 proc onDrop(path: string) =
   if not visible or st.busy: return
@@ -236,7 +239,7 @@ proc onKey(vk: int, scan: UINT) =
   let b = cfg.bindings[i]
   if keepOpen: keepFocusUntil = GetTickCount64() + KeepFocusMs
   launch(hwnd, b.target, b.args, admin, i)      # sofort starten, Animation läuft parallel
-  st.launch(cfg.displayKey(b), b.label, b.color, icons[i], close = not keepOpen)
+  st.launch(cfg.displayKey(b), b.label, icons[i], close = not keepOpen)
 
 proc onLaunchFail(err: DWORD, tag: int) =
   if tag == TagConfig and err == ErrNoAssociation:
@@ -258,6 +261,7 @@ proc showTrayMenu() =
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmOpen, +$tr(mMenuOpenConfig))
   AppendMenuW(m, MF_STRING, IdmReload, +$tr(mMenuReload))
+  AppendMenuW(m, UINT(MF_STRING or (if dark: 0 else: MF_CHECKED)), IdmLight, +$tr(mMenuLight))
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmExit, +$tr(mMenuExit))
   var pt: POINT
@@ -270,6 +274,7 @@ proc showTrayMenu() =
   of IdmSettings: showSettings()
   of IdmOpen: launch(hwnd, cfgPath, "", false, TagConfig)
   of IdmReload: reloadConfig(initial = false)
+  of IdmLight: discard saveAndReload(proc(old: string): string = withTheme(old, if dark: tmLight else: tmDark))
   of IdmExit: DestroyWindow(hwnd)
   else: discard
 
@@ -304,6 +309,10 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
       else: hideOverlay()
   of WM_REFOCUS:
     if visible and SetForegroundWindow(h) == 0: hideOverlay()
+  of WM_SETTINGCHANGE:
+    if lp != 0 and $cast[LPCWSTR](lp) == "ImmersiveColorSet" and cfg.theme == tmSystem:   # Windows-App-Modus gewechselt
+      applyTheme(tmSystem)
+      refreshSettings()
   of WM_DROPFILES:
     var buf: array[MAX_PATH * 4, WCHAR]
     let ok = DragQueryFileW(HDROP(wp), 0, buf[0].addr, buf.len.UINT) > 0

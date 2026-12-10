@@ -152,14 +152,14 @@ suite "Stage-Zustände":
 
   test "Umschalt-Start bleibt offen und kehrt zu idle zurück":
     s.start()
-    s.launch("N", "Notepad", 0xEBCB8B, nil, close = false)
+    s.launch("N", "Notepad", nil, close = false)
     check s.state == triggerLaunch and not s.busy
     s.run(0.5)
     check s.state == idle
 
   test "normaler Start klingt aus und meldet Ende":
     s.start()
-    s.launch("N", "Notepad", 0xEBCB8B, nil, close = true)
+    s.launch("N", "Notepad", nil, close = true)
     check s.busy
     var ended = false
     for _ in 1 .. 40:
@@ -184,7 +184,7 @@ suite "Stage-Zustände":
       s.mode = m
       s.start()
       s.run(0.05)
-      s.launch("A", "Test", 0x88C0D0, nil, close = false)
+      s.launch("A", "Test", nil, close = false)
       s.run(0.1)
       s.invalid("B")
       s.run(0.05)

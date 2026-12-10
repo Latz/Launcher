@@ -10,7 +10,6 @@ suite "config":
     check c.animation == ripple
     check c.outroMs == 180
     check c.bindings[0].key == "e"
-    check c.bindings[0].color == 0x5E81AC'u32
 
   test "Hotkey-Parser":
     check parseHotkey("Ctrl+Shift+K") == (ModCtrl or ModShift, 0x4B'u32)
@@ -23,7 +22,7 @@ suite "config":
   test "fehlerhafte Bindings":
     expect ValueError: discard parseConfig("""{"bindings": {"ab": {"target": "x.exe"}}}""")
     expect ValueError: discard parseConfig("""{"bindings": {"a": {"label": "x"}}}""")
-    expect ValueError: discard parseConfig("""{"bindings": {"a": {"target": "x", "color": "red"}}}""")
+    check parseConfig("""{"bindings": {"a": {"target": "x", "color": "red"}}}""").bindings.len == 1   # alte Farbe: ignoriert
     expect ValueError: discard parseConfig("""{"bindings": {"a": {"target": "x"}, "A": {"target": "y"}}}""")
     expect ValueError: discard parseConfig("""{"animation": "fancy"}""")
 
@@ -64,11 +63,11 @@ suite "config":
     c.animation = lissajous
     c.openAtCursor = true
     c.bindings.del(0)
-    c.bindings.add Binding(key: "ä", label: "Ä-Tool", target: "a.exe", color: 0xABCDEF)
+    c.bindings.add Binding(key: "ä", label: "Ä-Tool", target: "a.exe")
     let t = renderConfig("""{"eigenes": 42, "hotkey": "Alt+Space"}""", c)
     let r = parseConfig(t)
     check r.hotVk == 0x4B and r.animation == lissajous and r.openAtCursor
-    check r.bindings[^1].key == "ä" and r.bindings[^1].color == 0xABCDEF'u32
+    check r.bindings[^1].key == "ä"
     check r.find("e") == -1
     check "\"eigenes\": 42" in t
     check renderConfig("kaputt{", c).len > 0         # kaputte Basis → frisch schreiben
@@ -82,18 +81,6 @@ suite "config":
     c.bindings.setLen(c.bindings.len - 1)
     c.hotkey = "K"
     expect ValueError: discard renderConfig(defaultJson(), c)
-
-  test "parseColor":
-    check parseColor("#000000") == 0
-    check parseColor("#ffFFff") == 0xFFFFFF'u32
-    check parseColor("  #5E81AC ") == 0x5E81AC'u32
-    for bad in ["5E81AC", "#5E81A", "#5E81ACC", "#GGGGGG", ""]:
-      expect ValueError: discard parseColor(bad)
-
-  test "colorHex ist Umkehrung von parseColor":
-    for c in [0'u32, 0x5E81AC, 0xFFFFFF, 0x0000FF]:
-      check parseColor(colorHex(c)) == c
-    check colorHex(0xAB) == "#0000AB"
 
   test "Hotkey-Parser: Schreibweisen und Grenzen":
     check parseHotkey("strg+alt+space") == (ModCtrl or ModAlt, 0x20'u32)
@@ -156,15 +143,6 @@ suite "config":
     c.bindings.add Binding(key: "T", label: "b", target: "b.exe")
     check parseConfig(renderConfig("{}", c)).bindings.len == 2
 
-  test "withBinding: Farben reihum":
-    var t = "{}"
-    for k in ["a", "b", "c", "d", "e", "f", "g", "h"]:
-      t = withBinding(t, k, k, k & ".exe")
-    let c = parseConfig(t)
-    check c.bindings[0].color == 0x5E81AC'u32
-    check c.bindings[7].color == c.bindings[0].color     # nach 7 Farben wieder von vorn
-    check c.bindings[1].color != c.bindings[0].color
-
   test "Standardbelegung in beiden Sprachen gültig und übersetzt":
     let old = lang
     defer: lang = old
@@ -187,3 +165,17 @@ suite "config":
         check false
       except ValueError as e:
         check expected in e.msg
+
+  test "theme: Standard system, withTheme schreibt, Unsinn wird abgelehnt":
+    check parseConfig("{}").theme == tmSystem
+    check parseConfig(defaultJson()).theme == tmSystem
+    let t = withTheme(defaultJson(), tmLight)
+    check parseConfig(t).theme == tmLight
+    check parseConfig(t).bindings.len == parseConfig(defaultJson()).bindings.len
+    expect ValueError: discard parseConfig("""{"theme": "pink"}""")
+
+  test "renderConfig lässt theme unverändert":
+    let base = withTheme(defaultJson(), tmDark)
+    var c = parseConfig(base)
+    c.theme = tmSystem                     # Einstellungsfenster kennt das Feld nicht
+    check parseConfig(renderConfig(base, c)).theme == tmDark

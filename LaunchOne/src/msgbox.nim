@@ -1,14 +1,10 @@
 ## Modales Hinweisfenster im Glas-Look des Einstellungsfensters (Acrylic, gleiche Farben).
 import winim/lean
-import d2d, anim
+import d2d, anim, theme
 
 const
   W = 400.0                 # Größe in DIP
   H = 210.0
-  Light = 0xECEFF4'u32
-  Accent = 0x88C0D0'u32
-  Warn = 0xEBCB8B'u32
-  Tint = 0xCC1F1A18'u32     # wie im Einstellungsfenster
   WCA_ACCENT_POLICY = 19'i32
   ACCENT_ENABLE_ACRYLICBLURBEHIND = 4'i32
 
@@ -41,17 +37,17 @@ proc paint() =
   let (rt, br) = (box.rt, box.brush)
   beginDraw(rt)
   clear(rt, D2D1_COLOR_F())
-  setColor(br, rgb(0x16181D, if box.glass: 0.25 else: 1.0)); fillRoundedRect(rt, rounded(rect(0, 0, W, H), 0), br)
-  setColor(br, rgb(Light, 0.14)); drawRoundedRect(rt, rounded(rect(0.5, 0.5, W - 0.5, H - 0.5), 0), br, 1)
+  setColor(br, rgb(Bg, if box.glass: 0.25 else: 1.0)); fillRoundedRect(rt, rounded(rect(0, 0, W, H), 0), br)
+  setColor(br, rgb(Fg, 0.14)); drawRoundedRect(rt, rounded(rect(0.5, 0.5, W - 0.5, H - 0.5), 0), br, 1)
   # Warnsymbol: Kreis mit Ausrufezeichen
   let c = D2D1_POINT_2F(x: W / 2, y: 40)
-  setColor(br, rgb(Warn, 0.15)); fillEllipse(rt, D2D1_ELLIPSE(point: c, radiusX: 18, radiusY: 18), br)
-  setColor(br, rgb(Warn, 0.8)); drawEllipse(rt, D2D1_ELLIPSE(point: c, radiusX: 18, radiusY: 18), br, 1.5)
-  setColor(br, rgb(Warn)); drawText(rt, +$"!", box.iconFmt, rect(c.x - 18, c.y - 18, c.x + 18, c.y + 18), br)
-  setColor(br, rgb(Light)); drawText(rt, +$box.text, box.bodyFmt, rect(28, 66, W - 28, H - 66), br)
+  setColor(br, rgb(Caution, 0.15)); fillEllipse(rt, D2D1_ELLIPSE(point: c, radiusX: 18, radiusY: 18), br)
+  setColor(br, rgb(Caution, 0.8)); drawEllipse(rt, D2D1_ELLIPSE(point: c, radiusX: 18, radiusY: 18), br, 1.5)
+  setColor(br, rgb(Caution)); drawText(rt, +$"!", box.iconFmt, rect(c.x - 18, c.y - 18, c.x + 18, c.y + 18), br)
+  setColor(br, rgb(Fg)); drawText(rt, +$box.text, box.bodyFmt, rect(28, 66, W - 28, H - 66), br)
   let ok = okRect()
   setColor(br, rgb(Accent, if box.hot: 1.0 else: 0.85)); fillRoundedRect(rt, rounded(ok, 8), br)
-  setColor(br, rgb(0x16181D)); drawText(rt, +$"OK", box.bodyFmt, ok, br)
+  setColor(br, rgb(OnAccent)); drawText(rt, +$"OK", box.bodyFmt, ok, br)
   discard endDraw(rt)
 
 proc toDip(lp: LPARAM): D2D1_POINT_2F =

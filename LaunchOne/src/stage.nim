@@ -2,7 +2,7 @@
 ## Rendert per ID2D1DCRenderTarget in eine 32-bit-DIB und gibt sie mit UpdateLayeredWindow aus
 ## (HwndRenderTarget kann kein Per-Pixel-Alpha für runde Ecken / Fade).
 import std/[math, random, sequtils], winim/lean
-import d2d, anim, config, i18n
+import d2d, anim, config, i18n, theme
 
 const
   TileDip* = 240        # Zeichenraster: alle Maße unten beziehen sich auf eine 240er-Kachel
@@ -15,9 +15,6 @@ const
   KeepOpenHoldSec = 0.35   # nach Umschalt+Taste: Feedback kurz stehen lassen, dann zurück zu idle
   Center = TileDip / 2
   CoreY = Center - 8       # Mittelpunkt der Animationen (etwas über der Mitte, Platz für den Hinweis)
-  Accent = 0x88C0D0'u32
-  Warn = 0xBF616A'u32
-  Light = 0xECEFF4'u32
   IdleDots = 14
   BurstDots = 30
 
@@ -37,7 +34,6 @@ type
     back: StageState        # Rückkehrzustand nach dem Invalid-Shake
     last, freq: int64
     trigKey, trigLabel: wstring
-    trigColor: uint32
     trigIcon: ptr ID2D1Bitmap      # gehört dem Aufrufer
     assignName: wstring
     assignIcon: ptr ID2D1Bitmap    # gehört dem Aufrufer
@@ -138,10 +134,9 @@ proc busy*(s: Stage): bool =
   ## Während des Ausklingens werden keine Tasten mehr angenommen.
   s.state == closing
 
-proc launch*(s: var Stage, key, label: string, color: uint32, icon: ptr ID2D1Bitmap, close: bool) =
+proc launch*(s: var Stage, key, label: string, icon: ptr ID2D1Bitmap, close: bool) =
   s.trigKey = +$key
   s.trigLabel = +$label
-  s.trigColor = color
   s.trigIcon = icon
   if s.mode == particles:
     for i in 0 ..< BurstDots:
@@ -207,15 +202,15 @@ proc drawRipple(s: Stage, burst: float) =
   if burst < 0:
     s.ring(30 + 60 * p, rgb(Accent, 0.22 * (1 - p)), 1.0)
     s.ring(30 + 6 * b, rgb(Accent, 0.35 + 0.3 * b), 1.5)
-    setColor(s.brush, mix(rgb(Accent), rgb(Light), b * 0.5))
+    setColor(s.brush, mix(rgb(Accent), rgb(Fg), b * 0.5))
     fillEllipse(s.rt, circle(Center, CoreY, 4.5 + 1.5 * b), s.brush)
   else:
     for i in 0 .. 2:
       let q = clamp((burst - i.float * 0.18) / 0.6, 0.0, 1.0)
       if q > 0 and q < 1:
-        s.ring(18 + 110 * easeOutCubic(q), rgb(s.trigColor, 0.85 * (1 - q)), float32(0.5 + 2.5 * (1 - q)))
+        s.ring(18 + 110 * easeOutCubic(q), rgb(Accent, 0.85 * (1 - q)), float32(0.5 + 2.5 * (1 - q)))
 
-proc drawLissajous(s: Stage, pluck: float, color: uint32) =
+proc drawLissajous(s: Stage, pluck: float) =
   ## Oszilloskop-Figur 3:2; `pluck` (0..1) zupft sie an: mehr Amplitude + hochfrequentes Zittern.
   const N = 140
   let amp = 1 + 0.35 * pluck
@@ -224,7 +219,7 @@ proc drawLissajous(s: Stage, pluck: float, color: uint32) =
   let wob = 9 * pluck
   for layer in 0 .. 1:                        # Nachleuchten + Hauptspur
     let delta = s.t * 0.35 - layer.float * 0.22
-    setColor(s.brush, rgb(color, if layer == 0: 0.75 else: 0.18))
+    setColor(s.brush, rgb(Accent, if layer == 0: 0.75 else: 0.18))
     var prev = pt(0, 0)
     for i in 0 .. N:
       let th = 2 * PI * i.float / N
@@ -237,7 +232,7 @@ proc drawParticles(s: Stage) =
   for i, p in s.parts:
     if p.maxLife > 0:
       let k = 1 - p.life / p.maxLife
-      setColor(s.brush, rgb(s.trigColor, k).mix(rgb(Light, k), 0.3))
+      setColor(s.brush, rgb(Accent, k).mix(rgb(Fg, k), 0.3))
     else:
       setColor(s.brush, rgb(Accent, 0.25 + 0.4 * breath(s.t + i.float * 0.7, 3.0)))
     fillEllipse(s.rt, circle(p.x, p.y, p.size), s.brush)
@@ -245,13 +240,13 @@ proc drawParticles(s: Stage) =
 proc drawIdle(s: Stage) =
   case s.mode
   of ripple: s.drawRipple(-1)
-  of lissajous: s.drawLissajous(0, Accent)
+  of lissajous: s.drawLissajous(0)
   of particles: s.drawParticles()
 
 proc drawBurst(s: Stage, p, dt: float) =
   case s.mode
   of ripple: s.drawRipple(p)
-  of lissajous: s.drawLissajous(exp(-7 * dt), s.trigColor)
+  of lissajous: s.drawLissajous(exp(-7 * dt))
   of particles: s.drawParticles()
 
 proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, top: float, opacity = 1.0) =
@@ -261,25 +256,25 @@ proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, top: float, opacity = 1.0) =
 proc drawLaunchInfo(s: Stage, p: float) =
   ## Tasten-Badge, Icon und Programmname; zoomen von 0.85× auf 1.0×.
   setTransform(s.rt, transform(0.85 + 0.15 * easeOutCubic(p * 2.5), 0))
-  s.text(s.trigKey, s.keyFmt, rect(0, 28, TileDip, 100), mix(rgb(s.trigColor), rgb(Light), 0.35))
+  s.text(s.trigKey, s.keyFmt, rect(0, 28, TileDip, 100), mix(rgb(Accent), rgb(Fg), 0.35))
   s.drawIcon(s.trigIcon, 104)
-  s.text(s.trigLabel, s.labelFmt, rect(8, 152, TileDip - 8, 182), rgb(0xE5E9F0))
+  s.text(s.trigLabel, s.labelFmt, rect(8, 152, TileDip - 8, 182), rgb(Fg))
   setTransform(s.rt, transform(1, 0))
 
 proc drawPrompt(s: Stage) =
   s.drawIcon(s.assignIcon, 34)
-  s.text(s.assignName, s.labelFmt, rect(10, 88, TileDip - 10, 118), rgb(0xE5E9F0))
+  s.text(s.assignName, s.labelFmt, rect(10, 88, TileDip - 10, 118), rgb(Fg))
   s.text(+$tr(mPromptKey), s.hintFmt, rect(0, 136, TileDip, 160),
          rgb(Accent, 0.6 + 0.4 * breath(s.t, 1.6)))
-  s.text(+$tr(mEscCancel), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(0xD8DEE9, 0.4))
+  s.text(+$tr(mEscCancel), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.4))
 
 proc drawPeek(s: Stage) =
   ## Ghost-Peek: kompakte Belegungsübersicht über der Animation.
-  setColor(s.brush, rgb(0x16181D, 0.88))
+  setColor(s.brush, rgb(Bg, 0.88))
   fillRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: rect(6, 6, TileDip - 6, TileDip - 6), radiusX: 16, radiusY: 16), s.brush)
   let n = s.peekItems.len
   if n == 0:
-    s.text(+$tr(mNoBindings), s.hintFmt, rect(0, 0, TileDip, TileDip), rgb(0xD8DEE9, 0.6))
+    s.text(+$tr(mNoBindings), s.hintFmt, rect(0, 0, TileDip, TileDip), rgb(Sub, 0.6))
     return
   let cols = if n <= 9: 1 elif n <= 22: 2 else: 3
   let rows = (n + cols - 1) div cols
@@ -291,7 +286,7 @@ proc drawPeek(s: Stage) =
     let x = 12 + (i div rows).float * colW
     let y = top + (i mod rows).float * rowH
     s.text(+$("[" & it.key & "]"), s.peekFmt, rect(x, y, x + 26, y + rowH), rgb(Accent))
-    s.text(+$it.label, s.peekFmt, rect(x + 26, y, x + colW - 4, y + rowH), rgb(0xE5E9F0, 0.9))
+    s.text(+$it.label, s.peekFmt, rect(x + 26, y, x + colW - 4, y + rowH), rgb(Fg, 0.9))
 
 proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
   ## Ein Frame zeichnen und ausgeben. false = Ausklingen beendet, Overlay ausblenden.
@@ -305,22 +300,22 @@ proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
   let inset = BorderDip / 2
   let tile = D2D1_ROUNDED_RECT(rect: rect(inset, inset, TileDip - inset, TileDip - inset),
                                radiusX: RadiusDip, radiusY: RadiusDip)
-  setColor(s.brush, rgb(0x16181D))
+  setColor(s.brush, rgb(Bg))
   fillRoundedRect(rt, tile, s.brush)
 
-  var border = mix(rgb(0x3B4252), rgb(0x4C566A), breath(s.t, 2.4))
+  var border = mix(rgb(Edge1), rgb(Edge2), breath(s.t, 2.4))
   case s.state
   of idle, peek:
     drawIdle(s)
     if s.state == peek: drawPeek(s)
-    else: s.text(+$tr(mHint), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(0xD8DEE9, 0.45))
+    else: s.text(+$tr(mHint), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.45))
   of assign:
     drawPrompt(s)          # ohne Idle-Animation: sie läge über Icon und Name
     border = rgb(Accent, 0.5 + 0.5 * breath(s.t, 1.6))
   of triggerLaunch, closing:
     drawBurst(s, p, dt)
     drawLaunchInfo(s, p)
-    border = mix(rgb(s.trigColor), border, easeInQuad(p))
+    border = mix(rgb(Accent), border, easeInQuad(p))
   of triggerInvalid:
     let k = 1 - clamp(dt / InvalidSec, 0.0, 1.0)
     setTransform(rt, transform(1, shake(dt, InvalidSec, 6)))   # nur der Inhalt wackelt, nicht der Rahmen
