@@ -239,7 +239,7 @@ proc drawParticles(s: Stage) =
       setColor(s.brush, rgb(Accent, k).mix(rgb(Fg, k), 0.3))
     else:
       setColor(s.brush, glow(0.25 + 0.4 * breath(s.t + i.float * 0.7, 3.0)))
-    fillEllipse(s.rt, circle(p.x, p.y, p.size), s.brush)
+    fillEllipse(s.rt, circle(p.x, p.y, p.size * (if dark: 1.0 else: 1.6)), s.brush)   # hell: kleine Punkte gehen unter
 
 proc drawIdle(s: Stage) =
   case s.mode
