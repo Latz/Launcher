@@ -7,7 +7,6 @@ suite "config":
     let c = parseConfig(defaultJson())
     check c.hotMods == ModAlt
     check c.hotVk == 0x20
-    check c.animation == ripple
     check c.outroMs == 180
     check c.bindings[0].key == "e"
 
@@ -24,7 +23,6 @@ suite "config":
     expect ValueError: discard parseConfig("""{"bindings": {"a": {"label": "x"}}}""")
     check parseConfig("""{"bindings": {"a": {"target": "x", "color": "red"}}}""").bindings.len == 1   # alte Farbe: ignoriert
     expect ValueError: discard parseConfig("""{"bindings": {"a": {"target": "x"}, "A": {"target": "y"}}}""")
-    expect ValueError: discard parseConfig("""{"animation": "fancy"}""")
 
   test "fehlende Felder bekommen Defaults":
     let c = parseConfig("""{"bindings": {"Ä": {"target": "C:\\Tools\\foo.exe"}}}""")
@@ -60,13 +58,12 @@ suite "config":
   test "renderConfig schreibt alles und behält Unbekanntes":
     var c = parseConfig(defaultJson())
     c.hotkey = "Ctrl+Alt+K"
-    c.animation = lissajous
     c.openAtCursor = true
     c.bindings.del(0)
     c.bindings.add Binding(key: "ä", label: "Ä-Tool", target: "a.exe")
     let t = renderConfig("""{"eigenes": 42, "hotkey": "Alt+Space"}""", c)
     let r = parseConfig(t)
-    check r.hotVk == 0x4B and r.animation == lissajous and r.openAtCursor
+    check r.hotVk == 0x4B and r.openAtCursor
     check r.bindings[^1].key == "ä"
     check r.find("e") == -1
     check "\"eigenes\": 42" in t
@@ -105,7 +102,7 @@ suite "config":
 
   test "leere Konfiguration nutzt Defaults":
     let c = parseConfig("{}")
-    check c.hotkey == "Alt+Space" and c.animation == ripple and c.outroMs == 180
+    check c.hotkey == "Alt+Space" and c.outroMs == 180
     check c.bindings.len == 0 and not c.caseSensitive and not c.openAtCursor
 
   test "Umlaute und Sonderzeichen als Tasten":
@@ -179,3 +176,8 @@ suite "config":
     var c = parseConfig(base)
     c.theme = tmSystem                     # Einstellungsfenster kennt das Feld nicht
     check parseConfig(renderConfig(base, c)).theme == tmDark
+
+  test "altes \"animation\" wird ignoriert und beim Speichern entfernt":
+    let base = """{"animation": "lissajous"}"""
+    let c = parseConfig(base)
+    check "animation" notin renderConfig(base, c)

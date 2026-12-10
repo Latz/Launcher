@@ -31,17 +31,22 @@ Rechtsklick zeigt ein Menü mit Einstellungen, Konfigurationsdatei öffnen und n
 ### Tasten belegen
 
 1. **Einstellungsfenster** (Doppelklick aufs Tray-Icon): Tasten anlegen, ändern und löschen,
-   Ziel per „Durchsuchen …“ wählen. Im Tab „Allgemein“ stellst du Hotkey,
-   Animationsmodus und weitere Optionen ein.
-2. **Drag-and-Drop:** Kachel per Hotkey öffnen, *während* du eine `.exe` oder `.lnk` aus dem
-   Explorer ziehst, auf der Kachel loslassen und die gewünschte Taste drücken.
+   Ziel per „Durchsuchen …“ wählen. Im Tab „Allgemein“ stellst du Hotkey und weitere Optionen ein.
+2. **Drag-and-Drop:** Kachel per Hotkey öffnen, eine `.exe` oder `.lnk` aus dem Explorer auf die
+   Kachel ziehen und die gewünschte Taste drücken. Ist sie schon belegt, erscheint ein Hinweis.
 3. **Von Hand** in der `config.json` (siehe unten), danach im Tray-Menü „Konfiguration neu laden“.
 
-### Animationsmodi
+### Animationen
 
-- **Ripple** (Standard): Ein atmender Ring, beim Start Schockwellen bis zum Kachelrand
+Bei jedem Öffnen wählt die Kachel zufällig eine von sieben Animationen (nie zweimal dieselbe hintereinander):
+
+- **Ripple:** Ein atmender Ring, beim Start Schockwellen bis zum Kachelrand
 - **Lissajous:** Eine Oszilloskop-Figur, die beim Start wie eine Saite angezupft wird
 - **Partikel:** Schwebende Lichtpunkte, beim Start ein radialer Funkenimpuls
+- **Orbit:** Drei gekippte Umlaufbahnen wie ein Atommodell, beim Start weiten sie sich und drehen auf
+- **Wirbel:** Drei Spiralarme aus Punkten, die sich beim Start nach außen abwickeln
+- **Equalizer:** Neun pulsierende Balken, die beim Start voll ausschlagen
+- **Polygone:** Dreieck, Quadrat und Sechseck drehen gegenläufig und fliegen beim Start auseinander
 
 ## Konfiguration
 
@@ -52,7 +57,6 @@ Standardprogrammen angelegt.
 ```json
 {
   "hotkey": "Alt+Space",
-  "animation": "ripple",
   "theme": "system",
   "case_sensitive": false,
   "open_at_cursor": false,
@@ -68,7 +72,6 @@ Standardprogrammen angelegt.
 | Feld | Bedeutung |
 |---|---|
 | `hotkey` | Modifier (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) plus eine Taste: `A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`. Beispiel: `Ctrl+Alt+Space` |
-| `animation` | `ripple`, `lissajous` oder `particles` |
 | `theme` | `system` (folgt Windows), `dark` oder `light`; das Tray-Menü setzt `dark`/`light` |
 | `case_sensitive` | `true`: `t` und `T` können verschiedene Programme starten |
 | `open_at_cursor` | `true`: Kachel am Mauszeiger statt in der Bildschirmmitte |
@@ -85,7 +88,7 @@ Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW, Paket `winim` (`
 
 ```sh
 nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 70 Tests: Konfiguration, Textfelder, Animation, Shell, Direct2D-Rendering
+nimble test         # 69 Tests: Konfiguration, Textfelder, Animation, Shell, Direct2D-Rendering
 nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow und windres)
 ```
 
@@ -96,7 +99,7 @@ Die Render- und Shell-Tests nutzen echte Windows-APIs und laufen nur unter Windo
 ```
 src/
   launchone.nim   Einstieg: Fenster, Tray, Hotkey, Tastenauswertung, Drag-and-Drop
-  stage.nim       Kachel: Animations-Zustände, Zeichnen der drei Modi
+  stage.nim       Kachel: Animations-Zustände, Zeichnen der sieben Animationen
   settings.nim    Einstellungsfenster (Acrylic, selbst gezeichnete Steuerelemente)
   config.nim      config.json lesen, prüfen und schreiben, Hotkey-Parser, Tastensuche
   shell.nim       Programmstart im Hintergrund-Thread, Pfad- und .lnk-Auflösung, Icons

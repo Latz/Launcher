@@ -1,6 +1,6 @@
 ## LaunchOne – Single-Tile Kinetic Key-Launcher.
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
-## M3: Icon-Cache, Modi lissajous/particles, Zuweisen per Drag-and-Drop.
+## M3: Icon-Cache, zufällige Animationsmodi, Zuweisen per Drag-and-Drop.
 import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
 import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme
 
@@ -91,7 +91,6 @@ proc reloadConfig(initial: bool, quiet = false) =
     if not initial: return
     cfg = parseConfig(defaultJson())
   st.outroSec = cfg.outroMs / 1000
-  st.mode = cfg.animation
   applyTheme(cfg.theme)
   refreshSettings()
   for ic in icons.mitems: release(ic)
@@ -144,6 +143,7 @@ proc showOverlay() =
     else: centerIn(st.px, st.px, w.left, w.top, w.right, w.bottom)
   posX = x.int32
   posY = y.int32
+  st.shuffle()
   st.start()
   discard st.frame(hwnd, posX, posY)  # erstes Frame synchron vor dem Anzeigen
   ShowWindow(hwnd, SW_SHOW)

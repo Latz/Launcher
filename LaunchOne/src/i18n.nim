@@ -11,7 +11,7 @@ type
     mKeyTaken, mKeyReserved, mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
     mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuLight, mMenuExit
     # config.json-Prüfung
-    mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrNotObject, mErrAnim, mErrTheme, mErrBindingsObj,
+    mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrNotObject, mErrTheme, mErrBindingsObj,
     mErrKeyLen, mErrKeyDup, mErrNoTarget
     # Standardbelegung
     mDefCmd, mDefSettings, mDefCalc
@@ -19,7 +19,7 @@ type
     mSetTitle, mSetWindow, mTabKeys, mTabGeneral
     mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs
     mUnnamed, mNewKey, mNoSelection, mBrowse, mDeleteKey, mConfirmDelete, mDelete
-    mHotkeyLabel, mPressCombo, mClickToChange, mAnimation, mModeRipple, mModeLissajous, mModeParticles
+    mHotkeyLabel, mPressCombo, mClickToChange
     mCaseSens, mAtCursor, mOutro, mCancel, mSave, mFilterPrograms, mFilterAll
     mConfigBroken, mBadHotkeyKey, mNeedModifier, mKeySpace, mKeyCtrl, mKeyShift
 
@@ -52,7 +52,6 @@ const T: array[Txt, array[Lang, string]] = [
   mErrHotkeyKey: ["Unknown key in hotkey: $1", "Unbekannte Taste im Hotkey: $1"],
   mErrNoModifier: ["Hotkey needs at least one modifier: $1", "Hotkey braucht mindestens einen Modifier: $1"],
   mErrNotObject: ["config.json must be a JSON object", "config.json muss ein JSON-Objekt sein"],
-  mErrAnim: ["Unknown animation mode: $1", "Unbekannter Animationsmodus: $1"],
   mErrTheme: ["Unknown theme (system, dark or light): $1", "Unbekanntes Design (system, dark oder light): $1"],
   mErrBindingsObj: ["\"bindings\" must be an object", "\"bindings\" muss ein Objekt sein"],
   mErrKeyLen: ["Key must be exactly one character: \"$1\"", "Taste muss genau ein Zeichen sein: \"$1\""],
@@ -81,10 +80,6 @@ const T: array[Txt, array[Lang, string]] = [
   mHotkeyLabel: ["Hotkey to open", "Hotkey zum Öffnen"],
   mPressCombo: ["Press a new combination …  (Esc = cancel)", "Neue Kombination drücken …  (Esc = abbrechen)"],
   mClickToChange: ["Click to change", "Zum Ändern anklicken"],
-  mAnimation: ["Animation", "Animation"],
-  mModeRipple: ["Ripple", "Ripple"],
-  mModeLissajous: ["Lissajous", "Lissajous"],
-  mModeParticles: ["Particles", "Partikel"],
   mCaseSens: ["Case-sensitive keys (t and T can be assigned separately)", "Groß-/Kleinschreibung unterscheiden (t und T getrennt belegbar)"],
   mAtCursor: ["Open at the mouse pointer instead of the screen center", "Am Mauszeiger öffnen statt in der Bildschirmmitte"],
   mOutro: ["Fade-out after launch: $1 ms", "Ausklingdauer nach dem Start: $1 ms"],

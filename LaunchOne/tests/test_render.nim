@@ -189,3 +189,12 @@ suite "Stage-Zustände":
       s.invalid("B")
       s.run(0.05)
       check s.state in {triggerInvalid, idle}
+
+  test "shuffle wählt nie zweimal denselben Modus, erreicht aber alle":
+    var seen: set[AnimMode]
+    for _ in 1 .. 200:
+      let before = s.mode
+      s.shuffle()
+      check s.mode != before
+      seen.incl s.mode
+    check seen == {AnimMode.low .. AnimMode.high}

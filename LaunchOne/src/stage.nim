@@ -20,6 +20,7 @@ const
 
 type
   StageState* = enum idle, triggerLaunch, triggerInvalid, peek, closing, assign
+  AnimMode* = enum ripple, lissajous, particles, orbit, vortex, bars, polygon   # bei jedem Öffnen zufällig
   PeekItem* = tuple[key, label: string]
   Stage* = object
     state*: StageState
@@ -84,10 +85,11 @@ proc init*(s: var Stage) =
   s.peekFmt = createTextFormat(s.dwf, "Segoe UI", 12, leading = true)
   s.memDc = CreateCompatibleDC(0)
   s.outroSec = 0.18
-  s.rng = initRand(0x4C31)
   var f: LARGE_INTEGER
   QueryPerformanceFrequency(f.addr)
   s.freq = f.QuadPart
+  QueryPerformanceCounter(f.addr)
+  s.rng = initRand(f.QuadPart)
 
 proc makeIcon*(s: Stage, size: int, px: seq[uint32]): ptr ID2D1Bitmap =
   ## Icon-Pixel → ID2D1Bitmap (Cache des Aufrufers). nil, wenn keine Pixel.
@@ -121,6 +123,11 @@ proc resize*(s: var Stage, dpi: int) =
 proc enter(s: var Stage, st: StageState) =
   s.state = st
   s.t0 = s.t
+
+proc shuffle*(s: var Stage) =
+  ## Zufällig einen anderen Animationsmodus als den aktuellen wählen.
+  let n = ord(AnimMode.high) + 1
+  s.mode = AnimMode((ord(s.mode) + 1 + s.rng.rand(n - 2)) mod n)
 
 proc start*(s: var Stage) =
   s.t = 0
@@ -241,17 +248,89 @@ proc drawParticles(s: Stage) =
       setColor(s.brush, glow(0.25 + 0.4 * breath(s.t + i.float * 0.7, 3.0)))
     fillEllipse(s.rt, circle(p.x, p.y, p.size * (if dark: 1.0 else: 1.6)), s.brush)   # hell: kleine Punkte gehen unter
 
+proc polar(r, a: float): D2D1_POINT_2F = pt(Center + r * cos(a), CoreY + r * sin(a))
+
+proc drawOrbit(s: Stage, burst: float) =
+  ## Atom: drei gekippte Bahnen mit je einem Elektron. burst: Bahnen weiten sich und drehen schneller.
+  let e = if burst < 0: 0.0 else: easeOutCubic(burst)
+  let fade = if burst < 0: 1.0 else: 1 - burst
+  let spin = s.t * 0.25 + e * 2.5
+  for k in 0 .. 2:
+    let phi = spin + k.float * PI / 3
+    let (rx, ry) = (62 * (1 + 1.2 * e), 22 * (1 + 1.2 * e))
+    proc at(th: float): D2D1_POINT_2F =
+      let (x, y) = (rx * cos(th), ry * sin(th))
+      pt(Center + x * cos(phi) - y * sin(phi), CoreY + x * sin(phi) + y * cos(phi))
+    setColor(s.brush, glow(0.28 * fade))
+    var prev = at(0)
+    for i in 1 .. 48:
+      let cur = at(2 * PI * i.float / 48)
+      drawLine(s.rt, prev, cur, s.brush, 1.0)
+      prev = cur
+    setColor(s.brush, glow(0.9 * fade))
+    fillEllipse(s.rt, circle(at(s.t * (1.3 + 0.4 * k.float) * (1 + 3 * e) + k.float * 2).x,
+                             at(s.t * (1.3 + 0.4 * k.float) * (1 + 3 * e) + k.float * 2).y, 3.2), s.brush)
+  setColor(s.brush, mix(rgb(Accent), rgb(Fg), 0.3 * breath(s.t, 2.4)))
+  fillEllipse(s.rt, circle(Center, CoreY, (5 + 1.5 * breath(s.t, 2.4)) * fade), s.brush)
+
+proc drawVortex(s: Stage, burst: float) =
+  ## Drei Spiralarme aus Punkten, die sich langsam drehen. burst: Arme wickeln sich nach außen ab.
+  let e = if burst < 0: 0.0 else: easeOutCubic(burst)
+  let fade = if burst < 0: 1.0 else: 1 - burst
+  for arm in 0 .. 2:
+    for i in 0 .. 13:
+      let r = (10 + i.float * 5.5) * (1 + 1.6 * e)
+      let a = arm.float * 2 * PI / 3 + i.float * 0.32 * (1 - 0.7 * e) + s.t * 0.9
+      let k = 1 - i / 14
+      setColor(s.brush, glow((0.2 + 0.7 * k) * fade))
+      let c = polar(r, a)
+      fillEllipse(s.rt, circle(c.x, c.y, (1.0 + 2.2 * k) * (if dark: 1.0 else: 1.3)), s.brush)
+
+proc drawBars(s: Stage, burst: float) =
+  ## Equalizer: neun Balken, symmetrisch um die Mitte. burst: alle schlagen voll aus und verblassen.
+  const N = 9
+  let fade = if burst < 0: 1.0 else: 1 - burst
+  for i in 0 ..< N:
+    let x = Center + (i.float - (N - 1) / 2) * 15
+    let wave = 0.5 + 0.5 * sin(s.t * (2.1 + 0.37 * i.float) + i.float * 1.7)
+    let envelope = 1 - abs(i.float - (N - 1) / 2) / N           # außen etwas kürzer
+    var h = (8 + 34 * wave) * envelope
+    if burst >= 0: h = h + 70 * (1 - burst) * envelope * (0.7 + 0.3 * wave)
+    setColor(s.brush, glow((0.35 + 0.45 * wave) * fade))
+    fillRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: rect(x - 4, CoreY - h, x + 4, CoreY + h), radiusX: 4, radiusY: 4), s.brush)
+
+proc drawPolygon(s: Stage, burst: float) =
+  ## Dreieck, Quadrat und Sechseck, ineinander, gegenläufig drehend. burst: drehen auf und fliegen auseinander.
+  let e = if burst < 0: 0.0 else: easeOutCubic(burst)
+  let fade = if burst < 0: 1.0 else: 1 - burst
+  let b = breath(s.t, 2.4)
+  for (n, r, speed) in [(3, 26.0, 0.6), (4, 44.0, -0.4), (6, 62.0, 0.25)]:
+    let rot = s.t * speed * (1 + 6 * e) - PI / 2
+    let rr = (r + 3 * b) * (1 + 1.3 * e)
+    setColor(s.brush, glow((0.3 + 0.35 * (1 - r / 70)) * fade))
+    for i in 0 ..< n:
+      drawLine(s.rt, polar(rr, rot + 2 * PI * i.float / n.float), polar(rr, rot + 2 * PI * (i + 1).float / n.float),
+               s.brush, 1.5)
+
 proc drawIdle(s: Stage) =
   case s.mode
   of ripple: s.drawRipple(-1)
   of lissajous: s.drawLissajous(0)
   of particles: s.drawParticles()
+  of orbit: s.drawOrbit(-1)
+  of vortex: s.drawVortex(-1)
+  of bars: s.drawBars(-1)
+  of polygon: s.drawPolygon(-1)
 
 proc drawBurst(s: Stage, p, dt: float) =
   case s.mode
   of ripple: s.drawRipple(p)
   of lissajous: s.drawLissajous(exp(-7 * dt))
   of particles: s.drawParticles()
+  of orbit: s.drawOrbit(p)
+  of vortex: s.drawVortex(p)
+  of bars: s.drawBars(p)
+  of polygon: s.drawPolygon(p)
 
 proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, top: float, opacity = 1.0) =
   if icon != nil:

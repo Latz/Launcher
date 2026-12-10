@@ -3,7 +3,6 @@ import std/[json, os, strutils, unicode]
 import i18n
 
 type
-  AnimMode* = enum ripple = "ripple", lissajous = "lissajous", particles = "particles"
   ThemeMode* = enum tmSystem = "system", tmDark = "dark", tmLight = "light"
   Binding* = object
     key*: string          # genau ein Zeichen (UTF-8); bei case_sensitive=false klein
@@ -11,7 +10,6 @@ type
   Config* = object
     hotkey*: string
     hotMods*, hotVk*: uint32
-    animation*: AnimMode
     theme*: ThemeMode     # nur über withTheme geschrieben, renderConfig lässt den Wert in Ruhe
     caseSensitive*, openAtCursor*: bool
     outroMs*: int
@@ -27,7 +25,6 @@ proc defaultJson*(): string =
   ## Erstbelegung in der aktuellen Sprache.
   """{
   "hotkey": "Alt+Space",
-  "animation": "ripple",
   "theme": "system",
   "case_sensitive": false,
   "open_at_cursor": false,
@@ -82,9 +79,6 @@ proc parseConfig*(text: string): Config =
   if j.kind != JObject: raise newException(ValueError, tr(mErrNotObject))
   result.hotkey = j{"hotkey"}.getStr("Alt+Space")
   (result.hotMods, result.hotVk) = parseHotkey(result.hotkey)
-  let anim = j{"animation"}.getStr("ripple")
-  try: result.animation = parseEnum[AnimMode](anim)
-  except ValueError: raise newException(ValueError, tr(mErrAnim, anim))
   let th = j{"theme"}.getStr("system")
   try: result.theme = parseEnum[ThemeMode](th)
   except ValueError: raise newException(ValueError, tr(mErrTheme, th))
@@ -152,7 +146,7 @@ proc renderConfig*(base: string, c: Config): string =
   var j = try: parseJson(base) except CatchableError: newJObject()
   if j.kind != JObject: j = newJObject()
   j["hotkey"] = %c.hotkey
-  j["animation"] = %($c.animation)
+  if j.hasKey("animation"): j.delete("animation")   # Einstellung entfallen, Animation ist jetzt zufällig
   j["case_sensitive"] = %c.caseSensitive
   j["open_at_cursor"] = %c.openAtCursor
   j["outro_duration_ms"] = %c.outroMs

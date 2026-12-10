@@ -12,7 +12,6 @@ const
   EX = 332.0                # linker Rand des Editors
   ER = W - 36               # rechter Rand des Editors
   FieldNames = [mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs]
-  ModeNames: array[AnimMode, Txt] = [mModeRipple, mModeLissajous, mModeParticles]
   CaretTimer = 1
   WM_DPICHANGED = 0x02E0
   WCA_ACCENT_POLICY = 19'i32
@@ -21,7 +20,7 @@ const
 
 type
   ZoneKind = enum zNone, zClose, zTab, zSave, zCancel, zAdd, zDelete, zBrowse, zRow, zField,
-                  zMode, zCase, zCursor, zHotkey, zSlider
+                  zCase, zCursor, zHotkey, zSlider
   Zone = object
     r: D2D1_RECT_F
     kind: ZoneKind
@@ -60,7 +59,6 @@ type
     listScroll: float
     hotkey: string
     capturing: bool
-    mode: AnimMode
     caseSens, atCursor: bool
     outroMs: int
     error: string
@@ -142,13 +140,12 @@ proc loadModel() =
   ui.sel = if ui.binds.len > 0: 0 else: -1
   ui.focus = -1
   ui.hotkey = c.hotkey
-  ui.mode = c.animation
   ui.caseSens = c.caseSensitive
   ui.atCursor = c.openAtCursor
   ui.outroMs = c.outroMs
 
 proc save() =
-  var c = Config(hotkey: ui.hotkey, animation: ui.mode, caseSensitive: ui.caseSens,
+  var c = Config(hotkey: ui.hotkey, caseSensitive: ui.caseSens,
                  openAtCursor: ui.atCursor, outroMs: ui.outroMs)
   for b in ui.binds:
     let target = toStr(b.f[2].s).strip
@@ -275,27 +272,15 @@ proc drawGeneral() =
   zone(hk, zHotkey)
   label(tr(mClickToChange), rect(388, 136, W - 52, 172), ui.smallFmt, rgb(Sub, 0.5))
 
-  label(tr(mAnimation), rect(52, 190, W - 52, 210), ui.smallFmt, rgb(Sub, 0.7))
-  for m in AnimMode:
-    let r = rect(52 + ord(m).float * 140, 214, 52 + ord(m).float * 140 + 132, 250)
-    if m == ui.mode:
-      fill(r, rgb(Accent, 0.85), 8)
-      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(OnAccent))
-    else:
-      fill(r, rgb(Fg, if hovered(zMode, ord(m)): 0.14 else: 0.07), 8)
-      label(tr(ModeNames[m]), r, ui.centerFmt, rgb(Fg))
-    stroke(r, rgb(Fg, 0.12), 8)
-    zone(r, zMode, ord(m))
+  switch(ui.caseSens, 200, tr(mCaseSens), zCase)
+  switch(ui.atCursor, 242, tr(mAtCursor), zCursor)
 
-  switch(ui.caseSens, 270, tr(mCaseSens), zCase)
-  switch(ui.atCursor, 312, tr(mAtCursor), zCursor)
-
-  label(tr(mOutro, ui.outroMs), rect(52, 364, W - 52, 384), ui.smallFmt, rgb(Sub, 0.7))
-  fill(rect(52, 400, 372, 404), rgb(Fg, 0.16), 2)
-  fill(rect(52, 400, sliderX(), 404), rgb(Accent, 0.9), 2)
+  label(tr(mOutro, ui.outroMs), rect(52, 294, W - 52, 314), ui.smallFmt, rgb(Sub, 0.7))
+  fill(rect(52, 330, 372, 334), rgb(Fg, 0.16), 2)
+  fill(rect(52, 330, sliderX(), 334), rgb(Accent, 0.9), 2)
   setColor(ui.brush, rgb(Fg))
-  fillEllipse(ui.rt, D2D1_ELLIPSE(point: pt(sliderX(), 402), radiusX: 8, radiusY: 8), ui.brush)
-  zone(rect(40, 386, 384, 418), zSlider)
+  fillEllipse(ui.rt, D2D1_ELLIPSE(point: pt(sliderX(), 332), radiusX: 8, radiusY: 8), ui.brush)
+  zone(rect(40, 316, 384, 348), zSlider)
 
 proc paint() =
   let rt = ui.rt
@@ -467,7 +452,6 @@ proc onMouseDown(p: D2D1_POINT_2F) =
     clickField(z, p, extend = GetKeyState(VK_SHIFT) < 0)
     ui.dragging = zField
     SetCapture(ui.hwnd)
-  of zMode: ui.mode = AnimMode(z.idx)
   of zCase: ui.caseSens = not ui.caseSens
   of zCursor: ui.atCursor = not ui.atCursor
   of zHotkey:
