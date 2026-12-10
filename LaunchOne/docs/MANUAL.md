@@ -57,6 +57,12 @@ Beim ersten Start sind diese Tasten vorbelegt:
 
 Alle Belegungen kannst du ändern, löschen oder ergänzen, siehe [Tasten belegen](#4-tasten-belegen).
 
+<p align="center">
+  <img src="images/tile-sunflower-dark.png" width="200" alt="Die Kachel wartet auf eine Taste">
+  <img src="images/tile-overview-dark.png" width="200" alt="Übersicht nach Druck auf ?">
+  <img src="images/tile-launch-dark.png" width="200" alt="Bestätigung nach dem Start">
+</p>
+
 ## 3. Programme starten
 
 | Tasten | Wirkung |
@@ -137,6 +143,8 @@ Du öffnest es mit einem Doppelklick auf das Tray-Icon oder über Rechtsklick �
 - **„+ Neue Taste“** legt einen leeren Eintrag an.
 - **„Taste löschen“** entfernt die ausgewählte Taste nach einer Rückfrage.
 
+<p align="center"><img src="images/settings-keys-dark.png" width="600" alt="Tab Tasten im Einstellungsfenster"></p>
+
 ### Tab „Allgemein“
 
 - **Hotkey zum Öffnen:** Klicke darauf und drücke die neue Kombination. Erlaubt sind mindestens eine
@@ -147,6 +155,8 @@ Du öffnest es mit einem Doppelklick auf das Tray-Icon oder über Rechtsklick �
   *nicht* offen.
 - **Am Mauszeiger öffnen:** Die Kachel erscheint unter dem Mauszeiger statt in der Bildschirmmitte.
 - **Ausklingdauer nach dem Start:** Wie lange die Start-Animation noch zu sehen ist, von 60 bis 2000 ms.
+
+<p align="center"><img src="images/settings-general-light.png" width="600" alt="Tab Allgemein im Einstellungsfenster, heller Modus"></p>
 
 **Speichern** übernimmt alles sofort. **Abbrechen** oder das Schließen des Fensters verwirft die
 Änderungen ohne Rückfrage. Ist eine Eingabe ungültig, etwa eine doppelt belegte Taste oder ein
@@ -178,6 +188,11 @@ fehlgeschlagen“ oder „config.json fehlerhaft“.
   Tray-Menü legst du die Darstellung fest. Danach folgt LaunchOne Windows nicht mehr. Zurück zum
   Automatikbetrieb geht es mit `"theme": "system"` in der Konfigurationsdatei.
 - **Sprache:** Deutsch, wenn die Windows-Anzeigesprache Deutsch ist, sonst Englisch.
+
+<p align="center">
+  <img src="images/tile-cube-dark.png" width="200" alt="Dunkler Modus">
+  <img src="images/tile-cube-light.png" width="200" alt="Heller Modus">
+</p>
 
 ## 8. Die Konfigurationsdatei
 

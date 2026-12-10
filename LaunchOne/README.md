@@ -7,6 +7,13 @@ einzelne Kachel, ein Tastendruck startet das Programm, das du dieser Taste zugew
 `e` = Explorer, `t` = Terminal, `1` = Rechner. Es gibt kein Suchfeld, keine Trefferliste und
 nichts zu tippen.
 
+<p align="center">
+  <img src="docs/images/tile-sunflower-dark.png" width="200" alt="Kachel im Ruhezustand, dunkel">
+  <img src="docs/images/tile-launch-dark.png" width="200" alt="Start-Bestätigung mit Taste, Icon und Programmname">
+  <img src="docs/images/tile-overview-light.png" width="200" alt="Übersicht aller belegten Tasten, hell">
+  <img src="docs/images/tile-cube-light.png" width="200" alt="Kachel mit Würfel-Animation, hell">
+</p>
+
 - ⚡ **Sofort:** Das Programm startet beim Tastendruck, eine kurze Animation bestätigt den Start.
 - 🪶 **Leicht:** etwa 480 KB, ohne Installation und ohne Laufzeitumgebung. Im Hintergrund 0 % CPU
   und rund 2 MB Arbeitsspeicher.
@@ -36,6 +43,10 @@ Voraussetzung: Windows 10 oder 11. Für den Start mit Windows legst du eine Verk
 | `Strg` + Taste | als Administrator starten |
 | `?`, `F1`/`Tab` halten | Übersicht aller Belegungen |
 | `Esc` | schließen |
+
+<p align="center">
+  <img src="docs/images/settings-keys-dark.png" width="600" alt="Einstellungsfenster mit der Tastenliste">
+</p>
 
 **Tasten belegen:** Ziehe eine Datei auf die offene Kachel, nutze das Einstellungsfenster
 (Doppelklick aufs Tray-Icon) oder bearbeite die `config.json` direkt:
