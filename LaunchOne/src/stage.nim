@@ -39,6 +39,7 @@ type
     last, freq: int64
     trigKey, trigLabel: wstring
     trigIcon: ptr ID2D1Bitmap      # gehört dem Aufrufer
+    focused: bool                  # laufendes Fenster aktiviert statt neu gestartet
     assignName: wstring
     assignIcon: ptr ID2D1Bitmap    # gehört dem Aufrufer
     parts: seq[Particle]
@@ -148,9 +149,10 @@ proc busy*(s: Stage): bool =
   ## Während des Ausklingens werden keine Tasten mehr angenommen.
   s.state == closing
 
-proc launch*(s: var Stage, key, label: string, icon: ptr ID2D1Bitmap, close: bool) =
+proc launch*(s: var Stage, key, label: string, icon: ptr ID2D1Bitmap, close: bool, focused = false) =
   s.trigKey = +$key
-  s.trigLabel = +$label
+  s.trigLabel = +$(if focused: "◎ " & label else: label)
+  s.focused = focused
   s.trigIcon = icon
   if s.mode == particles:
     for i in 0 ..< BurstDots:
@@ -640,6 +642,14 @@ proc drawBurst(s: Stage, p, dt: float) =
   of particles: s.drawParticles()
   else: s.drawShape(p)
 
+proc drawFocus(s: Stage, p: float) =
+  ## Fokus statt Start: ein Rahmen zieht sich vom Kachelrand nach innen und rastet ein (Gegenstück zum Impuls nach außen).
+  let e = easeOutCubic(min(1.0, p * 1.6))
+  let inset = 4 + 18 * e
+  setColor(s.brush, glow(0.95 * (1 - p)))
+  drawRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: rect(inset, inset, TileDip - inset, TileDip - inset),
+                  radiusX: RadiusDip - inset / 3, radiusY: RadiusDip - inset / 3), s.brush, float32(1 + 2.5 * (1 - e)))
+
 proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, top: float, opacity = 1.0) =
   if icon != nil:
     drawBitmap(s.rt, icon, rect(Center - IconDip / 2, top, Center + IconDip / 2, top + IconDip), opacity)
@@ -704,7 +714,7 @@ proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
     drawPrompt(s)          # ohne Idle-Animation: sie läge über Icon und Name
     border = rgb(Accent, 0.5 + 0.5 * breath(s.t, 1.6))
   of triggerLaunch, closing:
-    drawBurst(s, p, dt)
+    if s.focused: drawFocus(s, p) else: drawBurst(s, p, dt)
     drawLaunchInfo(s, p)
     border = mix(rgb(Accent), border, easeInQuad(p))
   of triggerInvalid:

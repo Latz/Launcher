@@ -63,6 +63,7 @@ suite "shell":
     let (n, px) = loadIcon(lnk, 32)
     check n > 0 and px.len == n * n
     check premultiplied(px)
+    check processName(lnk).toLowerAscii == "cmd.exe"            # Prozessname über das Ziel der Verknüpfung
 
   test "kein Icon für URIs und Unauffindbares":
     check loadIcon("ms-settings:", 48).px.len == 0
@@ -73,6 +74,14 @@ suite "shell":
     check not isRemote(r"C:\Windows\notepad.exe")
     check not isRemote("notepad.exe")
     check loadIcon(r"\\server-gibt-es-nicht-4711\share\app.exe", 48).px.len == 0   # sofort, ohne Netz-Timeout
+
+  test "processName: Exe-Name für Focus-or-Launch":
+    check processName("notepad.exe").toLowerAscii == "notepad.exe"
+    check processName("notepad").toLowerAscii == "notepad.exe"              # Suchpfad ergänzt .exe
+    check processName(r"%WINDIR%\System32\cmd.exe").toLowerAscii == "cmd.exe"
+    check processName("ms-settings:") == ""
+    check processName(getTempDir()) == ""                                    # Ordner
+    check processName(r"\\server-gibt-es-nicht-4711\s\app.lnk") == ""       # Netz-.lnk wird nicht gelesen
 
   test "wbufToStr stoppt an der Null":
     var buf: array[8, WCHAR]

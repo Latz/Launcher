@@ -135,7 +135,10 @@ suite "config":
   test "renderConfig: Rundreise erhält alles":
     let a = parseConfig(defaultJson())
     let b = parseConfig(renderConfig(defaultJson(), a))
-    check b == a
+    proc plain(c: Config): Config =      # raw ist ein JSON-Verweis: nur der Inhalt zählt
+      result = c
+      for x in result.bindings.mitems: x.raw = nil
+    check plain(b) == plain(a)
 
   test "renderConfig: case_sensitive erlaubt t und T":
     var c = parseConfig("""{"case_sensitive": true}""")
@@ -184,3 +187,57 @@ suite "config":
     let base = """{"animation": "lissajous"}"""
     let c = parseConfig(base)
     check "animation" notin renderConfig(base, c)
+
+  const Spec = """{
+    "animation": "ripple",
+    "bindings": {
+      "b": { "type": "single", "label": "Browser", "target": "C:\\V\\vivaldi.exe", "args": "", "workdir": "D:\\W",
+             "color": "#5E81AC", "focus_or_launch": true, "match_process": "vivaldi.exe", "match_title": "" },
+      "t": { "label": "Terminal", "target": "wt.exe", "color": "#A3BE8C", "focus_or_launch": false },
+      "w": { "type": "macro", "label": "Work Setup", "color": "#EBCB8B", "stagger_ms": 140, "close_after_ms": 220,
+             "steps": [
+               { "label": "Browser", "target": "C:\\V\\vivaldi.exe", "focus_or_launch": true, "match_process": "vivaldi.exe" },
+               { "label": "Editor", "target": "code.exe", "args": "D:\\Projekte", "focus_or_launch": true,
+                 "match_process": "Code.exe", "match_title": "Projekte" },
+               { "target": "wt.exe" } ] } } }"""
+
+  test "Focus-or-Launch- und Makro-Felder werden gelesen":
+    let c = parseConfig(Spec)
+    let b = c.bindings[c.find("b")]
+    check b.kind == bkSingle and b.focusOrLaunch and b.matchProcess == "vivaldi.exe" and b.workdir == r"D:\W"
+    let t = c.bindings[c.find("t")]
+    check t.kind == bkSingle and not t.focusOrLaunch and t.matchProcess == ""   # type fehlt → single
+    let w = c.bindings[c.find("w")]
+    check w.kind == bkMacro and w.label == "Work Setup" and w.staggerMs == 140 and w.closeAfterMs == 220
+    check w.steps.len == 3
+    check w.steps[1].args == r"D:\Projekte" and w.steps[1].matchTitle == "Projekte"
+    check w.steps[2].label == "wt" and not w.steps[2].focusOrLaunch                # Label aus dem Dateinamen
+    let d = parseConfig("""{"outro_duration_ms": 300, "bindings": {"m": {"type": "macro", "steps": [{"target": "a.exe"}]}}}""")
+    check d.bindings[0].staggerMs == 130 and d.bindings[0].closeAfterMs == 300 and d.bindings[0].label == "m"
+
+  test "Makro-Fehler werden mit Taste und Schritt gemeldet":
+    lang = de
+    for (text, expected) in [
+        ("""{"bindings": {"x": {"type": "multi", "target": "a.exe"}}}""", "unbekannter Typ \"multi\""),
+        ("""{"bindings": {"x": {"type": "macro"}}}""", "Liste \"steps\""),
+        ("""{"bindings": {"x": {"type": "macro", "steps": []}}}""", "Liste \"steps\""),
+        ("""{"bindings": {"x": {"type": "macro", "steps": [{"target": "a.exe"}, {"label": "b"}]}}}""", "Schritt 2"),
+        ("""{"bindings": {"x": {"type": "macro", "steps": ["a.exe"]}}}""", "Schritt 1")]:
+      try:
+        discard parseConfig(text)
+        check false
+      except ValueError as e:
+        check expected in e.msg
+
+  test "Speichern aus dem Einstellungsfenster verliert keine Makros und Fokus-Felder":
+    var c = parseConfig(Spec)
+    c.bindings[c.find("b")].label = "Vivaldi"       # wie im Fenster bearbeitet
+    c.bindings[c.find("w")].key = "x"               # auch nach Umbenennen der Taste
+    c.bindings.add Binding(key: "n", label: "Neu", target: "n.exe")
+    let r = parseConfig(renderConfig(Spec, c))
+    check r.bindings[r.find("b")].label == "Vivaldi" and r.bindings[r.find("b")].focusOrLaunch
+    check r.bindings[r.find("b")].workdir == r"D:\W"
+    check r.find("w") == -1
+    let w = r.bindings[r.find("x")]
+    check w.kind == bkMacro and w.steps.len == 3 and w.staggerMs == 140 and w.steps[1].matchTitle == "Projekte"
+    check r.bindings[r.find("n")].target == "n.exe"

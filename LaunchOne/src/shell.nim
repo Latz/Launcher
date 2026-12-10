@@ -52,7 +52,7 @@ proc worker(p: pointer): DWORD {.stdcall.} =
   deallocShared(job)
   0
 
-proc launch*(hwnd: HWND, target, args: string, admin: bool, tag: int) =
+proc launch*(hwnd: HWND, target, args: string, admin: bool, tag: int, workdir = "") =
   let file = expandEnv(target)
   let job = cast[ptr Job](allocShared0(sizeof(Job)))
   job.hwnd = hwnd
@@ -60,7 +60,8 @@ proc launch*(hwnd: HWND, target, args: string, admin: bool, tag: int) =
   job.admin = admin
   copyW(job.file, file)
   copyW(job.args, expandEnv(args))
-  if file.isAbsolute: copyW(job.dir, parentDir(file))   # Programme erwarten oft ihr eigenes Verzeichnis
+  if workdir.len > 0: copyW(job.dir, expandEnv(workdir))
+  elif file.isAbsolute: copyW(job.dir, parentDir(file))   # Programme erwarten oft ihr eigenes Verzeichnis
   let th = CreateThread(nil, 0, worker, job, 0, nil)
   if th == 0:
     deallocShared(job)
@@ -97,9 +98,9 @@ proc resolvePath*(target: string): string =
   if SearchPathW(nil, &wt, &ext, buf.len.DWORD, buf[0].addr, nil) > 0: return wbufToStr(buf)
   appPath(if t.contains('.'): t else: t & ".exe")
 
-proc resolveLnk(path: string): tuple[iconPath: string, iconIdx: int32] =
-  ## Icon-Quelle einer Verknüpfung: explizites Icon, sonst Ziel. Leer, wenn nicht ermittelbar.
-  var link: ptr IShellLinkW
+template withLink(path: string, body: untyped) =
+  ## Verknüpfung laden; `link` ist im Rumpf die geladene IShellLinkW. Bei jedem Fehler: return.
+  var link {.inject.}: ptr IShellLinkW
   var iid = IID_IShellLinkW
   var clsid = CLSID_ShellLink
   if FAILED(CoCreateInstance(clsid.addr, nil, CLSCTX_INPROC_SERVER, iid.addr, cast[ptr LPVOID](link.addr))): return
@@ -110,13 +111,24 @@ proc resolveLnk(path: string): tuple[iconPath: string, iconIdx: int32] =
   defer: discard pf.Release()
   let wp = +$path
   if FAILED(pf.Load(&wp, STGM_READ)): return
-  var buf: array[MAX_PATH * 2, WCHAR]
-  var idx: int32
-  if SUCCEEDED(link.GetIconLocation(buf[0].addr, buf.len.int32, idx.addr)) and buf[0] != 0:
-    return (expandEnv(wbufToStr(buf)), idx)
-  buf[0] = 0
-  if SUCCEEDED(link.GetPath(buf[0].addr, buf.len.int32, nil, SLGP_RAWPATH)) and buf[0] != 0:
-    return (expandEnv(wbufToStr(buf)), 0'i32)
+  body
+
+proc lnkTarget(path: string): string =
+  ## Ziel einer Verknüpfung, "" wenn nicht ermittelbar.
+  withLink(path):
+    var buf: array[MAX_PATH * 2, WCHAR]
+    if SUCCEEDED(link.GetPath(buf[0].addr, buf.len.int32, nil, SLGP_RAWPATH)) and buf[0] != 0:
+      return expandEnv(wbufToStr(buf))
+
+proc resolveLnk(path: string): tuple[iconPath: string, iconIdx: int32] =
+  ## Icon-Quelle einer Verknüpfung: explizites Icon, sonst Ziel. Leer, wenn nicht ermittelbar.
+  withLink(path):
+    var buf: array[MAX_PATH * 2, WCHAR]
+    var idx: int32
+    if SUCCEEDED(link.GetIconLocation(buf[0].addr, buf.len.int32, idx.addr)) and buf[0] != 0:
+      return (expandEnv(wbufToStr(buf)), idx)
+  let t = lnkTarget(path)
+  if t.len > 0: return (t, 0'i32)
 
 proc iconPixels(h: HICON): tuple[size: int, px: seq[uint32]] =
   ## HICON → quadratische 32-bit-BGRA-Pixel mit vormultipliziertem Alpha.
@@ -157,6 +169,14 @@ proc isRemote*(path: string): bool =
   if path.len >= 2 and path[1] == ':':
     let root = +$(path[0 .. 1] & "\\")
     return GetDriveTypeW(&root) == DRIVE_REMOTE
+
+proc processName*(target: string): string =
+  ## Exe-Dateiname, unter dem das Ziel als Prozess läuft; "" für URIs, Ordner, Dokumente, Unauffindbares.
+  var p = resolvePath(target)
+  if p.toLowerAscii.endsWith(".lnk"):
+    if isRemote(p): return               # die .lnk zu lesen könnte am Netz hängen
+    p = lnkTarget(p)
+  if p.toLowerAscii.endsWith(".exe"): extractFilename(p) else: ""
 
 proc loadIcon*(target: string, size: int): tuple[size: int, px: seq[uint32]] =
   ## Programm-Icon in etwa `size` px. Leeres Ergebnis, wenn keins gefunden wird (z. B. URIs)

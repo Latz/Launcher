@@ -15,6 +15,7 @@ nichts zu tippen.
 </p>
 
 - ⚡ **Sofort:** Das Programm startet beim Tastendruck, eine kurze Animation bestätigt den Start.
+- 🎯 **Fokus statt Doppelstart:** Läuft das Programm schon, holt die Taste sein Fenster nach vorn (optional).
 - 🪶 **Leicht:** etwa 480 KB, ohne Installation und ohne Laufzeitumgebung. Im Hintergrund 0 % CPU
   und rund 2 MB Arbeitsspeicher.
 - 🖱️ **Einfach belegen:** eine `.exe` oder Verknüpfung auf die Kachel ziehen und die Taste drücken.
@@ -41,6 +42,7 @@ Voraussetzung: Windows 10 oder 11. Für den Start mit Windows legst du eine Verk
 | Taste | Programm starten |
 | `Umschalt` + Taste | starten, Kachel bleibt offen |
 | `Strg` + Taste | als Administrator starten |
+| `Strg` + `Umschalt` + Taste | neue Instanz statt Fokus |
 | `?`, `F1`/`Tab` halten | Übersicht aller Belegungen |
 | `Esc` | schließen |
 
@@ -63,7 +65,9 @@ Voraussetzung: Windows 10 oder 11. Für den Start mit Windows legst du eine Verk
 ```
 
 Ziel kann ein Programm, eine Verknüpfung, ein Ordner, eine Datei, eine Web-Adresse oder
-`ms-settings:` sein, auch mit `%VARIABLEN%`.
+`ms-settings:` sein, auch mit `%VARIABLEN%`. Mit `"focus_or_launch": true` holt die Taste ein schon
+laufendes Fenster nach vorn, statt neu zu starten. Ein Eintrag mit `"type": "macro"` startet mehrere
+Programme auf einmal.
 
 📖 Das ausführliche **[Benutzerhandbuch](docs/MANUAL.md)** beschreibt alle Funktionen, die
 Konfiguration und die Problemlösung.
@@ -76,7 +80,7 @@ Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW und das Paket
 ```sh
 nimble install winim
 nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 70 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
+nimble test         # 77 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
 nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow und windres)
 ```
 
@@ -93,6 +97,7 @@ src/
   stage.nim       Kachel: Zustände und die 27 Animationen
   settings.nim    Einstellungsfenster
   msgbox.nim      Hinweis- und Rückfragefenster im Glas-Stil
+  focus.nim       Laufendes Fenster finden und nach vorn holen (Focus-or-Launch)
   config.nim      config.json lesen, prüfen und sicher schreiben, Hotkey-Parser
   shell.nim       Programmstart, Pfad- und .lnk-Auflösung, Icons
   d2d.nim         Direct2D-/DirectWrite-Anbindung

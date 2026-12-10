@@ -2,7 +2,7 @@
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, zufällige Animationsmodi, Zuweisen per Drag-and-Drop.
 import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
-import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme
+import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
 
 {.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
 
@@ -39,7 +39,7 @@ var
   visible: bool
   posX, posY: int32
   keepFocusUntil: ULONGLONG
-  icons: seq[ptr ID2D1Bitmap]   # parallel zu cfg.bindings
+  icons: seq[seq[ptr ID2D1Bitmap]]   # parallel zu cfg.bindings; je Taste ein Icon, bei Makros eins pro Schritt
   dropPath: string              # gedroppte Datei, wartet auf ihre Taste
   dropIcon: ptr ID2D1Bitmap
   inDialog: bool                # Fehlerfenster offen: Fokusverlust schließt die Kachel nicht
@@ -93,9 +93,18 @@ proc reloadConfig(initial: bool, quiet = false) =
   st.outroSec = cfg.outroMs / 1000
   applyTheme(cfg.theme)
   refreshSettings()
-  for ic in icons.mitems: release(ic)
+  for ics in icons.mitems:
+    for ic in ics.mitems: release(ic)
   icons.setLen(0)
-  for b in cfg.bindings: icons.add iconFor(b.target)   # einmal jetzt, damit beim Tastendruck kein I/O anfällt
+  for b in cfg.bindings.mitems:   # einmal jetzt, damit beim Tastendruck kein I/O anfällt
+    if b.kind == bkMacro:
+      icons.add @[]
+      for s in b.steps.mitems:
+        icons[^1].add iconFor(s.target)
+        if s.focusOrLaunch and s.matchProcess.len == 0: s.matchProcess = processName(s.target)
+    else:
+      icons.add @[iconFor(b.target)]
+      if b.focusOrLaunch and b.matchProcess.len == 0: b.matchProcess = processName(b.target)
   st.peekItems.setLen(0)
   for b in cfg.bindings: st.peekItems.add((cfg.displayKey(b), b.label))
   registerHotkey()
@@ -103,14 +112,6 @@ proc reloadConfig(initial: bool, quiet = false) =
 proc mouseDown(): bool =
   # GetAsyncKeyState fragt die physische Taste ab, bei Linkshänder-Belegung ist das die rechte.
   GetAsyncKeyState(if GetSystemMetrics(SM_SWAPBUTTON) != 0: VK_RBUTTON else: VK_LBUTTON) < 0
-
-proc forceForeground(h: HWND) =
-  # Nach einem Drop gehört der Vordergrund dem Explorer; ohne angehängte Eingabe verweigert Windows den Wechsel.
-  let fg = GetWindowThreadProcessId(GetForegroundWindow(), nil)
-  let me = GetCurrentThreadId()
-  if fg != 0 and fg != me: AttachThreadInput(fg, me, TRUE)
-  SetForegroundWindow(h)
-  if fg != 0 and fg != me: AttachThreadInput(fg, me, FALSE)
 
 proc clearDrop() =
   st.cancelPrompt()
@@ -192,7 +193,7 @@ proc assignKey(full: string) =
   let i = cfg.find(key)
   if i >= 0:
     let b = cfg.bindings[i]
-    st.launch(cfg.displayKey(b), b.label, icons[i], close = false)   # Bestätigung, ohne zu starten
+    st.launch(cfg.displayKey(b), b.label, icons[i][0], close = false)   # Bestätigung, ohne zu starten
 
 proc onDrop(path: string) =
   if not visible or st.busy: return
@@ -205,7 +206,16 @@ proc onDrop(path: string) =
   dropIcon = iconFor(path)
   st.prompt(splitFile(path).name, dropIcon)
   dragTicks = 0
-  forceForeground(hwnd)
+  discard activate(hwnd)   # nach einem Drop gehört der Vordergrund dem Explorer
+
+proc runningWindow(b: Binding, admin, forceNew: bool): HWND =
+  ## Laufendes Fenster für Focus-or-Launch, 0 = neu starten. Als Admin wird immer neu gestartet.
+  if b.focusOrLaunch and not admin and not forceNew: findWindow(b.matchProcess, b.matchTitle, hwnd) else: 0
+
+proc startOrFocus(b: Binding, w: HWND, admin: bool, tag: int) =
+  # Erst nach st.launch aufrufen: activate entzieht der Kachel sofort den Fokus, im Ausklingen bleibt sie stehen.
+  if w != 0: discard activate(w)
+  else: launch(hwnd, b.target, b.args, admin, tag, b.workdir)
 
 proc onKey(vk: int, scan: UINT) =
   if st.busy: return
@@ -237,9 +247,18 @@ proc onKey(vk: int, scan: UINT) =
     st.invalid(if cfg.caseSensitive: full else: unicode.toUpper(full))
     return
   let b = cfg.bindings[i]
-  if keepOpen: keepFocusUntil = GetTickCount64() + KeepFocusMs
-  launch(hwnd, b.target, b.args, admin, i)      # sofort starten, Animation läuft parallel
-  st.launch(cfg.displayKey(b), b.label, icons[i], close = not keepOpen)
+  let forceNew = admin and shift                # Strg+Umschalt: bewusst neue Instanz statt Fokus
+  let elevate = admin and not shift
+  let keep = keepOpen and not forceNew
+  if keep: keepFocusUntil = GetTickCount64() + KeepFocusMs
+  if b.kind == bkMacro:
+    # shortcut: alle Schritte sofort, ohne Staffelung und eigene Wellen; der Sequencer (Schritt 3) ersetzt das.
+    st.launch(cfg.displayKey(b), b.label, icons[i][0], close = not keep)
+    for s in b.steps: startOrFocus(s, runningWindow(s, elevate, forceNew), elevate, i)
+  else:
+    let w = runningWindow(b, elevate, forceNew)
+    st.launch(cfg.displayKey(b), b.label, icons[i][0], close = not keep, focused = w != 0)
+    startOrFocus(b, w, elevate, i)   # Start läuft im Hintergrund-Thread, die Animation parallel
 
 proc onLaunchFail(err: DWORD, tag: int) =
   if tag == TagConfig and err == ErrNoAssociation:

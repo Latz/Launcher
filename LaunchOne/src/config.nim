@@ -4,9 +4,16 @@ import i18n
 
 type
   ThemeMode* = enum tmSystem = "system", tmDark = "dark", tmLight = "light"
+  BindKind* = enum bkSingle = "single", bkMacro = "macro"
   Binding* = object
-    key*: string          # genau ein Zeichen (UTF-8); bei case_sensitive=false klein
-    label*, target*, args*: string
+    key*: string          # genau ein Zeichen (UTF-8); bei case_sensitive=false klein; in Makro-Schritten leer
+    label*, target*, args*, workdir*: string
+    kind*: BindKind
+    focusOrLaunch*: bool  # erst ein laufendes Fenster suchen, nur ohne Treffer starten
+    matchProcess*, matchTitle*: string   # leeres matchProcess: Exe-Name aus target (zur Laufzeit ermittelt)
+    staggerMs*, closeAfterMs*: int       # nur Makro
+    steps*: seq[Binding]                 # nur Makro
+    raw*: JsonNode        # Originaleintrag: Felder, die die Oberfläche nicht kennt, überleben das Speichern
   Config* = object
     hotkey*: string
     hotMods*, hotVk*: uint32
@@ -74,6 +81,17 @@ proc find*(c: Config, key: string): int =
     if b.key == k: return i
   -1
 
+proc parseLaunch(j: JsonNode, r: var Binding, missing: string) =
+  ## Startbeschreibung einer Taste oder eines Makro-Schritts.
+  r.target = j{"target"}.getStr
+  if r.target.len == 0: raise newException(ValueError, missing)
+  r.label = j{"label"}.getStr(splitFile(r.target).name)
+  r.args = j{"args"}.getStr
+  r.workdir = j{"workdir"}.getStr
+  r.focusOrLaunch = j{"focus_or_launch"}.getBool(false)
+  r.matchProcess = j{"match_process"}.getStr
+  r.matchTitle = j{"match_title"}.getStr
+
 proc parseConfig*(text: string): Config =
   let j = parseJson(text)
   if j.kind != JObject: raise newException(ValueError, tr(mErrNotObject))
@@ -90,13 +108,25 @@ proc parseConfig*(text: string): Config =
   for key, b in (if bs == nil: newJObject() else: bs).pairs:
     if key.runeLen != 1: raise newException(ValueError, tr(mErrKeyLen, key))
     if result.find(key) >= 0: raise newException(ValueError, tr(mErrKeyDup, key))
-    let target = b{"target"}.getStr
-    if target.len == 0: raise newException(ValueError, tr(mErrNoTarget, key))
-    result.bindings.add Binding(
-      key: result.norm(key),
-      label: b{"label"}.getStr(splitFile(target).name),
-      target: target,
-      args: b{"args"}.getStr)   # ein altes "color" wird ignoriert
+    var r = Binding(key: result.norm(key), raw: b)   # "color" wird ignoriert
+    let kind = b{"type"}.getStr("single")
+    try: r.kind = parseEnum[BindKind](kind)
+    except ValueError: raise newException(ValueError, tr(mErrType, key, kind))
+    case r.kind
+    of bkSingle:
+      parseLaunch(b, r, tr(mErrNoTarget, key))
+    of bkMacro:
+      r.label = b{"label"}.getStr(key)
+      r.staggerMs = clamp(b{"stagger_ms"}.getInt(130), 0, 2000)
+      r.closeAfterMs = clamp(b{"close_after_ms"}.getInt(result.outroMs), 60, 2000)
+      let steps = b{"steps"}
+      if steps == nil or steps.kind != JArray or steps.len == 0:
+        raise newException(ValueError, tr(mErrNoSteps, key))
+      for n, sj in steps.elems:
+        var s: Binding
+        parseLaunch(sj, s, tr(mErrStepTarget, key, n + 1))
+        r.steps.add s
+    result.bindings.add r
 
 proc configPath*(): string =
   ## Portabel, wenn neben der Exe eine config.json liegt, sonst %APPDATA%\KineticLauncher.
@@ -159,7 +189,12 @@ proc renderConfig*(base: string, c: Config): string =
   let bs = newJObject()
   for b in c.bindings:
     if bs.hasKey(b.key): raise newException(ValueError, tr(mErrKeyDup, b.key))
-    bs[b.key] = %*{"label": b.label, "target": b.target, "args": b.args}
+    let e = if b.raw != nil and b.raw.kind == JObject: b.raw.copy else: newJObject()
+    e["label"] = %b.label
+    if b.kind == bkSingle:   # Makro-Schritte bearbeitet die Oberfläche nicht, sie bleiben wie geladen
+      e["target"] = %b.target
+      e["args"] = %b.args
+    bs[b.key] = e
   j["bindings"] = bs
   result = j.pretty & "\n"
   discard parseConfig(result)

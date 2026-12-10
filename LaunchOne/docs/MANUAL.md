@@ -71,6 +71,7 @@ Alle Belegungen kannst du ändern, löschen oder ergänzen, siehe [Tasten belege
 | eine belegte Taste | Programm starten, Kachel blendet aus |
 | `Umschalt` + Taste | Programm starten, **Kachel bleibt offen**, z. B. für mehrere Programme hintereinander |
 | `Strg` + Taste | Programm **als Administrator** starten (mit Windows-Rückfrage) |
+| `Strg` + `Umschalt` + Taste | **neue Instanz** starten, auch wenn die Taste sonst ein laufendes Fenster nach vorn holt |
 | `?` | Übersicht aller Belegungen ein- und ausblenden |
 | `F1` oder `Tab` gedrückt halten | Übersicht, solange die Taste gedrückt ist |
 | `Esc` oder Klick neben die Kachel | Kachel schließen |
@@ -222,6 +223,40 @@ Ablageort: `config.json` neben der Exe (portabel), sonst `%APPDATA%\KineticLaunc
 | `outro_duration_ms` | Dauer der Start-Animation in ms (60–2000) | `180` |
 | `bindings` | Taste → Eintrag mit `target` (Pflicht), `label` und `args` (optional) | – |
 
+Jeder Eintrag (und jeder Makro-Schritt) kennt außerdem:
+
+| Feld | Bedeutung | Standard |
+|---|---|---|
+| `workdir` | Arbeitsverzeichnis; leer = Ordner des Programms | – |
+| `focus_or_launch` | Läuft das Programm schon, wird sein Fenster nach vorn geholt (auch aus der Minimierung) statt eine neue Instanz zu starten | `false` |
+| `match_process` | Exe-Name des laufenden Prozesses, z. B. `vivaldi.exe`; leer = aus `target` ermittelt, auch durch Verknüpfungen hindurch | – |
+| `match_title` | Teil des Fenstertitels (ohne Groß/klein), um zwischen mehreren Fenstern desselben Programms zu wählen | – |
+| `type` | `single` oder `macro` | `single` |
+
+Holt eine Taste ein Fenster nach vorn, statt zu starten, zieht sich auf der Kachel ein Rahmen nach
+innen zusammen und vor dem Namen steht ◎. Als Administrator (`Strg`) und mit `Strg + Umschalt` wird
+immer neu gestartet.
+
+**Makros** starten mit einer Taste mehrere Programme. Jeder Schritt hat dieselben Felder wie eine
+normale Taste:
+
+```json
+"w": {
+  "type": "macro",
+  "label": "Arbeitsplatz",
+  "steps": [
+    { "label": "Browser", "target": "C:\\Program Files\\Vivaldi\\Application\\vivaldi.exe", "focus_or_launch": true },
+    { "label": "Editor", "target": "code.exe", "args": "D:\\Projekte", "focus_or_launch": true, "match_title": "Projekte" },
+    { "label": "Terminal", "target": "wt.exe" }
+  ]
+}
+```
+
+`stagger_ms` (Abstand zwischen den Schritten) und `close_after_ms` (Ausklingen danach) werden schon
+gelesen und gespeichert, wirken aber noch nicht: Im Moment starten alle Schritte gleichzeitig. Ein
+altes `color` stört nicht, es wird ignoriert. Makros bearbeitest du in der Datei; das
+Einstellungsfenster zeigt sie, ändert aber nur Taste und Bezeichnung und lässt die Schritte unberührt.
+
 **Hinweise:**
 
 - In JSON wird ein Backslash verdoppelt: `"C:\\Tools\\app.exe"`.
@@ -269,6 +304,13 @@ Programme ohne vollen Pfad müssen im Windows-Suchpfad liegen.
 Die Sprechblase nennt die Ursache, etwa eine doppelte Taste, ein fehlendes `target` oder einen
 JSON-Syntaxfehler. Korrigiere die Datei und wähle „Konfiguration neu laden“. Speichern im
 Einstellungsfenster überschreibt eine fehlerhafte Datei mit einer gültigen.
+
+**`focus_or_launch` startet trotzdem immer neu.**
+Der laufende Prozess heißt anders als das Ziel. Beispiele sind Starter-Programme, umgeleitete
+Programme (etwa `notepad.exe` → `Notepad2.exe`) und Store-Apps (Fenster gehören
+`ApplicationFrameHost.exe`). Trage den richtigen Namen als `match_process` ein; der Task-Manager zeigt
+ihn unter „Details“. Programme, die nur im Infobereich der Taskleiste laufen und kein sichtbares
+Fenster haben, werden nicht gefunden.
 
 **Ein Programm hat kein Icon auf der Kachel.**
 Ziele auf Netzlaufwerken (`\\server\…` oder verbundene Laufwerke) bekommen absichtlich kein Icon.

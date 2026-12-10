@@ -27,6 +27,7 @@ type
     idx: int
   BindEdit = object
     f: array[4, TextField]  # Taste, Bezeichnung, Ziel, Argumente
+    orig: Binding           # Makro-Schritte, Fokus-Felder usw., die das Fenster nicht bearbeitet
   AccentPolicy = object
     state, flags: int32
     color: uint32
@@ -121,6 +122,7 @@ proc toDip(lp: LPARAM): D2D1_POINT_2F =
 # --- Modell <-> config.json -----------------------------------------------------
 
 proc newBind(b: Binding): BindEdit =
+  result.orig = b
   result.f[0].maxLen = 1
   result.f[0].setText(toU16(b.key))
   result.f[1].setText(toU16(b.label))
@@ -151,7 +153,9 @@ proc save() =
     let target = toStr(b.f[2].s).strip
     var lbl = toStr(b.f[1].s).strip
     if lbl.len == 0: lbl = splitFile(target).name
-    c.bindings.add Binding(key: toStr(b.f[0].s), label: lbl, target: target, args: toStr(b.f[3].s))
+    var nb = b.orig
+    (nb.key, nb.label, nb.target, nb.args) = (toStr(b.f[0].s), lbl, target, toStr(b.f[3].s))
+    c.bindings.add nb
   try:
     let base = try: readFile(ui.cfgPath) except IOError: ""
     let text = renderConfig(base, c)

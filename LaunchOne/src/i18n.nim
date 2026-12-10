@@ -12,7 +12,7 @@ type
     mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuLight, mMenuExit
     # config.json-Prüfung
     mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrNotObject, mErrTheme, mErrBindingsObj,
-    mErrKeyLen, mErrKeyDup, mErrNoTarget
+    mErrKeyLen, mErrKeyDup, mErrNoTarget, mErrType, mErrNoSteps, mErrStepTarget
     # Standardbelegung
     mDefCmd, mDefSettings, mDefCalc
     # Einstellungsfenster
@@ -57,6 +57,9 @@ const T: array[Txt, array[Lang, string]] = [
   mErrKeyLen: ["Key must be exactly one character: \"$1\"", "Taste muss genau ein Zeichen sein: \"$1\""],
   mErrKeyDup: ["Key assigned twice: \"$1\"", "Taste doppelt belegt: \"$1\""],
   mErrNoTarget: ["Key \"$1\": \"target\" is missing", "Taste \"$1\": \"target\" fehlt"],
+  mErrType: ["Key \"$1\": unknown type \"$2\" (single or macro)", "Taste \"$1\": unbekannter Typ \"$2\" (single oder macro)"],
+  mErrNoSteps: ["Key \"$1\": a macro needs a non-empty \"steps\" list", "Taste \"$1\": ein Makro braucht eine nicht leere Liste \"steps\""],
+  mErrStepTarget: ["Key \"$1\", step $2: \"target\" is missing", "Taste \"$1\", Schritt $2: \"target\" fehlt"],
 
   mDefCmd: ["Command Prompt", "Eingabeaufforderung"],
   mDefSettings: ["Settings", "Einstellungen"],
