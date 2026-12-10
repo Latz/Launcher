@@ -52,6 +52,10 @@ proc rgb(hex: uint32, a = 1.0): D2D1_COLOR_F =
   D2D1_COLOR_F(r: float32((hex shr 16) and 0xFF) / 255, g: float32((hex shr 8) and 0xFF) / 255,
                b: float32(hex and 0xFF) / 255, a: a.float32)
 
+proc glow(a: float): D2D1_COLOR_F =
+  ## Akzent für Animationen; auf hellem Grund braucht dieselbe Linie mehr Deckkraft.
+  rgb(Accent, min(1.0, a * (if dark: 1.0 else: 2.2)))
+
 proc mix(a, b: D2D1_COLOR_F, k: float): D2D1_COLOR_F =
   let k = k.float32
   D2D1_COLOR_F(r: a.r + (b.r - a.r) * k, g: a.g + (b.g - a.g) * k, b: a.b + (b.b - a.b) * k, a: a.a + (b.a - a.a) * k)
@@ -200,15 +204,15 @@ proc drawRipple(s: Stage, burst: float) =
   let b = breath(s.t, 2.4)
   let p = (s.t / 2.4) mod 1.0
   if burst < 0:
-    s.ring(30 + 60 * p, rgb(Accent, 0.22 * (1 - p)), 1.0)
-    s.ring(30 + 6 * b, rgb(Accent, 0.35 + 0.3 * b), 1.5)
+    s.ring(30 + 60 * p, glow(0.22 * (1 - p)), 1.0)
+    s.ring(30 + 6 * b, glow(0.35 + 0.3 * b), 1.5)
     setColor(s.brush, mix(rgb(Accent), rgb(Fg), b * 0.5))
     fillEllipse(s.rt, circle(Center, CoreY, 4.5 + 1.5 * b), s.brush)
   else:
     for i in 0 .. 2:
       let q = clamp((burst - i.float * 0.18) / 0.6, 0.0, 1.0)
       if q > 0 and q < 1:
-        s.ring(18 + 110 * easeOutCubic(q), rgb(Accent, 0.85 * (1 - q)), float32(0.5 + 2.5 * (1 - q)))
+        s.ring(18 + 110 * easeOutCubic(q), glow(0.85 * (1 - q)), float32(0.5 + 2.5 * (1 - q)))
 
 proc drawLissajous(s: Stage, pluck: float) =
   ## Oszilloskop-Figur 3:2; `pluck` (0..1) zupft sie an: mehr Amplitude + hochfrequentes Zittern.
@@ -219,7 +223,7 @@ proc drawLissajous(s: Stage, pluck: float) =
   let wob = 9 * pluck
   for layer in 0 .. 1:                        # Nachleuchten + Hauptspur
     let delta = s.t * 0.35 - layer.float * 0.22
-    setColor(s.brush, rgb(Accent, if layer == 0: 0.75 else: 0.18))
+    setColor(s.brush, glow(if layer == 0: 0.75 else: 0.18))
     var prev = pt(0, 0)
     for i in 0 .. N:
       let th = 2 * PI * i.float / N
@@ -234,7 +238,7 @@ proc drawParticles(s: Stage) =
       let k = 1 - p.life / p.maxLife
       setColor(s.brush, rgb(Accent, k).mix(rgb(Fg, k), 0.3))
     else:
-      setColor(s.brush, rgb(Accent, 0.25 + 0.4 * breath(s.t + i.float * 0.7, 3.0)))
+      setColor(s.brush, glow(0.25 + 0.4 * breath(s.t + i.float * 0.7, 3.0)))
     fillEllipse(s.rt, circle(p.x, p.y, p.size), s.brush)
 
 proc drawIdle(s: Stage) =

@@ -2,7 +2,7 @@
 ## komplett mit Direct2D gezeichnet (native Edit-Controls würden auf Glas durchsichtig).
 ## Aufbau "immediate mode": paint() zeichnet und merkt sich Klickzonen, die Maus-Events nutzen.
 import std/[math, os, strutils], winim/lean, winim/inc/commdlg
-import d2d, anim, config, textedit, i18n, theme
+import d2d, anim, config, textedit, i18n, theme, msgbox
 
 const
   W = 760.0                 # Fenstergröße in DIP
@@ -451,6 +451,13 @@ proc onMouseDown(p: D2D1_POINT_2F) =
     ui.focus = 0
     ui.listScroll = max(0.0, ui.binds.len.float * RowH - (H - 72 - 52 - 96 - 12))
   of zDelete:
+    let b = ui.binds[ui.sel]
+    let key = toStr(b.f[0].s)
+    let name = if b.f[1].s.len > 0: toStr(b.f[1].s) else: toStr(b.f[2].s)
+    # Leere, gerade erst angelegte Einträge ohne Rückfrage entfernen
+    if (key.len > 0 or name.len > 0) and not glassConfirm(ui.hwnd, "LaunchOne", tr(mConfirmDelete, key, name),
+                                                          tr(mDelete), tr(mCancel), danger = true):
+      return
     ui.binds.delete(ui.sel)
     ui.sel = min(ui.sel, ui.binds.high)
   of zBrowse: browse()

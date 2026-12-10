@@ -18,7 +18,7 @@ type
     # Einstellungsfenster
     mSetTitle, mSetWindow, mTabKeys, mTabGeneral
     mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs
-    mUnnamed, mNewKey, mNoSelection, mBrowse, mDeleteKey
+    mUnnamed, mNewKey, mNoSelection, mBrowse, mDeleteKey, mConfirmDelete, mDelete
     mHotkeyLabel, mPressCombo, mClickToChange, mAnimation, mModeRipple, mModeLissajous, mModeParticles
     mCaseSens, mAtCursor, mOutro, mCancel, mSave, mFilterPrograms, mFilterAll
     mConfigBroken, mBadHotkeyKey, mNeedModifier, mKeySpace, mKeyCtrl, mKeyShift
@@ -76,6 +76,8 @@ const T: array[Txt, array[Lang, string]] = [
   mNoSelection: ["No key selected", "Keine Taste ausgewählt"],
   mBrowse: ["Browse …", "Durchsuchen …"],
   mDeleteKey: ["Delete key", "Taste löschen"],
+  mConfirmDelete: ["Delete key \"$1\" ($2)?", "Taste „$1“ ($2) löschen?"],
+  mDelete: ["Delete", "Löschen"],
   mHotkeyLabel: ["Hotkey to open", "Hotkey zum Öffnen"],
   mPressCombo: ["Press a new combination …  (Esc = cancel)", "Neue Kombination drücken …  (Esc = abbrechen)"],
   mClickToChange: ["Click to change", "Zum Ändern anklicken"],
