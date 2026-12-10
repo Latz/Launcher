@@ -3,7 +3,7 @@
 import winim/lean
 import winim/inc/shellapi
 import std/os
-import std/[strutils, tables]
+import std/strutils
 import layout, config, d2d, settings, tiledit, shell, icons, hooks
 
 const
@@ -28,6 +28,10 @@ var
   showHelp: bool     # Tastenübersicht über den Kacheln
   lastPage, lastSlot = -1   # zuletzt gestartete Kachel (nur im Speicher)
   dragFrom = -1      # Kachel, auf der die linke Maustaste gedrückt wurde (Klick oder Umsortieren)
+  moving: bool       # langer Klick erkannt: Kachel wird verschoben (Cursor = Kreuz)
+  dragX, dragY, grabDx, grabDy: int   # Zeiger beim Verschieben, Griffpunkt relativ zur Kachel
+  dragPage: int      # Seite der verschobenen Kachel (Ziel kann eine andere Seite sein)
+  dotHover = -1      # Seitenpunkt, über dem beim Verschieben verweilt wird
   cAccent = 0x5E81AC   # Akzentfarbe aus cfg.accent (applyConfig)
   curDpi = 96
   page = 0
@@ -39,6 +43,10 @@ var
   blurOn: bool       # Acrylic-Blur hinter dem Fenster (= Einstellung "Transparenz")
 
 proc keys(): string = keyChars(grid, cfg.numpad)
+
+proc isMissing(path: string): bool =
+  ## Ziel nicht auffindbar. URIs wie "ms-settings:" haben nie ein Icon und gelten nicht als fehlend.
+  path.len > 0 and path.find(':') <= 1 and getIcon(rt, path) == nil
 
 proc makeTarget() =
   if rt != nil: return
@@ -63,11 +71,36 @@ proc paint() =
     setColor(brush, cc)
   var bg = col(CBg, if blurOn: 0'f32 else: 1'f32)   # Blur: Hintergrund durchsichtig, Kacheln leicht deckend
   let ta = if blurOn: 0.6'f32 else: 1'f32
+  proc content(pg, i: int, L, T, R, B: float32, a = 1'f32) =
+    ## Icon und Name einer Kachel; a = Deckkraft (schwebende Kachel beim Verschieben).
+    let tile = cfg.pages[pg].tiles[i]
+    let name = tile.name
+    if name.len == 0: return
+    let cx = (L + R) / 2
+    let iy = if cfg.hideLabels: (T + B) / 2 - s(24) else: T + s(14)   # ohne Beschriftung mittig
+    var ic = RRect(rc: RectF(l: cx - s(24), t: iy, r: cx + s(24), b: iy + s(48)), rx: s(10), ry: s(10))
+    let path = tile.path
+    let ico = getIcon(rt, path)
+    let gone = isMissing(path)
+    if ico != nil: drawBitmap(rt, ico, ic.rc, a)
+    elif gone:   # Ziel fehlt: grauer Platzhalter mit "!"
+      fill(CHover, a); fillRR(rt, ic, brush)
+      fill(CMuted, a); drawText(rt, "!", fmtInit, ic.rc, brush)
+    else:   # kein Icon auffindbar (z.B. ms-settings:): farbiger Platzhalter mit Anfangsbuchstabe
+      fill(Palette[(i + pg * 3) mod Palette.len], a); fillRR(rt, ic, brush)
+      fill(CBg, a); drawText(rt, $name[0], fmtInit, ic.rc, brush)
+    if tile.admin:   # Schild unten rechts am Icon: startet als Administrator
+      let sh = getShield(rt)
+      if sh != nil:
+        var sr = RectF(l: ic.rc.r - s(14), t: ic.rc.b - s(14), r: ic.rc.r + s(2), b: ic.rc.b + s(2))
+        drawBitmap(rt, sh, sr, a)
+    if cfg.hideLabels: return
+    var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
+    fill(if gone: CMuted else: CText, a); drawText(rt, ellipsize(name), fmtName, tr, brush)
   beginDraw(rt)
   clear(rt, bg)
   for i in 0 ..< grid.slots:
     let r = tileRect(grid, i, dpi)
-    let name = cfg.pages[page].tiles[i].name
     let (L, T, R, B) = (float32 r.l, float32 r.t, float32 r.r, float32 r.b)
     var rr = RRect(rc: RectF(l: L, t: T, r: R, b: B), rx: s(8), ry: s(8))
     fill(if i == focus: CHover else: CTile, ta)
@@ -80,19 +113,7 @@ proc paint() =
       var br = RRect(rc: RectF(l: L + s(6), t: T + s(6), r: L + s(24), b: T + s(24)), rx: s(4), ry: s(4))
       fill(CBg); fillRR(rt, br, brush)
       fill(CText); drawText(rt, $keys()[i], fmtBadge, br.rc, brush)
-    if name.len == 0: continue
-    # Icon-Platzhalter 48x48 (echte Icons: Meilenstein 3)
-    let cx = (L + R) / 2
-    let iy = if cfg.hideLabels: (T + B) / 2 - s(24) else: T + s(14)   # ohne Beschriftung mittig
-    var ic = RRect(rc: RectF(l: cx - s(24), t: iy, r: cx + s(24), b: iy + s(48)), rx: s(10), ry: s(10))
-    let ico = getIcon(rt, cfg.pages[page].tiles[i].path)
-    if ico != nil: drawBitmap(rt, ico, ic.rc)
-    else:   # kein Icon auffindbar (z.B. ms-settings:): farbiger Platzhalter mit Anfangsbuchstabe
-      fill(Palette[(i + page * 3) mod Palette.len]); fillRR(rt, ic, brush)
-      fill(CBg); drawText(rt, $name[0], fmtInit, ic.rc, brush)
-    if cfg.hideLabels: continue
-    var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
-    fill(CText); drawText(rt, ellipsize(name), fmtName, tr, brush)
+    if not (moving and i == dragFrom and page == dragPage): content(page, i, L, T, R, B)   # Herkunft bleibt beim Verschieben leer
   if cfg.glow and focus in 0 ..< grid.slots:   # weicher Akzent-Schein um die fokussierte Kachel
     let r = tileRect(grid, focus, dpi)
     for k in 1 .. 3:
@@ -113,7 +134,15 @@ proc paint() =
       var hp = RRect(rc: RectF(l: s(8), t: s(8), r: float32(w) - s(8), b: float32(h) - s(8)), rx: s(12), ry: s(12))
       fill(CBg, 0.97); fillRR(rt, hp, brush)
       var tr = RectF(l: s(28), t: s(16), r: float32(w) - s(20), b: float32(h) - s(16))
-      fill(CText); drawText(rt, "Tastenkürzel\n\nTaste der Kachel – starten\nUmschalt + Taste – starten, offen lassen\nStrg + Taste – als Administrator\nPfeile, Enter – Fokus, starten\nTab, 1–4 – Seite wechseln\nF2 – Einstellungen\nRechtsklick – Kachel bearbeiten\nZiehen – Kacheln tauschen\n? oder F1 – diese Hilfe\nEsc – schließen", fmtLeft, tr, brush)
+      fill(CText); drawText(rt, "Tastenkürzel\n\nTaste der Kachel – starten\nUmschalt + Taste – starten, offen lassen\nStrg + Taste – als Administrator\nPfeile, Enter – Fokus, starten\nTab, 1–4 – Seite wechseln\nF2 – Einstellungen\nRechtsklick – Kachel bearbeiten\nLang klicken + ziehen – verschieben\nStrg + Z – rückgängig\n? oder F1 – diese Hilfe\nEsc – schließen", fmtLeft, tr, brush)
+  if moving and dragFrom in 0 ..< grid.slots:   # schwebende Kachel folgt dem Zeiger, zuoberst
+    let r = tileRect(grid, dragFrom, dpi)
+    let (L, T) = (float32(dragX - grabDx), float32(dragY - grabDy))
+    let (R, B) = (L + float32(r.r - r.l), T + float32(r.b - r.t))
+    var fr = RRect(rc: RectF(l: L, t: T, r: R, b: B), rx: s(8), ry: s(8))
+    fill(CHover, 0.85); fillRR(rt, fr, brush)
+    fill(cAccent); drawRR(rt, fr, brush, s(2))
+    content(dragPage, dragFrom, L, T, R, B, 0.85)
   if endDraw(rt) == RecreateTarget:
     clearIcons()   # Bitmaps gehören zum Target
     release brush; release rt
@@ -209,8 +238,7 @@ proc preloadIcons() =
   missing.setLen 0
   for pg in cfg.pages:
     for t in pg.tiles:
-      # URIs wie "ms-settings:" haben nie ein Icon und sind kein Fehler
-      if getIcon(rt, t.path) == nil and t.path.len > 0 and t.path.find(':') <= 1: missing.add t.name
+      if isMissing(t.path): missing.add t.name
 
 proc launch(slot: int, keepOpen, admin: bool) =
   var t = cfg.pages[page].tiles[slot]
@@ -272,7 +300,12 @@ proc applyConfig() =
   preloadIcons()
   InvalidateRect(hwnd, nil, FALSE)
 
+var undoPages: seq[Page]   # Kacheln vor der letzten Änderung (leer = nichts rückgängig zu machen)
+
+proc remember() = undoPages = cfg.pages   # vor jeder Kachel-Änderung aufrufen
+
 proc reloadConfig() =
+  undoPages.setLen 0
   cfg = loadConfig(cfgPath)
   page = 0
   applyConfig()
@@ -280,10 +313,19 @@ proc reloadConfig() =
 
 proc saveCfg() =
   try: saveConfig(cfg, cfgPath)
-  except IOError: MessageBeep(MB_ICONERROR)   # z.B. kein Schreibrecht neben der exe
+  except IOError, OSError: MessageBeep(MB_ICONERROR)   # z.B. kein Schreibrecht
+
+proc undo() =
+  if undoPages.len == 0: (MessageBeep(MB_OK); return)
+  cfg.pages = undoPages
+  undoPages.setLen 0
+  page = min(page, cfg.pages.len - 1)
+  saveCfg()
+  InvalidateRect(hwnd, nil, FALSE)
 
 proc onSettingsSave(c: Config, origin: seq[int]) =
   ## Einstellungen übernehmen (inkl. Seiten aus der Dialog-Kopie).
+  undoPages.setLen 0   # Seiten können sich geändert haben: alter Stand passt nicht mehr
   if cfg.autostart and not c.autostart: setAutostart(false)   # nur bei bewusster Änderung (kein fremder Run-Eintrag wird beim Start gelöscht)
   let live = cfg.pages
   cfg = c   # Seiten (Namen/Anzahl) kommen aus dem Dialog, die Kacheln aus dem laufenden Stand
@@ -295,6 +337,8 @@ proc onSettingsSave(c: Config, origin: seq[int]) =
 var editSlot, editPage: int
 
 proc onTileEdited(t: Tile) =
+  if editPage >= cfg.pages.len: return   # Seite inzwischen gelöscht
+  remember()
   cfg.pages[editPage].tiles[editSlot] = t
   saveCfg()
   InvalidateRect(hwnd, nil, FALSE)
@@ -305,9 +349,18 @@ proc tileMenu(i: int) =
   let empty = t.path.len == 0
   if not empty:
     AppendMenuW(m, MF_STRING, 201, "Als Administrator starten")
+    AppendMenuW(m, MF_STRING or UINT(if t.admin: MF_CHECKED else: 0), 206, "Immer als Administrator")
     AppendMenuW(m, MF_STRING, 202, "Dateipfad im Explorer öffnen")
   AppendMenuW(m, MF_STRING, 204, if empty: "Kachel anlegen …" else: "Kachel bearbeiten …")
-  if not empty: AppendMenuW(m, MF_STRING, 203, "Kachel leeren")
+  if not empty:
+    AppendMenuW(m, MF_STRING, 203, "Kachel leeren")
+    if cfg.pages.len > 1:
+      let sub = CreatePopupMenu()   # wird mit dem Hauptmenü zerstört
+      for p, pg in cfg.pages:
+        if p != page: AppendMenuW(sub, MF_STRING, UINT_PTR(210 + p), (if pg.name.len > 0: pg.name else: "Seite " & $(p + 1)))
+      AppendMenuW(m, MF_POPUP, cast[UINT_PTR](sub), "Auf Seite verschieben")
+  AppendMenuW(m, MF_SEPARATOR, 0, nil)
+  AppendMenuW(m, MF_STRING, 205, "Konfiguration …")
   var pt: POINT
   GetCursorPos(addr pt)
   inMenu = true   # Menü darf den Fokusverlust-Hide nicht auslösen
@@ -329,9 +382,26 @@ proc tileMenu(i: int) =
     (editSlot, editPage) = (i, page)
     openTileEdit(t, onTileEdited)
   of 203:
+    remember()
     cfg.pages[page].tiles[i] = Tile()
     saveCfg()
     InvalidateRect(hwnd, nil, FALSE)
+  of 205: (hideOverlay(); openSettings(cfg, onSettingsSave))   # wie F2
+  of 206:   # dauerhaft umschalten; launch wertet t.admin aus
+    remember()
+    cfg.pages[page].tiles[i].admin = not t.admin
+    saveCfg()
+    InvalidateRect(hwnd, nil, FALSE)
+  of 210 .. 213:   # auf die erste freie Kachel der Zielseite
+    let p = cmd - 210
+    let j = firstFree(cfg.pages[p], grid.slots)
+    if j < 0: MessageBeep(MB_ICONWARNING)   # Zielseite voll
+    else:
+      remember()
+      cfg.pages[p].tiles[j] = t
+      cfg.pages[page].tiles[i] = Tile()
+      saveCfg()
+      InvalidateRect(hwnd, nil, FALSE)
   else: discard
   if IsWindowVisible(hwnd) != 0: grabFocus()
 
@@ -376,8 +446,22 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
         KillTimer(h, 1)
         if GetForegroundWindow() != h: hideOverlay()
     of 2:
-      if GetAsyncKeyState(VK_LBUTTON) >= 0:   # losgelassen; Drop-Nachricht noch abwarten
-        KillTimer(h, 2); SetTimer(h, 3, 300, nil)
+      if GetAsyncKeyState(VK_LBUTTON) >= 0:   # losgelassen
+        KillTimer(h, 2)
+        var pt: POINT
+        GetCursorPos(addr pt)
+        # Drop ist nur über dem Overlay möglich: nur dann auf die Drop-Nachricht warten, sonst sofort schließen
+        if WindowFromPoint(pt) == h: SetTimer(h, 3, 300, nil)
+        elif GetForegroundWindow() != h: hideOverlay()
+    of 7:   # beim Verschieben über einem Seitenpunkt verweilt: Seite wechseln
+      KillTimer(h, 7)
+      if moving and dotHover >= 0: setPage(dotHover)
+    of 6:   # Haltezeit um: Verschiebe-Modus
+      KillTimer(h, 6)
+      if dragFrom >= 0 and GetAsyncKeyState(VK_LBUTTON) < 0:
+        moving = true
+        InvalidateRect(h, nil, FALSE)
+        SetCursor(LoadCursorW(0, IDC_SIZEALL))   # bleibt bis zum Loslassen: mit Capture kommt kein WM_SETCURSOR
     of 5:   # Windows entfernt hängende LL-Hooks still: regelmäßig neu setzen
       if hooksActive():
         dropMouseHook(); applyHotkey(); applyHook()
@@ -394,23 +478,38 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     let hd = cast[HDROP](wp)
     var pt: POINT
     DragQueryPoint(hd, addr pt)
-    var b: array[520, WCHAR]
-    let n = DragQueryFileW(hd, 0, cast[LPWSTR](addr b[0]), 520)
-    DragFinish(hd)
-    let f = wstr b
-    let (dir0, base0, ext) = f.splitFile
-    let base = if base0.len > 0: base0 else: dir0.lastPathPart   # Ordner/Laufwerk
-    let slot = hitTest(grid, int pt.x, int pt.y, curDpi)
-    KillTimer(h, 2); KillTimer(h, 3)
-    if n == 0 or slot < 0 or not (fileExists(f) or dirExists(f)): MessageBeep(MB_ICONERROR)
-    else:
-      var t = Tile(name: base, path: f)
+    var tiles: seq[Tile]
+    for k in 0 ..< int DragQueryFileW(hd, cast[UINT](-1), nil, 0):
+      var b: array[520, WCHAR]
+      if DragQueryFileW(hd, UINT k, cast[LPWSTR](addr b[0]), 520) == 0: continue
+      let f = wstr b
+      if not (fileExists(f) or dirExists(f)): continue
+      let (dir0, base0, ext) = f.splitFile
+      var t = Tile(name: (if base0.len > 0: base0 else: dir0.lastPathPart), path: f)   # Ordner/Laufwerk ohne Dateinamen
       if ext.toLowerAscii == ".lnk":
         let r = resolveLnk(f)
         if r.path.len > 0: (t.path = r.path; t.args = r.args; t.dir = r.dir)
-      cfg.pages[page].tiles[slot] = t
-      saveCfg()
-      InvalidateRect(h, nil, FALSE)
+      tiles.add t
+    DragFinish(hd)
+    let slot = hitTest(grid, int pt.x, int pt.y, curDpi)
+    KillTimer(h, 2); KillTimer(h, 3)
+    if tiles.len == 0 or slot < 0: MessageBeep(MB_ICONERROR)
+    else:
+      let old = cfg.pages[page].tiles[slot]
+      var ok = true
+      if old.path.len > 0:
+        let oldName = if old.name.len > 0: old.name else: old.path.extractFilename
+        inMenu = true   # Dialog darf den Fokusverlust-Hide nicht auslösen
+        ok = MessageBoxW(h, "„" & oldName & "“ durch „" & tiles[0].name & "“ ersetzen?", "LaunchGrid",
+                         MB_YESNO or MB_ICONQUESTION) == IDYES
+        inMenu = false
+      if ok:
+        remember()
+        let slots = dropSlots(cfg.pages[page], slot, tiles.len, grid.slots)
+        for k, s in slots: cfg.pages[page].tiles[s] = tiles[k]
+        if slots.len < tiles.len: MessageBeep(MB_ICONWARNING)   # nicht genug freie Kacheln auf der Seite
+        saveCfg()
+        InvalidateRect(h, nil, FALSE)
     grabFocus()   # Overlay nach dem Drop sichtbar und bedienbar lassen
   of WM_RBUTTONUP:
     let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
@@ -421,20 +520,40 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     if lp != lastMove:
       lastMove = lp
       setFocus hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+      if moving:
+        (dragX, dragY) = (int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
+        let d = dotAt(dragX, dragY)
+        if d != dotHover:
+          dotHover = d
+          if d >= 0 and d != page: SetTimer(h, 7, 400, nil) else: KillTimer(h, 7)
+        InvalidateRect(h, nil, FALSE)
   of WM_LBUTTONDOWN:
     if showHelp: (showHelp = false; InvalidateRect(h, nil, FALSE))
     else:
       dragFrom = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
       discard SetCapture(h)   # Loslassen außerhalb der Kachel (Umsortieren) weiter mitbekommen
-  of WM_CAPTURECHANGED: dragFrom = -1
+      if dragFrom >= 0:
+        let r = tileRect(grid, dragFrom, curDpi)
+        (dragX, dragY) = (int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
+        (grabDx, grabDy) = (dragX - r.l, dragY - r.t)
+        dragPage = page
+        SetTimer(h, 6, 400, nil)   # langer Klick = verschieben
+  of WM_CAPTURECHANGED:
+    dragFrom = -1
+    if moving: (SetCursor(LoadCursorW(0, IDC_ARROW)); InvalidateRect(h, nil, FALSE))
+    moving = false
+    dotHover = -1
+    KillTimer(h, 6); KillTimer(h, 7)
   of WM_LBUTTONUP, WM_MBUTTONUP:   # Mitte: Overlay bleibt offen; Strg+Klick: als Admin
     let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
     let down = dragFrom
+    let mv = moving and msg == WM_LBUTTONUP   # vor ReleaseCapture lesen: WM_CAPTURECHANGED setzt es zurück
     if msg == WM_LBUTTONUP: (dragFrom = -1; ReleaseCapture())
     if i >= 0:
-      if msg == WM_MBUTTONUP or down == i: launch(i, msg == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
-      elif down >= 0:   # Kachel auf eine andere ziehen: tauschen (auch auf leere = verschieben)
-        swap(cfg.pages[page].tiles[down], cfg.pages[page].tiles[i])
+      if msg == WM_MBUTTONUP or (down == i and not mv): launch(i, msg == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
+      elif mv and down >= 0 and (dragPage, down) != (page, i):   # nach langem Klick auf andere Kachel (auch andere Seite): tauschen, auf leere = verschieben
+        remember()
+        swap(cfg.pages[dragPage].tiles[down], cfg.pages[page].tiles[i])
         focus = i
         saveCfg()
         InvalidateRect(h, nil, FALSE)
@@ -448,6 +567,7 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     let shift = GetKeyState(VK_SHIFT) < 0
     let ctrl = GetKeyState(VK_CONTROL) < 0
     var ch = int wp
+    if ctrl and ch == ord('Z'): (undo(); return 0)   # vor den Kachel-Tasten: Strg+Taste startet sonst als Admin
     if ch in int(VK_NUMPAD0) .. int(VK_NUMPAD9): ch = ord('0') + ch - int(VK_NUMPAD0)
     let slot = if ch < 128: keys().find(char ch) else: -1
     if slot >= 0:   # 1-Tasten-Start; Umschalt = Overlay bleibt offen, Strg = als Admin
@@ -510,7 +630,11 @@ proc main() =
 
   wmTaskbar = RegisterWindowMessageW("TaskbarCreated")
   discard coInit(nil, 2)
-  cfgPath = getAppFilename().parentDir / "config.json"
+  cfgPath = getConfigDir() / "LaunchGrid" / "config.json"   # %APPDATA%: schreibbar, auch wenn die exe unter Programme liegt
+  try:
+    createDir(cfgPath.parentDir)
+    migrateConfig(getAppFilename().parentDir / "config.json", cfgPath)
+  except OSError, IOError: discard   # loadConfig fällt auf Standardwerte zurück
   cfg = loadConfig(cfgPath)
   DragAcceptFiles(hwnd, TRUE)
   discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: auch von höher privilegierten Prozessen (Explorer als Admin)

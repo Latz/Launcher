@@ -5,7 +5,7 @@ Ein kleiner, resident laufender Programmstarter für Windows. Hotkey drücken, K
 ## 1. Start und Installation
 
 - `launchgrid.exe` starten. Es gibt nur eine Instanz; ein zweiter Start tut nichts.
-- Beim ersten Start entsteht `config.json` **neben der exe** mit Beispielkacheln.
+- Beim ersten Start entsteht `config.json` in `%APPDATA%\LaunchGrid\` mit Beispielkacheln. Eine ältere `config.json` neben der exe wird dabei einmalig dorthin kopiert.
 - LaunchGrid läuft unsichtbar im Hintergrund (ca. 2 MB RAM). Das **Tray-Icon** liegt ggf. unter dem `^` im Infobereich.
 - Autostart: in den Einstellungen „Mit Windows starten“ einschalten.
 
@@ -60,25 +60,33 @@ YXCVBN
 | Strg + Klick | Als Administrator starten |
 | Mausrad | Seite wechseln |
 | Klick auf einen Seitenpunkt (unten) | Direkt zu dieser Seite |
-| Kachel auf andere Kachel ziehen | Kacheln tauschen (auf eine leere Kachel = verschieben) |
-| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Dateipfad im Explorer öffnen*, *Kachel bearbeiten …*, *Kachel leeren* |
-| Rechtsklick auf leere Kachel | *Kachel anlegen …* |
+| Lang auf Kachel klicken (Cursor wird zum Verschiebe-Kreuz), dann auf andere Kachel ziehen | Kacheln tauschen (auf eine leere Kachel = verschieben). Beim Ziehen kurz über einem Seitenpunkt verweilen (oder Mausrad) wechselt die Seite, so lässt sich die Kachel auf eine andere Seite legen. |
+| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Immer als Administrator* (Häkchen: Kachel startet künftig immer mit Admin-Rechten, Schild am Icon), *Dateipfad im Explorer öffnen*, *Kachel bearbeiten …*, *Kachel leeren*, *Auf Seite verschieben* (erste freie Kachel der Seite), *Konfiguration …* (Einstellungen) |
+| Rechtsklick auf leere Kachel | *Kachel anlegen …*, *Konfiguration …* |
 
 ## 5. Kacheln belegen (Drag & Drop)
 
 Dateien oder Ordner aus dem Explorer auf eine Kachel ziehen (`.exe`, `.lnk`, `.bat`, `.url`, Dokumente, Ordner …). Die Kachel wird sofort gespeichert. Bei `.lnk` werden Ziel, Argumente und Arbeitsverzeichnis übernommen. Das Icon wird automatisch in hoher Auflösung geladen.
 
+Mehrere Dateien auf einmal: Die erste landet auf der Kachel unter dem Zeiger, die übrigen auf den nächsten freien Kacheln der Seite. Reicht der Platz nicht, ertönt ein Warnton.
+
+**Rückgängig:** **Strg + Z** im Overlay macht die letzte Kachel-Änderung (Ablegen, Tauschen, Bearbeiten, Leeren) rückgängig.
+
+Kacheln, deren Ziel nicht mehr existiert, erscheinen grau mit „!“. Kacheln mit „Als Administrator“ tragen ein kleines Schild am Icon.
+
 **Kachel bearbeiten:** Rechtsklick → *Kachel bearbeiten …* (oder *Kachel anlegen …* auf einer leeren Kachel) öffnet ein Fenster mit Name, Ziel (Datei, Ordner oder Adresse wie `https://…`; **Durchsuchen …** wählt eine Datei aus), Argumente, Arbeitsverzeichnis und „Als Administrator“. Enter = OK, Esc = Abbrechen; ein leeres Ziel leert die Kachel.
+
+Ist die Kachel schon belegt, fragt LaunchGrid vor dem Ersetzen nach.
 
 Hinweis: Läuft der Explorer als Administrator, funktioniert das Ziehen ebenfalls.
 
 ## 6. Seiten
 
-Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeigen die aktuelle Seite, links daneben steht ihr Name. Namen und Inhalte der Seiten pflegst du in `config.json` (siehe 8).
+Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeigen die aktuelle Seite, links daneben steht ihr Name. Seiten anlegen, löschen und umbenennen (auf den Namen klicken und tippen) geht im Einstellungsdialog (siehe 7).
 
 ## 7. Einstellungen
 
-Öffnen: Tray-Icon → Rechtsklick → *Einstellungen …* oder **F2** im Overlay. Änderungen gelten erst nach **Speichern**; **ESC** verwirft sie.
+Öffnen: Tray-Icon → Rechtsklick → *Einstellungen …*, Rechtsklick auf eine Kachel → *Konfiguration …* oder **F2** im Overlay. Änderungen gelten erst nach **Speichern**; **ESC** verwirft sie.
 
 | Bereich | Option |
 |---|---|
@@ -93,6 +101,8 @@ Auf kleinen Bildschirmen oder bei hoher Skalierung wird der Dialog automatisch v
 Der Hotkey-Aufnehmer erkennt Leertaste, Buchstaben, Ziffern und F1–F12. Kombinationen, die Windows selbst abfängt (z. B. viele mit Win), kommen nicht an – diese trägst du direkt in `config.json` ein.
 
 ## 8. Konfigurationsdatei `config.json`
+
+Ort: `%APPDATA%\LaunchGrid\config.json` (Tray → *Konfigurationsdatei öffnen*).
 
 Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu laden* liest sie ein, ohne Neustart.
 

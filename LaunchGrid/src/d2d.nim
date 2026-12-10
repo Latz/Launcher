@@ -67,8 +67,8 @@ proc resizeRT*(rt: pointer, w, h: int) =
   discard cast[proc(t: pointer, s: ptr SizeU): HRESULT {.stdcall.}](vt(rt, 58))(rt, addr s)
 proc setColor*(br: pointer, c: var Col) =
   cast[proc(t: pointer, c: ptr Col) {.stdcall.}](vt(br, 8))(br, addr c)
-proc drawBitmap*(rt, bmp: pointer, d: var RectF) =
-  cast[proc(t, b: pointer, d: ptr RectF, o: float32, m: uint32, s: pointer) {.stdcall.}](vt(rt, 26))(rt, bmp, addr d, 1.0, 1, nil)
+proc drawBitmap*(rt, bmp: pointer, d: var RectF, o = 1'f32) =
+  cast[proc(t, b: pointer, d: ptr RectF, o: float32, m: uint32, s: pointer) {.stdcall.}](vt(rt, 26))(rt, bmp, addr d, o, 1, nil)
 
 proc col*(hex: int, a = 1'f32): Col =
   Col(r: float32((hex shr 16) and 255) / 255, g: float32((hex shr 8) and 255) / 255,

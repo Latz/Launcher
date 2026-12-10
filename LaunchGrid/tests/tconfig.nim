@@ -63,3 +63,26 @@ doAssert mg[1].name == "Umbenannt" and mg[1].tiles[5].name == "Neu" and mg[3].ti
 dr.delete 0                                              # erste Seite gelöscht -> origin verschiebt sich
 let mg2 = mergePages(dr, @[1, 2, -1], live)
 doAssert mg2.len == 3 and mg2[0].name == "Umbenannt" and mg2[0].tiles[5].name == "Neu"
+
+# dropSlots: Zeiger-Kachel, dann freie Kacheln danach (ringsum, nur sichtbares Raster)
+let p0 = defaultConfig().pages[0]                        # Slots 0..8 belegt
+doAssert dropSlots(p0, 4, 3, 9) == @[4]                  # kein Platz für weitere
+var p1 = defaultConfig().pages[1]                        # Slots 0..2 belegt
+doAssert dropSlots(p1, 1, 3, 9) == @[1, 3, 4]
+doAssert dropSlots(p1, 7, 4, 9) == @[7, 8, 3, 4]         # ringsum, belegte übersprungen
+doAssert dropSlots(p1, 0, 1, 9) == @[0]
+
+# migrateConfig: alte Datei neben der exe -> Benutzerordner, nur einmal
+let md = getTempDir() / "lg_migrate"
+removeDir md; createDir md
+let (oldF, newF) = (md / "config.json", md / "sub" / "config.json")
+migrateConfig(oldF, newF); doAssert not fileExists(newF)          # nichts zu migrieren
+writeFile(oldF, "alt"); migrateConfig(oldF, newF)
+doAssert readFile(newF) == "alt" and fileExists(oldF)
+writeFile(oldF, "neuer"); migrateConfig(oldF, newF); doAssert readFile(newF) == "alt"   # vorhandene bleibt
+removeDir md
+
+# firstFree: erste leere Kachel im sichtbaren Raster
+doAssert firstFree(defaultConfig().pages[0], 9) == -1
+doAssert firstFree(defaultConfig().pages[1], 9) == 3
+doAssert firstFree(defaultConfig().pages[1], 2) == -1

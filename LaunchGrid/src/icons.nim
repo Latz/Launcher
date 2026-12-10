@@ -7,6 +7,8 @@ import d2d, shell
 proc shGetImageList(i: int32, iid: ptr GUID, o: ptr pointer): HRESULT
   {.stdcall, dynlib: "shell32", importc: "SHGetImageList".}
 
+proc iconBitmap(rt: pointer, hic: HICON): pointer
+
 proc loadIcon(rt: pointer, path: string): pointer =
   ## 48x48-Icon (SHIL_EXTRALARGE) -> premultiplied ID2D1Bitmap. nil wenn nichts gefunden.
   var p = path
@@ -28,6 +30,11 @@ proc loadIcon(rt: pointer, path: string): pointer =
   discard cast[proc(t: pointer, i: int32, f: uint32, h: ptr HICON): HRESULT {.stdcall.}](vt(il, 10))(il, fi.iIcon, 1, addr hic)
   release il
   if hic == 0: return nil
+  result = iconBitmap(rt, hic)
+  discard DestroyIcon(hic)
+
+proc iconBitmap(rt: pointer, hic: HICON): pointer =
+  ## HICON -> premultiplied ID2D1Bitmap (das Icon selbst bleibt beim Aufrufer).
   var ii: ICONINFO
   if GetIconInfo(hic, addr ii) != 0:
     var bm: BITMAP
@@ -55,7 +62,6 @@ proc loadIcon(rt: pointer, path: string): pointer =
       discard cast[proc(t: pointer, s: SizeU, d: pointer, pitch: uint32, p: ptr BmpProps, o: ptr pointer): HRESULT {.stdcall.}](
         vt(rt, 4))(rt, SizeU(w: uint32 w, h: uint32 h), addr px[0], uint32(w * 4), addr bp, addr result)
     discard DeleteObject(ii.hbmColor); discard DeleteObject(ii.hbmMask)
-  discard DestroyIcon(hic)
 
 var iconCache*: Table[string, pointer]   # Pfad -> ID2D1Bitmap (nil = kein Icon)
 
@@ -67,3 +73,10 @@ proc getIcon*(rt: pointer, path: string): pointer =
   if path.len == 0 or rt == nil: return nil
   if path notin iconCache: iconCache[path] = loadIcon(rt, path)
   iconCache[path]
+
+proc getShield*(rt: pointer): pointer =
+  ## UAC-Schild (System-Icon, geteilt: nicht freigeben) für Admin-Kacheln.
+  const key = "\0shield"   # kann kein Dateipfad sein
+  if rt == nil: return nil
+  if key notin iconCache: iconCache[key] = iconBitmap(rt, LoadIconW(0, IDI_SHIELD))
+  iconCache[key]

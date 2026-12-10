@@ -127,6 +127,27 @@ proc mergePages*(draft: seq[Page], origin: seq[int], live: seq[Page]): seq[Page]
   for i in 0 ..< result.len:
     if i < origin.len and origin[i] in 0 ..< live.len: result[i].tiles = live[origin[i]].tiles
 
+proc dropSlots*(p: Page, start, n, slots: int): seq[int] =
+  ## Ziel-Slots für n abgelegte Dateien: die Kachel unter dem Zeiger, dann die freien danach (ringsum).
+  ## Weniger als n Einträge = nicht genug Platz.
+  result = @[start]
+  for k in 1 ..< slots:
+    if result.len >= n: break
+    let i = (start + k) mod slots
+    if p.tiles[i].path.len == 0: result.add i
+
+proc firstFree*(p: Page, slots: int): int =
+  ## Erste leere Kachel im sichtbaren Raster, -1 wenn voll.
+  for i in 0 ..< slots:
+    if p.tiles[i].path.len == 0: return i
+  -1
+
+proc migrateConfig*(oldPath, newPath: string) =
+  ## Einmalig: config.json von neben der exe in den Benutzerordner kopieren (Original bleibt liegen).
+  if fileExists(newPath) or not fileExists(oldPath): return
+  createDir(newPath.parentDir)
+  copyFile(oldPath, newPath)
+
 proc resetSettings*(c: var Config) =
   ## Alle Einstellungen auf Standard, die Kacheln (pages) bleiben.
   let pages = c.pages
