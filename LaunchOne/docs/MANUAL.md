@@ -252,9 +252,13 @@ normale Taste:
 }
 ```
 
-`stagger_ms` (Abstand zwischen den Schritten) und `close_after_ms` (Ausklingen danach) werden schon
-gelesen und gespeichert, wirken aber noch nicht: Im Moment starten alle Schritte gleichzeitig. Ein
-altes `color` stört nicht, es wird ignoriert. Makros bearbeitest du in der Datei; das
+Die Schritte starten nacheinander im Abstand von `stagger_ms` (Standard 130 ms, 0–2000). Jeder
+Schritt zündet auf der Kachel eine eigene Welle und zeigt kurz Icon und Name, z. B. „2/3 Editor“; ein
+nach vorn geholtes Fenster ist mit ◎ markiert. Schlägt ein Schritt fehl, blitzt ein kurzer roter Ring
+auf und eine Sprechblase nennt ihn; die übrigen Schritte laufen weiter. Nach dem letzten Schritt
+klingt die Kachel `close_after_ms` lang aus (Standard: `outro_duration_ms`) und blendet sich aus, mit
+`Umschalt` bleibt sie offen. Schließt du die Kachel vorher, starten die restlichen Schritte sofort.
+Ein altes `color` stört nicht, es wird ignoriert. Makros bearbeitest du in der Datei; das
 Einstellungsfenster zeigt sie, ändert aber nur Taste und Bezeichnung und lässt die Schritte unberührt.
 
 **Hinweise:**

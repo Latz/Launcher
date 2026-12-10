@@ -67,7 +67,7 @@ Voraussetzung: Windows 10 oder 11. Für den Start mit Windows legst du eine Verk
 Ziel kann ein Programm, eine Verknüpfung, ein Ordner, eine Datei, eine Web-Adresse oder
 `ms-settings:` sein, auch mit `%VARIABLEN%`. Mit `"focus_or_launch": true` holt die Taste ein schon
 laufendes Fenster nach vorn, statt neu zu starten. Ein Eintrag mit `"type": "macro"` startet mehrere
-Programme auf einmal.
+Programme nacheinander, jedes mit eigener Welle auf der Kachel.
 
 📖 Das ausführliche **[Benutzerhandbuch](docs/MANUAL.md)** beschreibt alle Funktionen, die
 Konfiguration und die Problemlösung.
@@ -80,7 +80,7 @@ Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW und das Paket
 ```sh
 nimble install winim
 nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 77 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
+nimble test         # 79 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
 nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow und windres)
 ```
 

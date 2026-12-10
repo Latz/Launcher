@@ -15,6 +15,7 @@ const
   FrameMs = 16              # ~60 FPS, nur solange sichtbar
   KeepFocusMs = 2000        # nach Umschalt+Taste: Fokus vom gestarteten Programm zurückholen
   TagConfig = -1            # WM_LAUNCHFAIL-Tag für "Konfiguration öffnen"
+  MacroTag = 1 shl 20       # WM_LAUNCHFAIL-Tag eines Makro-Schritts: MacroTag + Binding * 256 + Schritt
   ErrNoAssociation = 1155
   IdmOpen = 101
   IdmReload = 102
@@ -44,6 +45,8 @@ var
   dropIcon: ptr ID2D1Bitmap
   inDialog: bool                # Fehlerfenster offen: Fokusverlust schließt die Kachel nicht
   dragTicks: int                # >0: Fokus beim Ziehen einer Datei verloren, zählt Frames nach dem Loslassen
+  macroIdx: int                 # laufendes Makro: Binding-Index und Startart seiner Schritte
+  macroElevate, macroForceNew: bool
 
 proc setW[N: static int](dst: var array[N, WCHAR], s: string) =
   let w = +$s
@@ -118,8 +121,29 @@ proc clearDrop() =
   dropPath = ""
   release(dropIcon)
 
+proc runningWindow(b: Binding, admin, forceNew: bool): HWND =
+  ## Laufendes Fenster für Focus-or-Launch, 0 = neu starten. Als Admin wird immer neu gestartet.
+  if b.focusOrLaunch and not admin and not forceNew: findWindow(b.matchProcess, b.matchTitle, hwnd) else: 0
+
+proc startOrFocus(b: Binding, w: HWND, admin: bool, tag: int) =
+  # Erst nach st.launch aufrufen: activate entzieht der Kachel sofort den Fokus, im Ausklingen bleibt sie stehen.
+  if w != 0: discard activate(w)
+  else: launch(hwnd, b.target, b.args, admin, tag, b.workdir)
+
+proc fireDueSteps(all = false) =
+  ## Makro-Schritte starten, die die Kachel freigibt (Takt: stagger_ms über den Render-Timer, kein Sleep).
+  while true:
+    let k = st.dueStep(all)
+    if k < 0: return
+    if macroIdx >= cfg.bindings.len or k >= cfg.bindings[macroIdx].steps.len: return   # Konfiguration neu geladen
+    let s = cfg.bindings[macroIdx].steps[k]
+    let w = runningWindow(s, macroElevate, macroForceNew)
+    st.stepStarted(k, focused = w != 0)
+    startOrFocus(s, w, macroElevate, MacroTag + macroIdx * 256 + k)
+
 proc hideOverlay() =
   if not visible: return
+  fireDueSteps(all = true)   # ein vorzeitig geschlossenes Makro startet seine restlichen Schritte trotzdem
   visible = false
   dragTicks = 0
   clearDrop()
@@ -208,15 +232,6 @@ proc onDrop(path: string) =
   dragTicks = 0
   discard activate(hwnd)   # nach einem Drop gehört der Vordergrund dem Explorer
 
-proc runningWindow(b: Binding, admin, forceNew: bool): HWND =
-  ## Laufendes Fenster für Focus-or-Launch, 0 = neu starten. Als Admin wird immer neu gestartet.
-  if b.focusOrLaunch and not admin and not forceNew: findWindow(b.matchProcess, b.matchTitle, hwnd) else: 0
-
-proc startOrFocus(b: Binding, w: HWND, admin: bool, tag: int) =
-  # Erst nach st.launch aufrufen: activate entzieht der Kachel sofort den Fokus, im Ausklingen bleibt sie stehen.
-  if w != 0: discard activate(w)
-  else: launch(hwnd, b.target, b.args, admin, tag, b.workdir)
-
 proc onKey(vk: int, scan: UINT) =
   if st.busy: return
   case vk
@@ -252,9 +267,11 @@ proc onKey(vk: int, scan: UINT) =
   let keep = keepOpen and not forceNew
   if keep: keepFocusUntil = GetTickCount64() + KeepFocusMs
   if b.kind == bkMacro:
-    # shortcut: alle Schritte sofort, ohne Staffelung und eigene Wellen; der Sequencer (Schritt 3) ersetzt das.
-    st.launch(cfg.displayKey(b), b.label, icons[i][0], close = not keep)
-    for s in b.steps: startOrFocus(s, runningWindow(s, elevate, forceNew), elevate, i)
+    (macroIdx, macroElevate, macroForceNew) = (i, elevate, forceNew)
+    var steps: seq[tuple[label: string, icon: ptr ID2D1Bitmap]]
+    for k, s in b.steps: steps.add (s.label, icons[i][k])
+    st.launchMacro(cfg.displayKey(b), b.label, steps, b.staggerMs / 1000, b.closeAfterMs / 1000, close = not keep)
+    fireDueSteps()                                   # erster Schritt sofort, der Rest im Takt des Timers
   else:
     let w = runningWindow(b, elevate, forceNew)
     st.launch(cfg.displayKey(b), b.label, icons[i][0], close = not keep, focused = w != 0)
@@ -263,6 +280,13 @@ proc onKey(vk: int, scan: UINT) =
 proc onLaunchFail(err: DWORD, tag: int) =
   if tag == TagConfig and err == ErrNoAssociation:
     launch(hwnd, "notepad.exe", "\"" & cfgPath & "\"", false, TagConfig - 1)
+    return
+  if tag >= MacroTag:   # Makro-Schritt: rot aufblitzen, die übrigen Schritte laufen weiter
+    st.stepFailed()
+    let (i, k) = ((tag - MacroTag) div 256, (tag - MacroTag) mod 256)
+    let what = if i < cfg.bindings.len and k < cfg.bindings[i].steps.len:
+                 "„" & cfg.bindings[i].label & "“ › " & cfg.bindings[i].steps[k].label else: "?"
+    balloon(tr(mLaunchFailed), what & ": " & osErrorMsg(OSErrorCode(err)))
     return
   let what = if tag in 0 ..< cfg.bindings.len: "„" & cfg.bindings[tag].label & "“" else: "config.json"
   balloon(tr(mLaunchFailed), what & ": " & osErrorMsg(OSErrorCode(err)))
@@ -305,7 +329,11 @@ proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   of WM_HOTKEY:
     if visible: hideOverlay() else: safeShow()
   of WM_TIMER:
+    let wasMacro = st.state == macroSeq
     if visible and not st.frame(h, posX, posY): hideOverlay()
+    elif visible and wasMacro:
+      fireDueSteps()
+      if st.state == idle: PostMessageW(h, WM_REFOCUS, 0, 0)   # Umschalt-Makro ist durch: Kachel zurückholen
     elif dragTicks > 0 and not mouseDown():
       inc dragTicks                      # Drop-Nachricht kommt kurz nach dem Loslassen, ~130 ms abwarten
       if dragTicks > 8:
@@ -327,7 +355,7 @@ proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
       elif mouseDown(): dragTicks = 1     # evtl. wird gerade eine Datei hergezogen
       else: hideOverlay()
   of WM_REFOCUS:
-    if visible and SetForegroundWindow(h) == 0: hideOverlay()
+    if visible and not activate(h): hideOverlay()   # nach Makros gehört der Vordergrund einem anderen Prozess
   of WM_SETTINGCHANGE:
     if lp != 0 and $cast[LPCWSTR](lp) == "ImmersiveColorSet" and cfg.theme == tmSystem:   # Windows-App-Modus gewechselt
       applyTheme(tmSystem)

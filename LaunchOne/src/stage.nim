@@ -19,7 +19,7 @@ const
   BurstDots = 30
 
 type
-  StageState* = enum idle, triggerLaunch, triggerInvalid, peek, closing, assign
+  StageState* = enum idle, triggerLaunch, triggerInvalid, peek, closing, assign, macroSeq
   AnimMode* = enum   # bei jedem Öffnen zufällig
     ripple, lissajous, particles, orbit, vortex, bars, polygon,
     waves, grid, sunflower, radar, pulse, helix, rays, rose, arcs, tunnel,
@@ -40,6 +40,12 @@ type
     trigKey, trigLabel: wstring
     trigIcon: ptr ID2D1Bitmap      # gehört dem Aufrufer
     focused: bool                  # laufendes Fenster aktiviert statt neu gestartet
+    macroSteps: seq[tuple[label: string, icon: ptr ID2D1Bitmap]]   # Icons gehören dem Aufrufer
+    macroStagger, macroClose: float
+    macroCloses: bool              # nach dem Ausklingen ausblenden (sonst zurück zu idle)
+    fired: int                     # bereits ausgelöste Makro-Schritte
+    stepT: float                   # Zeitpunkt des letzten Schritts (Einzoomen von Icon und Label)
+    waves: seq[tuple[t: float, failed: bool]]
     assignName: wstring
     assignIcon: ptr ID2D1Bitmap    # gehört dem Aufrufer
     parts: seq[Particle]
@@ -146,8 +152,46 @@ proc start*(s: var Stage) =
   s.enter(idle)
 
 proc busy*(s: Stage): bool =
-  ## Während des Ausklingens werden keine Tasten mehr angenommen.
-  s.state == closing
+  ## Während des Ausklingens und eines Makros werden keine Tasten angenommen, Fokusverlust schließt nicht.
+  s.state in {closing, macroSeq}
+
+proc macroProgress(s: Stage): float =
+  ## 0 bis zum letzten Schritt, danach 0..1 über die Ausklingzeit.
+  if s.fired < s.macroSteps.len: return 0
+  clamp((s.t - s.t0 - (s.macroSteps.len - 1).float * s.macroStagger) / s.macroClose, 0.0, 1.0)
+
+proc launchMacro*(s: var Stage, key, label: string, steps: seq[tuple[label: string, icon: ptr ID2D1Bitmap]],
+                  staggerSec, closeSec: float, close: bool) =
+  ## Sequenz starten; die Schritte selbst löst der Aufrufer aus, sobald dueStep sie freigibt.
+  s.trigKey = +$key
+  s.trigLabel = +$label
+  s.trigIcon = nil
+  s.focused = false
+  s.macroSteps = steps
+  s.macroStagger = staggerSec
+  s.macroClose = max(closeSec, 0.01)
+  s.macroCloses = close
+  s.fired = 0
+  s.waves.setLen(0)
+  s.enter(macroSeq)
+
+proc dueStep*(s: var Stage, all = false): int =
+  ## Nächster fälliger Makro-Schritt oder -1. `all`: Rest sofort (die Kachel wird gerade geschlossen).
+  if s.state != macroSeq or s.fired >= s.macroSteps.len: return -1
+  if not all and s.t - s.t0 < s.fired.float * s.macroStagger: return -1
+  result = s.fired
+  inc s.fired
+
+proc stepStarted*(s: var Stage, k: int, focused: bool) =
+  ## Welle zünden, Icon und „k/n Label“ des Schritts zeigen.
+  s.waves.add (s.t, false)
+  s.stepT = s.t
+  s.trigIcon = s.macroSteps[k].icon
+  s.trigLabel = +$((if focused: "◎ " else: "") & $(k + 1) & "/" & $s.macroSteps.len & "  " & s.macroSteps[k].label)
+
+proc stepFailed*(s: var Stage) =
+  ## Kurzer roter Teil-Impuls; die übrigen Schritte laufen weiter.
+  if s.state == macroSeq: s.waves.add (s.t, true)
 
 proc launch*(s: var Stage, key, label: string, icon: ptr ID2D1Bitmap, close: bool, focused = false) =
   s.trigKey = +$key
@@ -195,6 +239,8 @@ proc advance(s: var Stage) =
     if dt >= InvalidSec: s.enter(s.back)
   of triggerLaunch:
     if dt >= s.outroSec + KeepOpenHoldSec: s.enter(idle)
+  of macroSeq:
+    if not s.macroCloses and s.macroProgress >= 1: s.enter(idle)
   else: discard
   if s.parts.len > 0:
     for p in s.parts.mitems:
@@ -654,13 +700,24 @@ proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, top: float, opacity = 1.0) =
   if icon != nil:
     drawBitmap(s.rt, icon, rect(Center - IconDip / 2, top, Center + IconDip / 2, top + IconDip), opacity)
 
-proc drawLaunchInfo(s: Stage, p: float) =
-  ## Tasten-Badge, Icon und Programmname; zoomen von 0.85× auf 1.0×.
-  setTransform(s.rt, transform(0.85 + 0.15 * easeOutCubic(p * 2.5), 0))
+proc drawLaunchInfo(s: Stage, zoom: float) =
+  ## Tasten-Badge, Icon und Programmname, um die Mitte skaliert.
+  setTransform(s.rt, transform(zoom, 0))
   s.text(s.trigKey, s.keyFmt, rect(0, 28, TileDip, 100), mix(rgb(Accent), rgb(Fg), 0.35))
   s.drawIcon(s.trigIcon, 104)
   s.text(s.trigLabel, s.labelFmt, rect(8, 152, TileDip - 8, 182), rgb(Fg))
   setTransform(s.rt, transform(1, 0))
+
+proc drawMacro(s: Stage) =
+  ## Jeder Schritt zündet eine eigene Welle, die sich mit den vorigen überlagert; rot = Schritt fehlgeschlagen.
+  for w in s.waves:
+    let q = (s.t - w.t) / (if w.failed: 0.35 else: 0.7)
+    if q < 0 or q >= 1: continue
+    let e = easeOutCubic(q)
+    if w.failed: s.ring(26 + 40 * e, rgb(Warn, 0.9 * (1 - q)), float32(1 + 2.5 * (1 - q)))
+    else: s.ring(18 + 110 * e, glow(0.85 * (1 - q)), float32(0.5 + 2.5 * (1 - q)))
+  if s.fired > 0:
+    s.drawLaunchInfo(0.9 + 0.1 * easeOutCubic((s.t - s.stepT) * 6))   # bei jedem Schritt kurz einzoomen
 
 proc drawPrompt(s: Stage) =
   s.drawIcon(s.assignIcon, 34)
@@ -715,8 +772,11 @@ proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
     border = rgb(Accent, 0.5 + 0.5 * breath(s.t, 1.6))
   of triggerLaunch, closing:
     if s.focused: drawFocus(s, p) else: drawBurst(s, p, dt)
-    drawLaunchInfo(s, p)
+    drawLaunchInfo(s, 0.85 + 0.15 * easeOutCubic(p * 2.5))   # zoomt von 0.85× auf 1.0×
     border = mix(rgb(Accent), border, easeInQuad(p))
+  of macroSeq:
+    drawMacro(s)
+    border = mix(rgb(Accent), border, easeInQuad(s.macroProgress))
   of triggerInvalid:
     let k = 1 - clamp(dt / InvalidSec, 0.0, 1.0)
     setTransform(rt, transform(1, shake(dt, InvalidSec, 6)))   # nur der Inhalt wackelt, nicht der Rahmen
@@ -734,9 +794,10 @@ proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
 
   var alpha = fadeIn(s.t, FadeInSec, 0.35)
   if s.state == closing: alpha *= 1 - easeInQuad((p - 0.4) / 0.6)   # erst Feedback zeigen, dann ausblenden
+  if s.state == macroSeq and s.macroCloses: alpha *= 1 - easeInQuad((s.macroProgress - 0.4) / 0.6)
   var dst = POINT(x: x, y: y)
   var src = POINT()
   var sz = SIZE(cx: s.px, cy: s.px)
   var bf = BLENDFUNCTION(BlendOp: AC_SRC_OVER, AlphaFormat: AC_SRC_ALPHA, SourceConstantAlpha: byte(round(255 * alpha)))
   UpdateLayeredWindow(hwnd, 0, dst.addr, sz.addr, s.memDc, src.addr, 0, bf.addr, ULW_ALPHA)
-  not (s.state == closing and p >= 1)
+  not (s.state == closing and p >= 1) and not (s.state == macroSeq and s.macroCloses and s.macroProgress >= 1)
