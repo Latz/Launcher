@@ -58,9 +58,6 @@ suite "config":
     expect ValueError: discard withBinding(defaultJson(), "E", "Doppelt", "x.exe")
     check parseConfig(withBinding("{}", "ö", "A", "a.exe")).bindings[0].key == "ö"
 
-  test "withAnimation":
-    check parseConfig(withAnimation(defaultJson(), particles)).animation == particles
-
   test "renderConfig schreibt alles und behält Unbekanntes":
     var c = parseConfig(defaultJson())
     c.hotkey = "Ctrl+Alt+K"

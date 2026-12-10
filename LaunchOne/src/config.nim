@@ -144,11 +144,6 @@ proc withBinding*(text, key, label, target: string): string =
   discard parseConfig($j)   # nichts Ungültiges speichern (z. B. doppelte Taste)
   j.pretty & "\n"
 
-proc withAnimation*(text: string, mode: AnimMode): string =
-  let j = parseJson(text)
-  j["animation"] = %($mode)
-  j.pretty & "\n"
-
 proc colorHex*(c: uint32): string = "#" & toHex(c and 0xFFFFFF, 6)
 
 proc renderConfig*(base: string, c: Config): string =

@@ -20,7 +20,6 @@ const
   IdmReload = 102
   IdmExit = 104
   IdmSettings = 105
-  IdmModeBase = 110         # + ord(AnimMode)
   WM_COPYGLOBALDATA = 0x0049
   DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = HANDLE(-4)
   MDT_EFFECTIVE_DPI = 0'i32
@@ -42,6 +41,7 @@ var
   icons: seq[ptr ID2D1Bitmap]   # parallel zu cfg.bindings
   dropPath: string              # gedroppte Datei, wartet auf ihre Taste
   dropIcon: ptr ID2D1Bitmap
+  dragTicks: int                # >0: Fokus beim Ziehen einer Datei verloren, zählt Frames nach dem Loslassen
 
 proc setW[N: static int](dst: var array[N, WCHAR], s: string) =
   let w = +$s
@@ -97,6 +97,18 @@ proc reloadConfig(initial: bool, quiet = false) =
   for b in cfg.bindings: st.peekItems.add((cfg.displayKey(b), b.label))
   registerHotkey()
 
+proc mouseDown(): bool =
+  # GetAsyncKeyState fragt die physische Taste ab, bei Linkshänder-Belegung ist das die rechte.
+  GetAsyncKeyState(if GetSystemMetrics(SM_SWAPBUTTON) != 0: VK_RBUTTON else: VK_LBUTTON) < 0
+
+proc forceForeground(h: HWND) =
+  # Nach einem Drop gehört der Vordergrund dem Explorer; ohne angehängte Eingabe verweigert Windows den Wechsel.
+  let fg = GetWindowThreadProcessId(GetForegroundWindow(), nil)
+  let me = GetCurrentThreadId()
+  if fg != 0 and fg != me: AttachThreadInput(fg, me, TRUE)
+  SetForegroundWindow(h)
+  if fg != 0 and fg != me: AttachThreadInput(fg, me, FALSE)
+
 proc clearDrop() =
   st.cancelPrompt()
   dropPath = ""
@@ -105,6 +117,7 @@ proc clearDrop() =
 proc hideOverlay() =
   if not visible: return
   visible = false
+  dragTicks = 0
   clearDrop()
   keepFocusUntil = 0
   KillTimer(hwnd, TimerId)
@@ -181,10 +194,8 @@ proc onDrop(path: string) =
   dropPath = path
   dropIcon = iconFor(path)
   st.prompt(splitFile(path).name, dropIcon)
-  SetForegroundWindow(hwnd)
-
-proc setMode(m: AnimMode) =
-  if saveAndReload(proc(old: string): string = withAnimation(old, m)) and visible: st.start()
+  dragTicks = 0
+  forceForeground(hwnd)
 
 proc onKey(vk: int, scan: UINT) =
   if st.busy: return
@@ -240,11 +251,6 @@ proc showTrayMenu() =
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmOpen, +$tr(mMenuOpenConfig))
   AppendMenuW(m, MF_STRING, IdmReload, +$tr(mMenuReload))
-  let sub = CreatePopupMenu()
-  const names: array[AnimMode, Txt] = [mMenuRipple, mMenuLissajous, mMenuParticles]
-  for mode in AnimMode:
-    AppendMenuW(sub, UINT(MF_STRING or (if mode == cfg.animation: MF_CHECKED else: 0)), UINT_PTR(IdmModeBase + ord(mode)), +$tr(names[mode]))
-  AppendMenuW(m, MF_POPUP, cast[UINT_PTR](sub), +$tr(mMenuAnim))   # wird mit `m` zerstört
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmExit, +$tr(mMenuExit))
   var pt: POINT
@@ -258,7 +264,6 @@ proc showTrayMenu() =
   of IdmOpen: launch(hwnd, cfgPath, "", false, TagConfig)
   of IdmReload: reloadConfig(initial = false)
   of IdmExit: DestroyWindow(hwnd)
-  of IdmModeBase .. IdmModeBase + ord(AnimMode.high): setMode(AnimMode(cmd - IdmModeBase))
   else: discard
 
 proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
@@ -270,6 +275,11 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     if visible: hideOverlay() else: safeShow()
   of WM_TIMER:
     if visible and not st.frame(h, posX, posY): hideOverlay()
+    elif dragTicks > 0 and not mouseDown():
+      inc dragTicks                      # Drop-Nachricht kommt kurz nach dem Loslassen, ~130 ms abwarten
+      if dragTicks > 8:
+        dragTicks = 0
+        if dropPath.len == 0 and GetForegroundWindow() != h: hideOverlay()
   of WM_KEYDOWN:
     if (lp and (1 shl 30)) == 0:         # Autorepeat ignorieren: eine Taste = ein Start
       onKey(wp.int, UINT((lp shr 16) and 0xFF))
@@ -283,6 +293,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     if LOWORD(wp) == WA_INACTIVE and visible:
       if st.busy: discard              # Ausklingen läuft weiter, das Overlay blendet sich selbst aus
       elif GetTickCount64() < keepFocusUntil: PostMessageW(h, WM_REFOCUS, 0, 0)
+      elif mouseDown(): dragTicks = 1     # evtl. wird gerade eine Datei hergezogen
       else: hideOverlay()
   of WM_REFOCUS:
     if visible and SetForegroundWindow(h) == 0: hideOverlay()

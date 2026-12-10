@@ -9,8 +9,7 @@ type
     mHint, mPromptKey, mEscCancel, mNoBindings
     # Tray & Meldungen
     mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
-    mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuAnim, mMenuExit
-    mMenuRipple, mMenuLissajous, mMenuParticles
+    mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuExit
     # config.json-Prüfung
     mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrColor, mErrNotObject, mErrAnim, mErrBindingsObj,
     mErrKeyLen, mErrKeyDup, mErrNoTarget
@@ -42,11 +41,7 @@ const T: array[Txt, array[Lang, string]] = [
   mMenuSettings: ["Settings …", "Einstellungen …"],
   mMenuOpenConfig: ["Open configuration file", "Konfiguration öffnen"],
   mMenuReload: ["Reload configuration", "Konfiguration neu laden"],
-  mMenuAnim: ["Animation mode", "Animationsmodus wechseln"],
   mMenuExit: ["Exit", "Beenden"],
-  mMenuRipple: ["Ripple (shock wave)", "Ripple (Schockwelle)"],
-  mMenuLissajous: ["Lissajous (oscilloscope)", "Lissajous (Oszilloskop)"],
-  mMenuParticles: ["Particles (spark burst)", "Partikel (Funkenimpuls)"],
 
   mErrModifier: ["Unknown modifier in hotkey: $1", "Unbekannter Modifier im Hotkey: $1"],
   mErrHotkeyKey: ["Unknown key in hotkey: $1", "Unbekannte Taste im Hotkey: $1"],

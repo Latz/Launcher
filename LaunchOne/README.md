@@ -1,4 +1,4 @@
-# LaunchOne
+﻿# LaunchOne
 
 Ein schneller, nativer Programmstarter für Windows ohne Suchfeld und ohne Kachel-Gitter.
 Ein Hotkey öffnet **eine einzige Kachel**, **ein Tastendruck** startet das zugehörige Programm,
@@ -25,7 +25,7 @@ Eine unbelegte Taste lässt die Kachel kurz rot wackeln, die Kachel bleibt dabei
 Das Programm startet sofort, die Animation läuft parallel.
 
 **Tray-Icon:** Linksklick öffnet die Kachel, Doppelklick öffnet die Einstellungen.
-Rechtsklick zeigt ein Menü mit Einstellungen, Konfigurationsdatei öffnen und neu laden, Animationsmodus und Beenden.
+Rechtsklick zeigt ein Menü mit Einstellungen, Konfigurationsdatei öffnen und neu laden und Beenden.
 
 ### Tasten belegen
 
