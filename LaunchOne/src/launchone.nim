@@ -1,7 +1,7 @@
 ## LaunchOne – Single-Tile Kinetic Key-Launcher.
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, zufällige Animationsmodi, Zuweisen per Drag-and-Drop.
-import std/[os, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
+import std/[os, sequtils, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
 import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
 
 {.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
@@ -84,8 +84,11 @@ proc iconFor(target: string): ptr ID2D1Bitmap =
   let (n, px) = loadIcon(target, scale(IconDip, GetDpiForSystem().int))
   st.makeIcon(n, px)
 
+proc hideOverlay()
+
 proc reloadConfig(initial: bool, quiet = false) =
   ## Bei Fehlern bleibt die bisherige Konfiguration aktiv (beim Start: eingebaute Defaults).
+  if st.busy: hideOverlay()   # Rest des Makros noch mit der alten Belegung starten; die Kachel zeichnet gleich freigegebene Icons
   try:
     cfg = loadConfig(cfgPath)
     if not initial and not quiet: balloon(AppName, tr(mConfigLoaded, cfg.bindings.len), warn = false)
@@ -233,7 +236,9 @@ proc onDrop(path: string) =
   discard activate(hwnd)   # nach einem Drop gehört der Vordergrund dem Explorer
 
 proc onKey(vk: int, scan: UINT) =
-  if st.busy: return
+  if st.busy:
+    if vk == VK_ESCAPE: hideOverlay()   # vorzeitig schließen: restliche Makro-Schritte starten sofort
+    return
   case vk
   of VK_ESCAPE:
     if dropPath.len > 0: clearDrop() else: hideOverlay()
@@ -262,8 +267,9 @@ proc onKey(vk: int, scan: UINT) =
     st.invalid(if cfg.caseSensitive: full else: unicode.toUpper(full))
     return
   let b = cfg.bindings[i]
-  let forceNew = admin and shift                # Strg+Umschalt: bewusst neue Instanz statt Fokus
-  let elevate = admin and not shift
+  let focusable = b.focusOrLaunch or b.steps.anyIt(it.focusOrLaunch)
+  let forceNew = admin and shift and focusable  # Strg+Umschalt: bewusst neue Instanz statt Fokus
+  let elevate = admin and not forceNew
   let keep = keepOpen and not forceNew
   if keep: keepFocusUntil = GetTickCount64() + KeepFocusMs
   if b.kind == bkMacro:

@@ -141,6 +141,9 @@ Du öffnest es mit einem Doppelklick auf das Tray-Icon oder über Rechtsklick �
   - **Bezeichnung:** Name für Kachel und Übersicht. Bleibt sie leer, wird der Dateiname verwendet.
   - **Ziel:** Programm, Datei, Ordner oder Adresse. Mit **„Durchsuchen …“** wählst du eine Datei aus.
   - **Argumente:** optional
+  - **Laufendes Fenster nach vorn holen statt neu starten:** Läuft das Programm schon, holt die Taste
+    sein Fenster nach vorn, statt eine zweite Instanz zu öffnen (`focus_or_launch`, siehe
+    [Kapitel 8](#8-die-konfigurationsdatei)). Bei Makros fehlt der Schalter, dort gilt er je Schritt in der Datei.
 - **„+ Neue Taste“** legt einen leeren Eintrag an.
 - **„Taste löschen“** entfernt die ausgewählte Taste nach einer Rückfrage.
 
@@ -233,9 +236,13 @@ Jeder Eintrag (und jeder Makro-Schritt) kennt außerdem:
 | `match_title` | Teil des Fenstertitels (ohne Groß/klein), um zwischen mehreren Fenstern desselben Programms zu wählen | – |
 | `type` | `single` oder `macro` | `single` |
 
+Für einzelne Tasten lässt sich `focus_or_launch` auch im Einstellungsfenster per Schalter setzen.
 Holt eine Taste ein Fenster nach vorn, statt zu starten, zieht sich auf der Kachel ein Rahmen nach
 innen zusammen und vor dem Namen steht ◎. Als Administrator (`Strg`) und mit `Strg + Umschalt` wird
-immer neu gestartet.
+immer neu gestartet; `Strg + Umschalt` startet dabei ohne Administratorrechte und schließt die Kachel.
+Bei Tasten ohne `focus_or_launch` bleibt `Strg + Umschalt` „als Administrator, Kachel offen“.
+Gefunden werden Hauptfenster, wie Alt+Tab sie zeigt. Hängt das Programm, holt LaunchOne es nicht
+nach vorn, statt selbst mit einzufrieren.
 
 **Makros** starten mit einer Taste mehrere Programme. Jeder Schritt hat dieselben Felder wie eine
 normale Taste:
@@ -257,7 +264,8 @@ Schritt zündet auf der Kachel eine eigene Welle und zeigt kurz Icon und Name, z
 nach vorn geholtes Fenster ist mit ◎ markiert. Schlägt ein Schritt fehl, blitzt ein kurzer roter Ring
 auf und eine Sprechblase nennt ihn; die übrigen Schritte laufen weiter. Nach dem letzten Schritt
 klingt die Kachel `close_after_ms` lang aus (Standard: `outro_duration_ms`) und blendet sich aus, mit
-`Umschalt` bleibt sie offen. Schließt du die Kachel vorher, starten die restlichen Schritte sofort.
+`Umschalt` bleibt sie offen. Schließt du die Kachel vorher (`Esc`, Hotkey, Neu laden), starten die
+restlichen Schritte sofort. Ein Makro hat höchstens 255 Schritte.
 
 <p align="center">
   <img src="images/macro-step1.png" width="190" alt="Schritt 1 von 3: laufendes Paint nach vorn geholt (◎)">
@@ -270,6 +278,9 @@ klingt die Kachel `close_after_ms` lang aus (Standard: `outro_duration_ms`) und 
 Eingabeaufforderung und PowerShell. Rechts: Schritt 2 eines anderen Makros findet sein Ziel nicht.*
 Ein altes `color` stört nicht, es wird ignoriert. Makros bearbeitest du in der Datei; das
 Einstellungsfenster zeigt sie, ändert aber nur Taste und Bezeichnung und lässt die Schritte unberührt.
+Bekommt eine Taste im Einstellungsfenster ein neues Ziel, entfallen `match_process`, `match_title`
+und `workdir`, weil sie zum alten Programm gehörten. Eine leere Bezeichnung wird zum Dateinamen (bei
+Makros zur Taste).
 
 **Hinweise:**
 

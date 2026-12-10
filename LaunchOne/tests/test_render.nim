@@ -1,4 +1,4 @@
-﻿## Direct2D-Bindings (handgeschriebene vtable-Indizes) Ã¼ber echte Pixel prÃ¼fen + Stage-Zustandsmaschine.
+## Direct2D-Bindings (handgeschriebene vtable-Indizes) über echte Pixel prüfen + Stage-Zustandsmaschine.
 import std/[unittest, os, times]
 import winim/lean
 import ../src/[d2d, stage, config]
@@ -79,7 +79,7 @@ suite "Direct2D-Bindings":
       pushClip(rt, r(0, 0, 50, 100))
       paint(Green); fillRoundedRect(rt, rr(0, 0, 100, 100), brush)
       popClip(rt)
-      paint(Blue); fillEllipse(rt, circ(90, 90, 4), brush)   # nach popClip wieder Ã¼berall
+      paint(Blue); fillEllipse(rt, circ(90, 90, 4), brush)   # nach popClip wieder überall
     check px(25, 50) == Green
     check px(75, 50) == 0
     check px(90, 90) == Blue
@@ -120,21 +120,21 @@ suite "Direct2D-Bindings":
     check lay.caretX(3) > lay.caretX(1)
     check lay.hitTest(lay.caretX(2) + 0.5, 15) == 2      # Klick knapp hinter Zeichen 2
     check lay.hitTest(-20, 15) == 0
-    check lay.hitTest(5000, 15) == 6                      # rechts daneben â†’ Ende
+    check lay.hitTest(5000, 15) == 6                      # rechts daneben → Ende
 
 proc run(s: var Stage, secs: float) =
-  ## Frames wie der 16-ms-Timer; Zeit lÃ¤uft echt (QueryPerformanceCounter).
+  ## Frames wie der 16-ms-Timer; Zeit läuft echt (QueryPerformanceCounter).
   for _ in 0 .. int(secs / 0.016) + 2:
     sleep(16)
     discard s.frame(0, 0, 0)
 
-suite "Stage-ZustÃ¤nde":
+suite "Stage-Zustände":
   var s: Stage
   s.init()
   s.resize(96)
   s.outroSec = 0.05
 
-  test "idle â‡„ peek":
+  test "idle ⇄ peek":
     s.start()
     check s.state == idle
     check s.frame(0, 0, 0)
@@ -143,14 +143,14 @@ suite "Stage-ZustÃ¤nde":
     s.setPeek(false)
     check s.state == idle
 
-  test "unbelegte Taste: Shake, dann zurÃ¼ck zu idle":
+  test "unbelegte Taste: Shake, dann zurück zu idle":
     s.start()
     s.invalid("X")
     check s.state == triggerInvalid
     s.run(0.25)
     check s.state == idle
 
-  test "Umschalt-Start bleibt offen und kehrt zu idle zurÃ¼ck":
+  test "Umschalt-Start bleibt offen und kehrt zu idle zurück":
     s.start()
     s.launch("N", "Notepad", nil, close = false)
     check s.state == triggerLaunch and not s.busy
@@ -167,7 +167,7 @@ suite "Stage-ZustÃ¤nde":
       if not s.frame(0, 0, 0): (ended = true; break)
     check ended
 
-  test "Zuweisen: Shake kehrt zum Prompt zurÃ¼ck, Peek gesperrt, Abbrechen":
+  test "Zuweisen: Shake kehrt zum Prompt zurück, Peek gesperrt, Abbrechen":
     s.start()
     s.prompt("mspaint", nil)
     check s.state == assign
@@ -194,7 +194,7 @@ suite "Stage-ZustÃ¤nde":
       while (let k = s.dueStep(); k >= 0):
         fired.add (k, epochTime() - t0)
         s.stepStarted(k, focused = k == 0)
-        if k == 1: s.stepFailed()               # fehlgeschlagener Schritt: rote Welle, Rest lÃ¤uft weiter
+        if k == 1: s.stepFailed()               # fehlgeschlagener Schritt: rote Welle, Rest läuft weiter
       sleep(16)
       if not s.frame(0, 0, 0): (ended = true; break)
     check fired.len == 3
@@ -203,7 +203,7 @@ suite "Stage-ZustÃ¤nde":
     check fired[1][1] >= 0.09 and fired[2][1] >= 0.19   # dann im Abstand von stagger
     check ended
 
-  test "Makro mit Umschalt kehrt zu idle zurÃ¼ck, SchlieÃŸen startet den Rest sofort":
+  test "Makro mit Umschalt kehrt zu idle zurück, Schließen startet den Rest sofort":
     s.start()
     s.launchMacro("W", "Work", steps, staggerSec = 0.05, closeSec = 0.05, close = false)
     for _ in 1 .. 20:                            # wie der Timer: fällige Schritte holen, Frame zeichnen
@@ -226,9 +226,9 @@ suite "Stage-ZustÃ¤nde":
       s.run(0.05)
       check s.state in {triggerInvalid, idle}
 
-  test "shuffle wÃ¤hlt nie zweimal denselben Modus, erreicht aber alle":
+  test "shuffle wählt nie zweimal denselben Modus, erreicht aber alle":
     var seen: set[AnimMode]
-    for _ in 1 .. 1000:   # bei 27 Modi bleibt so praktisch keiner zufÃ¤llig ungesehen
+    for _ in 1 .. 1000:   # bei 27 Modi bleibt so praktisch keiner zufällig ungesehen
       let before = s.mode
       s.shuffle()
       check s.mode != before

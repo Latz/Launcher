@@ -5,12 +5,12 @@ import ../src/focus
 
 let me = extractFilename(getAppFilename())   # Exe-Name dieses Tests
 
-proc makeWindow(title: string, exStyle: DWORD = 0): HWND =
+proc makeWindow(title: string, exStyle: DWORD = 0, owner: HWND = 0): HWND =
   var wc = WNDCLASSEXW(cbSize: sizeof(WNDCLASSEXW).UINT, lpfnWndProc: DefWindowProcW,
                        hInstance: GetModuleHandleW(nil), lpszClassName: "LaunchOneFocusTest")
   RegisterClassExW(wc.addr)   # zweiter Aufruf scheitert harmlos: Klasse existiert schon
   result = CreateWindowExW(exStyle, "LaunchOneFocusTest", title, WS_OVERLAPPEDWINDOW,
-                           -2000, -2000, 200, 100, 0, 0, GetModuleHandleW(nil), nil)
+                           -2000, -2000, 200, 100, owner, 0, GetModuleHandleW(nil), nil)
   doAssert result != 0
   ShowWindow(result, SW_SHOWNOACTIVATE)
 
@@ -32,6 +32,19 @@ suite "focus":
     check findWindow(me, "Fokus-Test 4711") == 0
     ShowWindow(w, SW_SHOWNOACTIVATE)
     DestroyWindow(tool)
+
+  test "Fenster mit Besitzer: nur Alt+Tab-artige und nur, wenn kein Hauptfenster passt":
+    let popup = makeWindow("LaunchOne Fokus-Test 4711 Popup", owner = w)
+    check findWindow(me, "Fokus-Test 4711 Popup") == 0           # Dialog eines sichtbaren Fensters
+    let app = makeWindow("LaunchOne Fokus-Test 4711 App", WS_EX_APPWINDOW, owner = w)
+    check findWindow(me, "Fokus-Test 4711 App") == app
+    BringWindowToTop(app)
+    check findWindow(me, "Fokus-Test 4711") == w                 # Hauptfenster gewinnt trotz Z-Reihenfolge
+    ShowWindow(w, SW_HIDE)                                       # unsichtbarer Besitzer (Delphi-Muster)
+    check findWindow(me, "Fokus-Test 4711 Popup") == popup
+    ShowWindow(w, SW_SHOWNOACTIVATE)
+    DestroyWindow(app)
+    DestroyWindow(popup)
 
   test "activate stellt ein minimiertes Fenster wieder her":
     ShowWindow(w, SW_MINIMIZE)

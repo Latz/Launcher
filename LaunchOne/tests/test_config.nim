@@ -222,7 +222,8 @@ suite "config":
         ("""{"bindings": {"x": {"type": "macro"}}}""", "Liste \"steps\""),
         ("""{"bindings": {"x": {"type": "macro", "steps": []}}}""", "Liste \"steps\""),
         ("""{"bindings": {"x": {"type": "macro", "steps": [{"target": "a.exe"}, {"label": "b"}]}}}""", "Schritt 2"),
-        ("""{"bindings": {"x": {"type": "macro", "steps": ["a.exe"]}}}""", "Schritt 1")]:
+        ("""{"bindings": {"x": {"type": "macro", "steps": ["a.exe"]}}}""", "Schritt 1"),
+        ("""{"bindings": {"x": {"type": "macro", "steps": [""" & repeat("""{"target": "a.exe"},""", 255) & """{"target": "a.exe"}]}}}""", "1–255")]:
       try:
         discard parseConfig(text)
         check false
@@ -241,3 +242,24 @@ suite "config":
     let w = r.bindings[r.find("x")]
     check w.kind == bkMacro and w.steps.len == 3 and w.staggerMs == 140 and w.steps[1].matchTitle == "Projekte"
     check r.bindings[r.find("n")].target == "n.exe"
+
+  test "neues Ziel verwirft alte Fokus-Felder, leere Bezeichnung wird Standard":
+    var c = parseConfig(Spec)
+    c.bindings[c.find("b")].target = "C:\\N\\notepad.exe"   # Vivaldi -> Notepad im Fenster
+    c.bindings[c.find("b")].label = ""
+    c.bindings[c.find("w")].label = ""
+    let r = parseConfig(renderConfig(Spec, c))
+    let b = r.bindings[r.find("b")]
+    check b.focusOrLaunch and b.matchProcess == "" and b.workdir == ""
+    check b.label == "notepad" and r.bindings[r.find("w")].label == "w"
+    let same = parseConfig(renderConfig(Spec, parseConfig(Spec)))   # Ziel unverändert: Felder bleiben
+    check same.bindings[same.find("b")].matchProcess == "vivaldi.exe"
+
+  test "Kästchen focus_or_launch wird gespeichert und wieder entfernt":
+    var c = parseConfig(Spec)
+    c.bindings[c.find("t")].focusOrLaunch = true
+    c.bindings[c.find("b")].focusOrLaunch = false
+    let text = renderConfig(Spec, c)
+    let r = parseConfig(text)
+    check r.bindings[r.find("t")].focusOrLaunch and not r.bindings[r.find("b")].focusOrLaunch
+    check r.bindings[r.find("w")].steps[0].focusOrLaunch                 # Makro-Schritte unberührt

@@ -120,7 +120,7 @@ proc parseConfig*(text: string): Config =
       r.staggerMs = clamp(b{"stagger_ms"}.getInt(130), 0, 2000)
       r.closeAfterMs = clamp(b{"close_after_ms"}.getInt(result.outroMs), 60, 2000)
       let steps = b{"steps"}
-      if steps == nil or steps.kind != JArray or steps.len == 0:
+      if steps == nil or steps.kind != JArray or steps.len notin 1..255:   # Schritt-Nr. muss in 8 Bit des Start-Tags passen
         raise newException(ValueError, tr(mErrNoSteps, key))
       for n, sj in steps.elems:
         var s: Binding
@@ -190,10 +190,16 @@ proc renderConfig*(base: string, c: Config): string =
   for b in c.bindings:
     if bs.hasKey(b.key): raise newException(ValueError, tr(mErrKeyDup, b.key))
     let e = if b.raw != nil and b.raw.kind == JObject: b.raw.copy else: newJObject()
-    e["label"] = %b.label
+    if b.label.len > 0: e["label"] = %b.label
+    elif e.hasKey("label"): e.delete("label")   # leer = Standard (Dateiname bzw. Taste)
     if b.kind == bkSingle:   # Makro-Schritte bearbeitet die Oberfläche nicht, sie bleiben wie geladen
+      if e{"target"}.getStr != b.target:   # neues Ziel: Fokus-Abgleich und Arbeitsordner gehörten zum alten
+        for f in ["match_process", "match_title", "workdir"]:
+          if e.hasKey(f): e.delete(f)
       e["target"] = %b.target
       e["args"] = %b.args
+      if b.focusOrLaunch: e["focus_or_launch"] = %true
+      elif e.hasKey("focus_or_launch"): e.delete("focus_or_launch")
     bs[b.key] = e
   j["bindings"] = bs
   result = j.pretty & "\n"

@@ -20,7 +20,7 @@ const
 
 type
   ZoneKind = enum zNone, zClose, zTab, zSave, zCancel, zAdd, zDelete, zBrowse, zRow, zField,
-                  zCase, zCursor, zHotkey, zSlider
+                  zCase, zCursor, zHotkey, zSlider, zFocus
   Zone = object
     r: D2D1_RECT_F
     kind: ZoneKind
@@ -28,6 +28,7 @@ type
   BindEdit = object
     f: array[4, TextField]  # Taste, Bezeichnung, Ziel, Argumente
     orig: Binding           # Makro-Schritte, Fokus-Felder usw., die das Fenster nicht bearbeitet
+    focus: bool             # focus_or_launch
   AccentPolicy = object
     state, flags: int32
     color: uint32
@@ -123,11 +124,14 @@ proc toDip(lp: LPARAM): D2D1_POINT_2F =
 
 proc newBind(b: Binding): BindEdit =
   result.orig = b
+  result.focus = b.focusOrLaunch
   result.f[0].maxLen = 1
   result.f[0].setText(toU16(b.key))
   result.f[1].setText(toU16(b.label))
-  result.f[2].setText(toU16(b.target))
+  result.f[2].setText(toU16(if b.kind == bkMacro: tr(mMacroInfo, b.steps.len) else: b.target))
   result.f[3].setText(toU16(b.args))
+
+proc isMacro(): bool = ui.sel >= 0 and ui.binds[ui.sel].orig.kind == bkMacro   # Ziel/Argumente gesperrt
 
 proc loadModel() =
   var c: Config
@@ -151,10 +155,10 @@ proc save() =
                  openAtCursor: ui.atCursor, outroMs: ui.outroMs)
   for b in ui.binds:
     let target = toStr(b.f[2].s).strip
-    var lbl = toStr(b.f[1].s).strip
-    if lbl.len == 0: lbl = splitFile(target).name
+    let lbl = toStr(b.f[1].s).strip
     var nb = b.orig
     (nb.key, nb.label, nb.target, nb.args) = (toStr(b.f[0].s), lbl, target, toStr(b.f[3].s))
+    nb.focusOrLaunch = b.focus
     c.bindings.add nb
   try:
     let base = try: readFile(ui.cfgPath) except IOError: ""
@@ -211,6 +215,17 @@ proc fieldRect(i: int): D2D1_RECT_F =
   of 2: rect(EX, 264, ER - 122, 300)
   else: rect(EX, 332, ER, 368)
 
+proc switch(on: bool, y: float, text: string, k: ZoneKind, x = 40.0, right = W - 40) =
+  let row = rect(x, y, right, y + 36)
+  if hovered(k): fill(row, rgb(Fg, 0.04), 8)
+  let track = rect(x + 12, y + 8, x + 52, y + 28)
+  fill(track, if on: rgb(Accent, 0.9) else: rgb(Fg, 0.16), 10)
+  let kx = if on: track.right - 10 else: track.left + 10
+  setColor(ui.brush, rgb(Fg))
+  fillEllipse(ui.rt, D2D1_ELLIPSE(point: pt(kx, y + 18), radiusX: 7, radiusY: 7), ui.brush)
+  label(text, rect(x + 66, y, right - 10, y + 36), ui.bodyFmt, rgb(Fg))
+  zone(row, k)
+
 proc drawBindings() =
   let L = rect(20, 96, 300, H - 72)
   panel(L)
@@ -246,21 +261,12 @@ proc drawBindings() =
     label(tr(FieldNames[i]), rect(EX, r.top - 24, ER, r.top - 4), ui.smallFmt, rgb(Sub, 0.7))
     textField(i, r)
   button(rect(ER - 112, 264, ER, 300), tr(mBrowse), zBrowse)
+  if not isMacro():   # Makro-Schritte haben je ein eigenes focus_or_launch in config.json
+    switch(ui.binds[ui.sel].focus, 384, tr(mFocusOrLaunch), zFocus, x = EX - 12, right = ER)
   button(rect(EX, E.bottom - 48, EX + 150, E.bottom - 12), tr(mDeleteKey), zDelete, danger = true)
 
 proc prettyHotkey(s: string): string =
   s.replace("+", " + ").replace("Space", tr(mKeySpace)).replace("Ctrl", tr(mKeyCtrl)).replace("Shift", tr(mKeyShift))
-
-proc switch(on: bool, y: float, text: string, k: ZoneKind) =
-  let row = rect(40, y, W - 40, y + 36)
-  if hovered(k): fill(row, rgb(Fg, 0.04), 8)
-  let track = rect(52, y + 8, 92, y + 28)
-  fill(track, if on: rgb(Accent, 0.9) else: rgb(Fg, 0.16), 10)
-  let kx = if on: track.right - 10 else: track.left + 10
-  setColor(ui.brush, rgb(Fg))
-  fillEllipse(ui.rt, D2D1_ELLIPSE(point: pt(kx, y + 18), radiusX: 7, radiusY: 7), ui.brush)
-  label(text, rect(106, y, W - 50, y + 36), ui.bodyFmt, rgb(Fg))
-  zone(row, k)
 
 proc sliderX(): float = 52 + 320 * (ui.outroMs - 60) / (1000 - 60)
 
@@ -448,15 +454,17 @@ proc onMouseDown(p: D2D1_POINT_2F) =
       return
     ui.binds.delete(ui.sel)
     ui.sel = min(ui.sel, ui.binds.high)
-  of zBrowse: browse()
+  of zBrowse: (if not isMacro(): browse())
   of zRow: ui.sel = z.idx
   of zField:
+    if isMacro() and z.idx >= 2: return
     ui.focus = z.idx
     clickField(z, p, extend = GetKeyState(VK_SHIFT) < 0)
     ui.dragging = zField
     SetCapture(ui.hwnd)
   of zCase: ui.caseSens = not ui.caseSens
   of zCursor: ui.atCursor = not ui.atCursor
+  of zFocus: ui.binds[ui.sel].focus = not ui.binds[ui.sel].focus
   of zHotkey:
     if not ui.capturing:
       ui.capturing = true
@@ -481,7 +489,8 @@ proc onKey(vk: int): bool =
     return true
   if ui.tab != 0 or ui.sel < 0: return false
   if vk == VK_TAB:
-    ui.focus = (ui.focus + (if shift: 3 else: 1) + (if ui.focus < 0 and shift: 1 else: 0)) mod 4
+    let n = if isMacro(): 2 else: 4
+    ui.focus = (ui.focus + (if shift: n - 1 else: 1) + (if ui.focus < 0 and shift: 1 else: 0)) mod n
     field()[].selectAll()
   elif ui.focus >= 0:
     let f = field()

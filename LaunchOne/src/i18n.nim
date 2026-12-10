@@ -18,7 +18,7 @@ type
     # Einstellungsfenster
     mSetTitle, mSetWindow, mTabKeys, mTabGeneral
     mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs
-    mUnnamed, mNewKey, mNoSelection, mBrowse, mDeleteKey, mConfirmDelete, mDelete
+    mUnnamed, mMacroInfo, mFocusOrLaunch, mNewKey, mNoSelection, mBrowse, mDeleteKey, mConfirmDelete, mDelete
     mHotkeyLabel, mPressCombo, mClickToChange
     mCaseSens, mAtCursor, mOutro, mCancel, mSave, mFilterPrograms, mFilterAll
     mConfigBroken, mBadHotkeyKey, mNeedModifier, mKeySpace, mKeyCtrl, mKeyShift
@@ -58,7 +58,7 @@ const T: array[Txt, array[Lang, string]] = [
   mErrKeyDup: ["Key assigned twice: \"$1\"", "Taste doppelt belegt: \"$1\""],
   mErrNoTarget: ["Key \"$1\": \"target\" is missing", "Taste \"$1\": \"target\" fehlt"],
   mErrType: ["Key \"$1\": unknown type \"$2\" (single or macro)", "Taste \"$1\": unbekannter Typ \"$2\" (single oder macro)"],
-  mErrNoSteps: ["Key \"$1\": a macro needs a non-empty \"steps\" list", "Taste \"$1\": ein Makro braucht eine nicht leere Liste \"steps\""],
+  mErrNoSteps: ["Key \"$1\": a macro needs a \"steps\" list with 1–255 entries", "Taste \"$1\": ein Makro braucht eine Liste \"steps\" mit 1–255 Einträgen"],
   mErrStepTarget: ["Key \"$1\", step $2: \"target\" is missing", "Taste \"$1\", Schritt $2: \"target\" fehlt"],
 
   mDefCmd: ["Command Prompt", "Eingabeaufforderung"],
@@ -74,6 +74,8 @@ const T: array[Txt, array[Lang, string]] = [
   mFieldTarget: ["Target (program, file, folder or address)", "Ziel (Programm, Datei, Ordner oder Adresse)"],
   mFieldArgs: ["Arguments (optional)", "Argumente (optional)"],
   mUnnamed: ["(no label)", "(ohne Bezeichnung)"],
+  mMacroInfo: ["Macro · $1 steps (edit in config.json)", "Makro · $1 Schritte (in config.json bearbeiten)"],
+  mFocusOrLaunch: ["Bring running window to front instead of starting again", "Laufendes Fenster nach vorn holen statt neu starten"],
   mNewKey: ["+  New key", "+  Neue Taste"],
   mNoSelection: ["No key selected", "Keine Taste ausgewählt"],
   mBrowse: ["Browse …", "Durchsuchen …"],

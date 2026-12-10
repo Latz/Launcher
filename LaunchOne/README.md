@@ -80,7 +80,7 @@ Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW und das Paket
 ```sh
 nimble install winim
 nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 79 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
+nimble test         # 82 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
 nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow und windres)
 ```
 
