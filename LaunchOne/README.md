@@ -1,124 +1,104 @@
 # LaunchOne
 
-Ein schneller, nativer Programmstarter für Windows ohne Suchfeld und ohne Kachel-Gitter.
-Ein Hotkey öffnet **eine einzige Kachel**, **ein Tastendruck** startet das zugehörige Programm,
-und eine kurze Animation auf der Kachel bestätigt den Start.
+**Ein Hotkey, eine Kachel, eine Taste – und das Programm läuft.**
 
-- Nim + Win32 + Direct2D/DirectWrite, keine Frameworks, ca. 440 KB Exe
-- Im Hintergrund 0 % CPU und ca. 2–4 MB Arbeitsspeicher (nur das Tray-Icon ist aktiv)
-- Per-Monitor-DPI: Kachel, Schrift und Animationen sind auf jedem Bildschirm scharf
-- Hell oder dunkel: folgt dem App-Modus von Windows, umschaltbar im Tray-Menü („Heller Modus“)
-- Sprache: Englisch (Standard) oder Deutsch, je nach Windows-Anzeigesprache. Texte stehen in
-  `src/i18n.nim`, eine neue Sprache ist dort eine zusätzliche Spalte.
+LaunchOne ist ein winziger, nativer Programmstarter für Windows. `Alt + Leertaste` öffnet eine
+einzelne Kachel, ein Tastendruck startet das Programm, das du dieser Taste zugewiesen hast:
+`e` = Explorer, `t` = Terminal, `1` = Rechner. Es gibt kein Suchfeld, keine Trefferliste und
+nichts zu tippen.
+
+- ⚡ **Sofort:** Das Programm startet beim Tastendruck, eine kurze Animation bestätigt den Start.
+- 🪶 **Leicht:** etwa 480 KB, ohne Installation und ohne Laufzeitumgebung. Im Hintergrund 0 % CPU
+  und rund 2 MB Arbeitsspeicher.
+- 🖱️ **Einfach belegen:** eine `.exe` oder Verknüpfung auf die Kachel ziehen und die Taste drücken.
+- 🎨 **Hell und dunkel:** folgt dem Windows-App-Modus, umschaltbar im Tray-Menü.
+- ✨ **27 Animationen:** bei jedem Öffnen zufällig eine andere.
+- 🖥️ **Per-Monitor-DPI:** scharf auf jedem Bildschirm, öffnet auf dem Monitor mit dem Mauszeiger.
+- 🌍 **Deutsch und Englisch:** je nach Windows-Anzeigesprache.
+- 💼 **Portabel:** Liegt eine `config.json` neben der Exe, verwendet LaunchOne diese.
+
+## Installation
+
+1. `launchone.exe` herunterladen und in einen beliebigen Ordner legen.
+2. Starten. Ein Symbol erscheint im Infobereich der Taskleiste.
+3. `Alt + Leertaste` drücken, dann `?` für die Belegung.
+
+Voraussetzung: Windows 10 oder 11. Für den Start mit Windows legst du eine Verknüpfung in
+`shell:startup` an.
 
 ## Bedienung
 
-| Aktion | Wirkung |
+| Tasten | Wirkung |
 |---|---|
-| `Alt + Leertaste` (einstellbar) | Kachel öffnen bzw. schließen |
-| Taste (z. B. `e`) | Programm sofort starten, Kachel blendet aus |
-| `Umschalt` + Taste | Starten, Kachel bleibt offen (mehrere Starts hintereinander) |
-| `Strg` + Taste | Als Administrator starten |
-| `?` oder `F1`/`Tab` gedrückt halten | Übersicht aller belegten Tasten |
-| `Esc` oder Klick daneben | Kachel schließen |
+| `Alt + Leertaste` | Kachel öffnen / schließen (einstellbar) |
+| Taste | Programm starten |
+| `Umschalt` + Taste | starten, Kachel bleibt offen |
+| `Strg` + Taste | als Administrator starten |
+| `?`, `F1`/`Tab` halten | Übersicht aller Belegungen |
+| `Esc` | schließen |
 
-Eine unbelegte Taste lässt die Kachel kurz rot wackeln, die Kachel bleibt dabei offen.
-Das Programm startet sofort, die Animation läuft parallel.
-
-**Tray-Icon:** Linksklick öffnet die Kachel, Doppelklick öffnet die Einstellungen.
-Rechtsklick zeigt ein Menü mit Einstellungen, Konfigurationsdatei öffnen und neu laden, Heller Modus und Beenden.
-
-### Tasten belegen
-
-1. **Einstellungsfenster** (Doppelklick aufs Tray-Icon): Tasten anlegen, ändern und löschen,
-   Ziel per „Durchsuchen …“ wählen. Im Tab „Allgemein“ stellst du Hotkey und weitere Optionen ein.
-2. **Drag-and-Drop:** Kachel per Hotkey öffnen, eine `.exe` oder `.lnk` aus dem Explorer auf die
-   Kachel ziehen und die gewünschte Taste drücken. Ist sie schon belegt, erscheint ein Hinweis.
-3. **Von Hand** in der `config.json` (siehe unten), danach im Tray-Menü „Konfiguration neu laden“.
-
-### Animationen
-
-Bei jedem Öffnen wählt die Kachel zufällig eine von sieben Animationen (nie zweimal dieselbe hintereinander):
-
-- **Ripple:** Ein atmender Ring, beim Start Schockwellen bis zum Kachelrand
-- **Lissajous:** Eine Oszilloskop-Figur, die beim Start wie eine Saite angezupft wird
-- **Partikel:** Schwebende Lichtpunkte, beim Start ein radialer Funkenimpuls
-- **Orbit:** Drei gekippte Umlaufbahnen wie ein Atommodell, beim Start weiten sie sich und drehen auf
-- **Wirbel:** Drei Spiralarme aus Punkten, die sich beim Start nach außen abwickeln
-- **Equalizer:** Neun pulsierende Balken, die beim Start voll ausschlagen
-- **Polygone:** Dreieck, Quadrat und Sechseck drehen gegenläufig und fliegen beim Start auseinander
-
-## Konfiguration
-
-Ablageort: `config.json` neben der `launchone.exe` (portabel), sonst
-`%APPDATA%\KineticLauncher\config.json`. Fehlt die Datei, wird sie beim ersten Start mit
-Standardprogrammen angelegt.
+**Tasten belegen:** Ziehe eine Datei auf die offene Kachel, nutze das Einstellungsfenster
+(Doppelklick aufs Tray-Icon) oder bearbeite die `config.json` direkt:
 
 ```json
 {
   "hotkey": "Alt+Space",
   "theme": "system",
-  "case_sensitive": false,
-  "open_at_cursor": false,
-  "outro_duration_ms": 180,
   "bindings": {
     "e": { "label": "Explorer", "target": "explorer.exe", "args": "" },
-    "t": { "label": "Terminal", "target": "wt.exe", "args": "" },
-    "1": { "label": "Rechner", "target": "calc.exe", "args": "" }
+    "g": { "label": "GitHub",   "target": "https://github.com", "args": "" }
   }
 }
 ```
 
-| Feld | Bedeutung |
-|---|---|
-| `hotkey` | Modifier (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) plus eine Taste: `A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`. Beispiel: `Ctrl+Alt+Space` |
-| `theme` | `system` (folgt Windows), `dark` oder `light`; das Tray-Menü setzt `dark`/`light` |
-| `case_sensitive` | `true`: `t` und `T` können verschiedene Programme starten |
-| `open_at_cursor` | `true`: Kachel am Mauszeiger statt in der Bildschirmmitte |
-| `outro_duration_ms` | Dauer der Ausklang-Animation (60–2000 ms) |
-| `bindings` | Taste (genau ein Zeichen, auch `ä`, `#` …; `?` ist reserviert) → Eintrag |
-| `target` | Programmname, voller Pfad, `.lnk`, Ordner oder URI (`ms-settings:`); `%VAR%` wird ersetzt |
-| `label`, `args` | Optional: Name und Startargumente |
+Ziel kann ein Programm, eine Verknüpfung, ein Ordner, eine Datei, eine Web-Adresse oder
+`ms-settings:` sein, auch mit `%VARIABLEN%`.
 
-Fehler in der Datei meldet das Tray-Icon. In diesem Fall bleibt die bisherige Konfiguration aktiv.
+📖 Das ausführliche **[Benutzerhandbuch](docs/MANUAL.md)** beschreibt alle Funktionen, die
+Konfiguration und die Problemlösung.
 
-## Bauen und testen
+## Aus dem Quellcode bauen
 
-Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW, Paket `winim` (`nimble install winim`).
+Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW und das Paket
+[winim](https://github.com/khchen/winim).
 
 ```sh
+nimble install winim
 nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 69 Tests: Konfiguration, Textfelder, Animation, Shell, Direct2D-Rendering
+nimble test         # 70 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
 nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow und windres)
 ```
 
-Die Render- und Shell-Tests nutzen echte Windows-APIs und laufen nur unter Windows.
+## Technik
 
-## Projektstruktur
+Reines Win32 mit Direct2D und DirectWrite, ohne UI-Framework. Die COM-Anbindung an Direct2D ist
+handgeschrieben, weil winim keine enthält. Die Kachel ist ein Layered Window mit Per-Pixel-Alpha.
+Das Einstellungsfenster nutzt Acrylic-Glas und selbst gezeichnete Steuerelemente. Programme starten
+in einem kurzlebigen Hintergrund-Thread, damit die Kachel nie blockiert.
 
 ```
 src/
   launchone.nim   Einstieg: Fenster, Tray, Hotkey, Tastenauswertung, Drag-and-Drop
-  stage.nim       Kachel: Animations-Zustände, Zeichnen der sieben Animationen
-  settings.nim    Einstellungsfenster (Acrylic, selbst gezeichnete Steuerelemente)
-  config.nim      config.json lesen, prüfen und schreiben, Hotkey-Parser, Tastensuche
-  shell.nim       Programmstart im Hintergrund-Thread, Pfad- und .lnk-Auflösung, Icons
-  d2d.nim         Minimale Direct2D-/DirectWrite-Anbindung (winim enthält keine)
+  stage.nim       Kachel: Zustände und die 27 Animationen
+  settings.nim    Einstellungsfenster
+  msgbox.nim      Hinweis- und Rückfragefenster im Glas-Stil
+  config.nim      config.json lesen, prüfen und sicher schreiben, Hotkey-Parser
+  shell.nim       Programmstart, Pfad- und .lnk-Auflösung, Icons
+  d2d.nim         Direct2D-/DirectWrite-Anbindung
+  theme.nim       Hell/Dunkel-Farben
+  i18n.nim        Übersetzungen (eine neue Sprache = eine zusätzliche Spalte)
   textedit.nim    Logik der Textfelder
   anim.nim        Animations- und Layout-Mathematik
-  i18n.nim        Übersetzungen (Englisch, Deutsch) und Spracherkennung
 tests/            Unit- und Rendertests
-res/, tools/      App-Icon und Generator-Skript
 ```
 
 ## Bekannte Einschränkungen
 
-- **Hotkey bereits belegt:** Ist der Hotkey schon von einem anderen Programm belegt, meldet das
-  Tray-Icon das. Dann in den Einstellungen einen anderen wählen.
-- **Drag-and-Drop:** Funktioniert nur, wenn die Kachel *während* des Ziehens per Hotkey geöffnet
-  wird. Ein Klick in den Explorer schließt sie.
-- **Einstellungsfenster:** keine IME-Eingabe (z. B. Japanisch). Schließen ohne Speichern verwirft
-  Änderungen ohne Nachfrage.
-- **Icons:** Sie werden in der Größe für die System-DPI geladen. Auf Monitoren mit anderer
-  Skalierung werden sie skaliert.
-- **Übersicht (`?`/`F1`):** Ab etwa 48 Belegungen wird sie eng.
+- Das Einstellungsfenster kennt keine IME-Eingabe (z. B. Japanisch).
+- Ab etwa 48 Belegungen wird die Übersicht eng.
+- Ziele auf Netzlaufwerken zeigen kein Icon. Das ist Absicht, damit ein Server, der offline ist,
+  nichts einfriert.
+
+## Lizenz
+
+[MIT](LICENSE)
