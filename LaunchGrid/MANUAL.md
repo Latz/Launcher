@@ -1,13 +1,13 @@
-# Spatial Launcher – Benutzerhandbuch
+# LaunchGrid – Benutzerhandbuch
 
 Ein kleiner, resident laufender Programmstarter für Windows. Hotkey drücken, Kachel wählen (meist mit **einer** Taste), fertig – ohne Tippen und ohne Suchfeld.
 
 ## 1. Start und Installation
 
-- `launcher.exe` starten. Es gibt nur eine Instanz; ein zweiter Start tut nichts.
+- `launchgrid.exe` starten. Es gibt nur eine Instanz; ein zweiter Start tut nichts.
 - Beim ersten Start entsteht `config.json` **neben der exe** mit Beispielkacheln.
-- Der Launcher läuft unsichtbar im Hintergrund (ca. 2 MB RAM). Das **Tray-Icon** liegt ggf. unter dem `^` im Infobereich.
-- Autostart: Verknüpfung auf `launcher.exe` in `shell:startup` legen.
+- LaunchGrid läuft unsichtbar im Hintergrund (ca. 2 MB RAM). Das **Tray-Icon** liegt ggf. unter dem `^` im Infobereich.
+- Autostart: in den Einstellungen „Mit Windows starten“ einschalten.
 
 ## 2. Öffnen und Schließen
 
@@ -129,7 +129,7 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
 - **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
 - **Kachel:** `name` (Anzeigename), `path` (exe, `.lnk`, `.msc`, Programmname im PATH oder URI wie `ms-settings:`), optional `args`, `dir`, `admin`. Eine leere Kachel ist `{}`.
-- Ist die Datei fehlerhaft, startet der Launcher mit Standardwerten und überschreibt die kaputte Datei **nicht**, damit du sie reparieren kannst.
+- Ist die Datei fehlerhaft, startet LaunchGrid mit Standardwerten und überschreibt die kaputte Datei **nicht**, damit du sie reparieren kannst.
 
 ## 9. Tray-Menü
 
@@ -139,7 +139,7 @@ Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *N
 
 | Problem | Lösung |
 |---|---|
-| Overlay erscheint nicht | Läuft `launcher.exe` (Task-Manager)? Hotkey von anderer App belegt? Anderen Hotkey wählen. |
+| Overlay erscheint nicht | Läuft `launchgrid.exe` (Task-Manager)? Hotkey von anderer App belegt? Anderen Hotkey wählen. |
 | Kein Tray-Icon | Unter dem `^` im Infobereich suchen und in die Taskleiste ziehen. |
 | Kachel startet nicht | Pfad in `config.json` prüfen (voller Pfad oder im PATH). Rechtsklick → *Dateipfad im Explorer öffnen* zeigt, ob er existiert. |
 | Admin-Start ohne Wirkung | UAC-Abfrage abgelehnt oder hinter einem anderen Fenster. |

@@ -54,6 +54,7 @@ proc setAutostart*(on: bool) =
   if RegOpenKeyExW(HKEY_CURRENT_USER, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_SET_VALUE, addr k) != 0: return
   if on:
     let v = newWideCString("\"" & getAppFilename() & "\"")
-    discard RegSetValueExW(k, "SpatialLauncher", 0, REG_SZ, cast[ptr BYTE](unsafeAddr v[0]), DWORD((v.len + 1) * 2))
-  else: discard RegDeleteValueW(k, "SpatialLauncher")
+    discard RegSetValueExW(k, "LaunchGrid", 0, REG_SZ, cast[ptr BYTE](unsafeAddr v[0]), DWORD((v.len + 1) * 2))
+  else: discard RegDeleteValueW(k, "LaunchGrid")
+  discard RegDeleteValueW(k, "SpatialLauncher")   # Eintrag aus der Zeit vor der Umbenennung
   RegCloseKey(k)

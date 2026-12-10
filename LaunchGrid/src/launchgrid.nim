@@ -140,7 +140,7 @@ proc notify(title, text: string) =
   Shell_NotifyIconW(NIM_MODIFY, addr n)
 
 proc reportMissing() =
-  if missing.len > 0: notify("SpatialLauncher", "Ziel nicht gefunden: " & missing.join(", "))
+  if missing.len > 0: notify("LaunchGrid", "Ziel nicht gefunden: " & missing.join(", "))
 
 proc grabFocus() =
   ## Fokus trotz Foreground-Lock per Thread-Input-Anbindung holen (nötig, wenn der Auslöser kein RegisterHotKey ist).
@@ -490,23 +490,23 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     Shell_NotifyIconW(NIM_ADD, addr nid)
     return 0
   try: wndProcImpl(h, msg, wp, lp)
-  except Exception: 0   # eine Ausnahme darf den residenten Launcher nicht beenden
+  except Exception: 0   # eine Ausnahme darf das residente LaunchGrid nicht beenden
 
 proc main() =
   discard setDpiCtx(cast[pointer](-4))  # PER_MONITOR_AWARE_V2
-  let mtx = CreateMutexW(nil, TRUE, "SpatialLauncherSingleton")
+  let mtx = CreateMutexW(nil, TRUE, "LaunchGridSingleton")
   if GetLastError() == ERROR_ALREADY_EXISTS:   # läuft schon: das vorhandene Overlay ein-/ausblenden statt still zu beenden
-    PostMessageW(FindWindowW("SpatialLauncherWnd", nil), WmToggle, 0, 0)
+    PostMessageW(FindWindowW("LaunchGridWnd", nil), WmToggle, 0, 0)
     return
   if not initGfx():
-    MessageBoxW(0, "Direct2D/DirectWrite nicht verfügbar", "SpatialLauncher", MB_ICONERROR)
+    MessageBoxW(0, "Direct2D/DirectWrite nicht verfügbar", "LaunchGrid", MB_ICONERROR)
     return
   let inst = GetModuleHandleW(nil)
   var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
-    hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: "SpatialLauncherWnd")
+    hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: "LaunchGridWnd")
   RegisterClassExW(addr wc)
-  hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_LAYERED, "SpatialLauncherWnd",
-    "SpatialLauncher", WS_POPUP, 0, 0, 388, 384, 0, 0, inst, nil)
+  hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_LAYERED, "LaunchGridWnd",
+    "LaunchGrid", WS_POPUP, 0, 0, 388, 384, 0, 0, inst, nil)
 
   wmTaskbar = RegisterWindowMessageW("TaskbarCreated")
   discard coInit(nil, 2)
@@ -519,12 +519,12 @@ proc main() =
   nid = NOTIFYICONDATAW(cbSize: DWORD sizeof(NOTIFYICONDATAW), hWnd: hwnd, uID: 1,
     uFlags: NIF_MESSAGE or NIF_ICON or NIF_TIP, uCallbackMessage: WmTray,
     hIcon: makeAppIcon())
-  for i, c in "SpatialLauncher": nid.szTip[i] = WCHAR c
+  for i, c in "LaunchGrid": nid.szTip[i] = WCHAR c
   Shell_NotifyIconW(NIM_ADD, addr nid)
   SetTimer(hwnd, 5, 300_000, nil)
   reportMissing()
   if not hotkeyOk and paramCount() == 0:
-    MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "SpatialLauncher", MB_ICONWARNING)
+    MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "LaunchGrid", MB_ICONWARNING)
   if paramCount() > 0 and paramStr(1) == "--show": showOverlay()  # Test/Debug
   var m: MSG
   while GetMessageW(addr m, 0, 0, 0) > 0:

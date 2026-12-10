@@ -5,7 +5,7 @@ import std/[strutils, unicode]
 import config, d2d
 
 const
-  ClsName = "SpatialLauncherSettings"
+  ClsName = "LaunchGridSettings"
   Cyan = 0x3DD6F5
   CBg = 0x15171C
   CRow = 0x20242C

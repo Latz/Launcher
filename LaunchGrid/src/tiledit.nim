@@ -6,7 +6,7 @@ import std/os
 import config, d2d
 
 const
-  Cls = "SpatialLauncherTileEdit"
+  Cls = "LaunchGridTileEdit"
   Labels = ["Name", "Programm / Datei / Ordner / Adresse", "Argumente", "Arbeitsverzeichnis"]
 
 var
