@@ -20,7 +20,10 @@ const
 
 type
   StageState* = enum idle, triggerLaunch, triggerInvalid, peek, closing, assign
-  AnimMode* = enum ripple, lissajous, particles, orbit, vortex, bars, polygon   # bei jedem Öffnen zufällig
+  AnimMode* = enum   # bei jedem Öffnen zufällig
+    ripple, lissajous, particles, orbit, vortex, bars, polygon,
+    waves, grid, sunflower, radar, pulse, helix, rays, rose, arcs, tunnel,
+    stars, clock, pendulums, snow, spiro, honeycomb, bounce, infinity, cube, blob
   PeekItem* = tuple[key, label: string]
   Stage* = object
     state*: StageState
@@ -312,25 +315,330 @@ proc drawPolygon(s: Stage, burst: float) =
       drawLine(s.rt, polar(rr, rot + 2 * PI * i.float / n.float), polar(rr, rot + 2 * PI * (i + 1).float / n.float),
                s.brush, 1.5)
 
+proc ease(burst: float): (float, float) =
+  ## (Ausschlag, Deckkraft) zu burst; idle (<0) = (0, 1).
+  if burst < 0: (0.0, 1.0) else: (easeOutCubic(burst), 1 - burst)
+
+proc dot(s: Stage, c: D2D1_POINT_2F, r: float, col: D2D1_COLOR_F) =
+  setColor(s.brush, col)
+  fillEllipse(s.rt, circle(c.x, c.y, r * (if dark: 1.0 else: 1.3)), s.brush)
+
+template curve(s: Stage, n: int, col: D2D1_COLOR_F, w: float, f: untyped) =
+  ## Polylinie aus n Segmenten; `f` ist ein Punkt-Ausdruck in `u` ∈ 0..1.
+  setColor(s.brush, col)
+  var prev, cur: D2D1_POINT_2F
+  for i in 0 .. n:
+    let u {.inject.} = i / n
+    cur = f
+    if i > 0: drawLine(s.rt, prev, cur, s.brush, w.float32)
+    prev = cur
+
+proc drawWaves(s: Stage, burst: float) =
+  ## Drei überlagerte Sinuswellen. burst: Amplitude schlägt hoch, Wellen laufen schneller.
+  let (e, fade) = ease(burst)
+  for k in 0 .. 2:
+    let amp = (14 + 6 * k.float) * (1 + 2 * e)
+    let ph = s.t * (1.2 + 0.5 * k.float) * (1 + 4 * e) + k.float * 2.1
+    s.curve(60, glow((0.7 - 0.2 * k.float) * fade), 1.5):
+      pt(40 + 160 * u, CoreY + amp * sin(2 * PI * (1.5 + 0.5 * k.float) * u + ph) * sin(PI * u))
+
+proc drawGrid(s: Stage, burst: float) =
+  ## 7×7-Punktraster, durch das eine Welle von der Mitte läuft. burst: Punkte werden nach außen gedrückt.
+  let (e, fade) = ease(burst)
+  for i in -3 .. 3:
+    for j in -3 .. 3:
+      let d = sqrt(float(i * i + j * j))
+      let w = 0.5 + 0.5 * sin(s.t * 3 - d * 1.2)
+      let push = 1 + 0.8 * e * (1 + d / 4)
+      s.dot(pt(Center + i.float * 18 * push, CoreY + j.float * 15 * push), 1.2 + 1.6 * w,
+            glow((0.15 + 0.6 * w) * fade))
+
+proc drawSunflower(s: Stage, burst: float) =
+  ## Phyllotaxis: Punkte im goldenen Winkel, langsam drehend. burst: die Blüte öffnet sich.
+  let (e, fade) = ease(burst)
+  let golden = PI * (3 - sqrt(5.0))
+  for i in 1 .. 90:
+    let k = 1 - i / 90
+    let b = breath(s.t - i.float * 0.03, 2.4)
+    s.dot(polar(6.5 * sqrt(i.float) * (1 + 1.2 * e), i.float * golden + s.t * 0.3),
+          0.8 + 1.4 * k * (0.7 + 0.3 * b), glow((0.2 + 0.6 * k) * fade))
+
+proc drawRadar(s: Stage, burst: float) =
+  ## Radarschirm: kreisender Zeiger mit Nachleuchten, Blips leuchten beim Überstreichen auf. burst: Ring blitzt nach außen.
+  let (e, fade) = ease(burst)
+  let a = s.t * 2.2 * (1 + 2 * e)
+  for r in [30.0, 60.0]: s.ring(r, glow(0.15 * fade), 1.0)
+  for i in 0 .. 11:
+    let k = 1 - i / 12
+    setColor(s.brush, glow(0.75 * k * k * fade))
+    drawLine(s.rt, pt(Center, CoreY), polar(62, a - i.float * 0.07), s.brush, 1.5)
+  for (r, at) in [(40.0, 1.0), (52.0, 3.7), (24.0, 5.1)]:
+    s.dot(polar(r, at), 2.5, glow(0.9 * exp(-1.2 * floorMod(a - at, 2 * PI)) * fade))
+  if burst >= 0: s.ring(20 + 100 * e, glow(0.8 * fade), 2.0)
+
+proc heartbeat(x: float): float =
+  ## Ein Herzschlag auf x ∈ 0..1: P-Welle, QRS-Zacken, T-Welle.
+  proc g(c, w: float): float = exp(-(((x - c) / w) ^ 2))   # unäres Minus bindet stärker als ^
+  0.12 * g(0.2, 0.04) - 0.15 * g(0.36, 0.012) + g(0.4, 0.015) - 0.3 * g(0.44, 0.015) + 0.25 * g(0.65, 0.06)
+
+proc drawPulse(s: Stage, burst: float) =
+  ## EKG-Linie, die von links nach rechts geschrieben wird. burst: starker Ausschlag auf ganzer Breite.
+  let (e, fade) = ease(burst)
+  let head = (s.t * 0.6) mod 1.0
+  let amp = 45 * (1 + 0.8 * e)
+  var prev = pt(30, CoreY)
+  for i in 1 .. 90:
+    let u = i / 90
+    let behind = 1 - floorMod(head - u, 1.0)
+    let cur = pt(30 + 180 * u, CoreY - amp * heartbeat((u * 2) mod 1.0))
+    setColor(s.brush, glow(min(1.0, 0.85 * behind * behind + 0.6 * e) * fade))
+    drawLine(s.rt, prev, cur, s.brush, 1.5)
+    prev = cur
+  s.dot(pt(30 + 180 * head, CoreY - amp * heartbeat((head * 2) mod 1.0)), 2.5, glow(0.9 * fade))
+
+proc drawHelix(s: Stage, burst: float) =
+  ## DNA-Doppelhelix, um die Längsachse drehend. burst: die Stränge reißen auseinander.
+  let (e, fade) = ease(burst)
+  const N = 16
+  for i in 0 ..< N:
+    let x = 45 + 150 * i / (N - 1)
+    let ph = i.float * 0.5 + s.t * 1.6
+    let amp = 34 * (1 + 1.5 * e)
+    let (y1, y2) = (CoreY + amp * sin(ph), CoreY - amp * sin(ph))
+    let depth = 0.5 + 0.5 * cos(ph)   # vorne heller und größer
+    setColor(s.brush, glow(0.18 * fade * (1 - e)))
+    drawLine(s.rt, pt(x, y1), pt(x, y2), s.brush, 1.0)
+    s.dot(pt(x, y1), 1.5 + 1.5 * depth, glow((0.3 + 0.6 * depth) * fade))
+    s.dot(pt(x, y2), 1.5 + 1.5 * (1 - depth), glow((0.3 + 0.6 * (1 - depth)) * fade))
+
+proc drawRays(s: Stage, burst: float) =
+  ## Strahlenkranz, jeder Strahl atmet versetzt. burst: Strahlen schießen bis zum Rand.
+  let (e, fade) = ease(burst)
+  const N = 24
+  for i in 0 ..< N:
+    let a = 2 * PI * i.float / N + s.t * 0.15
+    let w = 0.5 + 0.5 * sin(s.t * 2.2 + i.float * 0.9)
+    let r0 = 18 + 60 * e
+    setColor(s.brush, glow((0.25 + 0.55 * w) * fade))
+    drawLine(s.rt, polar(r0, a), polar(r0 + (10 + 28 * w) * (1 + 1.5 * e), a), s.brush, 2.0)
+
+proc drawRose(s: Stage, burst: float) =
+  ## Rosenkurve r = cos(2,5·θ) mit Nachleuchten, langsam drehend. burst: Blüte wächst und dreht auf.
+  let (e, fade) = ease(burst)
+  let rot = s.t * 0.3 * (1 + 5 * e)
+  let r = 62 * (1 + 0.8 * e) * (0.9 + 0.1 * breath(s.t, 2.4))
+  for layer in 0 .. 1:
+    let lag = layer.float * 0.12
+    s.curve(200, glow((if layer == 0: 0.7 else: 0.18) * fade), (if layer == 0: 1.5 else: 1.0)):
+      polar(r * cos(2.5 * 4 * PI * u), 4 * PI * u + rot - lag)
+
+proc drawArcs(s: Stage, burst: float) =
+  ## Drei konzentrische Bögen, gegenläufig kreisend. burst: Bögen schließen sich zum Ring und weiten sich.
+  let (e, fade) = ease(burst)
+  for k in 0 .. 2:
+    let r = (26 + 18 * k.float) * (1 + 0.8 * e)
+    let len = (0.9 + 0.5 * sin(s.t * 1.3 + k.float)) * (1 - e) + 2 * PI * e
+    let start = s.t * (if k mod 2 == 0: 1.4 else: -1.0) * (1 + 0.3 * k.float)
+    s.curve(40, glow((0.75 - 0.15 * k.float) * fade), 3.0 - 0.6 * k.float):
+      polar(r, start + len * u)
+
+proc drawTunnel(s: Stage, burst: float) =
+  ## Quadrate fliegen aus der Tiefe nach vorn. burst: der Flug beschleunigt stark.
+  let (e, fade) = ease(burst)
+  const N = 6
+  let travel = s.t * 0.35 + e * 1.5
+  for i in 0 ..< N:
+    let z = floorMod(i / N + travel, 1.0)    # 0 = fern, 1 = nah
+    let r = 8 + 80 * z * z
+    let rot = z * 1.2 + s.t * 0.2
+    setColor(s.brush, glow(sin(PI * z) * 0.7 * fade))
+    for j in 0 .. 3:
+      drawLine(s.rt, polar(r, rot + j.float * PI / 2), polar(r, rot + (j + 1).float * PI / 2),
+               s.brush, float32(0.8 + 1.5 * z))
+
+proc noise(i: int, k: float): float =
+  ## Fester Pseudozufall 0..1 je Index: Animationen ohne gespeicherten Zustand.
+  let v = sin(i.float * 12.9898 + k * 78.233) * 43758.5453
+  v - floor(v)
+
+proc drawStars(s: Stage, burst: float) =
+  ## Sternenfeld: Sterne fliegen aus der Mitte heran. burst: Warp, Sterne ziehen Schweife.
+  let (e, fade) = ease(burst)
+  for i in 0 ..< 40:
+    let a = 2 * PI * noise(i, 1)
+    let z = floorMod(noise(i, 2) + s.t * 0.25 + e * 0.8, 1.0)    # 0 = fern, 1 = nah
+    let r = 4 + 110 * z * z
+    if e > 0:
+      setColor(s.brush, glow(0.7 * z * fade))
+      drawLine(s.rt, polar(r * (1 - 0.4 * e), a), polar(r, a), s.brush, float32(0.6 + 1.5 * z))
+    s.dot(polar(r, a), 0.5 + 1.8 * z, glow((0.2 + 0.7 * z) * fade))
+
+proc drawClock(s: Stage, burst: float) =
+  ## Ziffernblatt mit zwölf Strichen und zwei Zeigern. burst: Zeiger wirbeln, das Blatt weitet sich.
+  let (e, fade) = ease(burst)
+  let r = 58 * (1 + 0.6 * e)
+  for i in 0 ..< 12:
+    let a = 2 * PI * i.float / 12
+    setColor(s.brush, glow((if i mod 3 == 0: 0.6 else: 0.3) * fade))
+    drawLine(s.rt, polar(r - (if i mod 3 == 0: 9.0 else: 5.0), a), polar(r, a), s.brush, 1.5)
+  let m = s.t * 1.2 + e * 12 - PI / 2
+  setColor(s.brush, glow(0.8 * fade))
+  drawLine(s.rt, pt(Center, CoreY), polar(r * 0.8, m), s.brush, 1.5)
+  setColor(s.brush, glow(0.6 * fade))
+  drawLine(s.rt, pt(Center, CoreY), polar(r * 0.5, s.t * 0.1 + e * 2 - PI / 2), s.brush, 2.5)
+  s.dot(pt(Center, CoreY), 3.5, glow(0.9 * fade))
+
+proc drawPendulums(s: Stage, burst: float) =
+  ## Pendelwelle: zwölf Pendel mit leicht verschiedener Frequenz laufen aus und wieder zusammen. burst: großer Ausschlag.
+  let (e, fade) = ease(burst)
+  const N = 12
+  for i in 0 ..< N:
+    let x = 42 + 156 * i / (N - 1)
+    let y = CoreY + 10 + 32 * (1 + 1.2 * e) * sin(s.t * (1.2 + 0.12 * i.float))
+    setColor(s.brush, glow(0.15 * fade))
+    drawLine(s.rt, pt(x, CoreY - 50), pt(x, y), s.brush, 1.0)
+    s.dot(pt(x, y), 3.5, glow(0.75 * fade))
+
+proc drawSnow(s: Stage, burst: float) =
+  ## Schneefall mit seitlichem Taumeln. burst: Flocken werden aus der Mitte weggeblasen.
+  let (e, fade) = ease(burst)
+  for i in 0 ..< 36:
+    var y = 30 + floorMod(noise(i, 4) * 160 + s.t * (12 + 14 * noise(i, 3)), 160.0)
+    var x = 30 + 180 * noise(i, 5) + 6 * sin(s.t * 1.3 + i.float)
+    let (dx, dy) = (x - Center, y - CoreY)
+    let d = max(1.0, sqrt(dx * dx + dy * dy))
+    x += dx / d * 90 * e
+    y += dy / d * 90 * e
+    s.dot(pt(x, y), 0.8 + 1.4 * noise(i, 6), glow((0.25 + 0.5 * noise(i, 6)) * fade))
+
+proc spiroPt(th, d, k, rot: float): D2D1_POINT_2F =
+  ## Hypotrochoide (R=5, r=3), auf Radius k normiert und um rot gedreht.
+  let (x, y) = ((2 * cos(th) + 1.6 * d * cos(2 / 3 * th)) / (2 + 1.6 * d),
+                (2 * sin(th) - 1.6 * d * sin(2 / 3 * th)) / (2 + 1.6 * d))
+  pt(Center + k * (x * cos(rot) - y * sin(rot)), CoreY + k * (x * sin(rot) + y * cos(rot)))
+
+proc drawSpiro(s: Stage, burst: float) =
+  ## Spirograph, der sich langsam verformt. burst: wächst und dreht auf.
+  let (e, fade) = ease(burst)
+  let d = 0.6 + 0.25 * sin(s.t * 0.4)
+  let rot = s.t * 0.2 + 3 * e
+  let k = 62 * (1 + 0.7 * e)
+  s.curve(300, glow(0.55 * fade), 1.0):
+    spiroPt(6 * PI * u, d, k, rot)
+
+proc drawHoneycomb(s: Stage, burst: float) =
+  ## Sieben Waben, die nacheinander aufleuchten. burst: die Waben fliegen auseinander.
+  let (e, fade) = ease(burst)
+  const R = 20.0
+  for k in 0 .. 6:
+    let c = if k == 0: pt(Center, CoreY)
+            else: polar(R * sqrt(3.0) * (1 + 1.5 * e), PI / 6 + (k - 1).float * PI / 3)
+    let w = 0.5 + 0.5 * sin(s.t * 2 - k.float * 0.9)
+    setColor(s.brush, glow((0.2 + 0.6 * w) * fade))
+    for j in 0 ..< 6:
+      let (a0, a1) = (j.float * PI / 3, (j + 1).float * PI / 3)
+      drawLine(s.rt, pt(c.x + (R - 2) * cos(a0), c.y + (R - 2) * sin(a0)),
+               pt(c.x + (R - 2) * cos(a1), c.y + (R - 2) * sin(a1)), s.brush, 1.5)
+
+proc drawBounce(s: Stage, burst: float) =
+  ## Fünf Bälle hüpfen versetzt auf einer Linie. burst: alle springen aus dem Bild.
+  let (e, fade) = ease(burst)
+  let ground = CoreY + 40
+  setColor(s.brush, glow(0.2 * fade))
+  drawLine(s.rt, pt(50, ground + 5), pt(190, ground + 5), s.brush, 1.0)
+  for i in 0 ..< 5:
+    let ph = (s.t * 1.1 + i.float * 0.2) mod 1.0
+    let h = 4 * ph * (1 - ph) * 55
+    s.dot(pt(64 + i.float * 28, ground - h - 150 * e), 4.5, glow((0.4 + 0.4 * h / 55) * fade))
+
+proc drawInfinity(s: Stage, burst: float) =
+  ## Ein Komet zieht eine liegende Acht mit leuchtendem Schweif. burst: die Acht weitet sich, der Komet rast.
+  let (e, fade) = ease(burst)
+  let k = 70 * (1 + 0.6 * e)
+  let head = s.t * 1.1 + 6 * e
+  proc lem(a: float): D2D1_POINT_2F =
+    let d = 1 + sin(a) * sin(a)
+    pt(Center + k * cos(a) / d, CoreY + k * sin(a) * cos(a) / d)
+  s.curve(80, glow(0.12 * fade), 1.0):
+    lem(2 * PI * u)
+  for i in 0 ..< 24:
+    let q = 1 - i / 24
+    s.dot(lem(head - i.float * 0.06), 0.6 + 2.6 * q, glow(0.85 * q * fade))
+
+proc drawCube(s: Stage, burst: float) =
+  ## Drahtgitter-Würfel, der um zwei Achsen rotiert. burst: dreht auf und wächst.
+  let (e, fade) = ease(burst)
+  let (ay, ax) = (s.t * 0.7 + 4 * e, s.t * 0.45 + 2 * e)
+  let size = 30 * (1 + 0.9 * e)
+  var p: array[8, D2D1_POINT_2F]
+  var depth: array[8, float]
+  for i in 0 ..< 8:
+    var (x, y, z) = (float((i and 1) * 2 - 1), float((i shr 1 and 1) * 2 - 1), float((i shr 2 and 1) * 2 - 1))
+    (x, z) = (x * cos(ay) + z * sin(ay), z * cos(ay) - x * sin(ay))
+    (y, z) = (y * cos(ax) - z * sin(ax), y * sin(ax) + z * cos(ax))
+    let persp = 4 / (4 + z)
+    p[i] = pt(Center + x * size * persp, CoreY + y * size * persp)
+    depth[i] = z
+  for a in 0 ..< 8:
+    for bit in [1, 2, 4]:
+      if (a and bit) == 0:
+        let b = a or bit
+        setColor(s.brush, glow((0.5 - 0.1 * (depth[a] + depth[b])) * fade))   # hinten dunkler
+        drawLine(s.rt, p[a], p[b], s.brush, 1.5)
+
+proc blobR(th, t, e: float): float =
+  (44 + 60 * e) * (1 + (0.08 + 0.25 * e) *
+    (sin(3 * th + t * 1.3) + 0.6 * sin(5 * th - t * 1.9) + 0.4 * sin(7 * th + t * 0.7)) / 2)
+
+proc drawBlob(s: Stage, burst: float) =
+  ## Weicher Ring, dessen Rand von drei Wellen verformt wird. burst: der Rand schlägt aus und weitet sich.
+  let (e, fade) = ease(burst)
+  for layer in 0 .. 1:
+    let tt = s.t - layer.float * 0.25
+    s.curve(120, glow((if layer == 0: 0.7 else: 0.2) * fade), (if layer == 0: 1.5 else: 1.0)):
+      polar(blobR(2 * PI * u, tt, e), 2 * PI * u)
+
+proc drawShape(s: Stage, burst: float) =
+  ## Gemeinsamer Verteiler für alle Modi mit burst-Parameter (<0 = idle).
+  case s.mode
+  of ripple: s.drawRipple(burst)
+  of orbit: s.drawOrbit(burst)
+  of vortex: s.drawVortex(burst)
+  of bars: s.drawBars(burst)
+  of polygon: s.drawPolygon(burst)
+  of waves: s.drawWaves(burst)
+  of grid: s.drawGrid(burst)
+  of sunflower: s.drawSunflower(burst)
+  of radar: s.drawRadar(burst)
+  of pulse: s.drawPulse(burst)
+  of helix: s.drawHelix(burst)
+  of rays: s.drawRays(burst)
+  of rose: s.drawRose(burst)
+  of arcs: s.drawArcs(burst)
+  of tunnel: s.drawTunnel(burst)
+  of stars: s.drawStars(burst)
+  of clock: s.drawClock(burst)
+  of pendulums: s.drawPendulums(burst)
+  of snow: s.drawSnow(burst)
+  of spiro: s.drawSpiro(burst)
+  of honeycomb: s.drawHoneycomb(burst)
+  of bounce: s.drawBounce(burst)
+  of infinity: s.drawInfinity(burst)
+  of cube: s.drawCube(burst)
+  of blob: s.drawBlob(burst)
+  of lissajous, particles: discard
+
 proc drawIdle(s: Stage) =
   case s.mode
-  of ripple: s.drawRipple(-1)
   of lissajous: s.drawLissajous(0)
   of particles: s.drawParticles()
-  of orbit: s.drawOrbit(-1)
-  of vortex: s.drawVortex(-1)
-  of bars: s.drawBars(-1)
-  of polygon: s.drawPolygon(-1)
+  else: s.drawShape(-1)
 
 proc drawBurst(s: Stage, p, dt: float) =
   case s.mode
-  of ripple: s.drawRipple(p)
   of lissajous: s.drawLissajous(exp(-7 * dt))
   of particles: s.drawParticles()
-  of orbit: s.drawOrbit(p)
-  of vortex: s.drawVortex(p)
-  of bars: s.drawBars(p)
-  of polygon: s.drawPolygon(p)
+  else: s.drawShape(p)
 
 proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, top: float, opacity = 1.0) =
   if icon != nil:

@@ -192,7 +192,7 @@ suite "Stage-Zustände":
 
   test "shuffle wählt nie zweimal denselben Modus, erreicht aber alle":
     var seen: set[AnimMode]
-    for _ in 1 .. 200:
+    for _ in 1 .. 1000:   # bei 27 Modi bleibt so praktisch keiner zufällig ungesehen
       let before = s.mode
       s.shuffle()
       check s.mode != before
