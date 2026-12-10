@@ -4,6 +4,9 @@ import ../src/config
 let d = defaultConfig()
 doAssert d.pages.len == 3 and d.pages[0].tiles[0].path == "explorer.exe"
 doAssert fromJson(d.toJson) == d                       # Roundtrip
+var lk = d
+lk.pages[0].tiles[0].locked = true
+doAssert fromJson(lk.toJson).pages[0].tiles[0].locked    # Schutz bleibt gespeichert
 doAssert d.toJson["grid"].getStr == "3x3"
 doAssert fromJson(parseJson("{}")).pages.len == 3      # fehlende Felder -> Defaults
 doAssert fromJson(parseJson("""{"mouse_trigger": true}""")).mouseTrigger and not d.mouseTrigger

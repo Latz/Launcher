@@ -10,6 +10,7 @@ type
   Tile* = object
     name*, path*, args*, dir*: string
     admin*: bool
+    locked*: bool   # geschützt: Drop einer Datei ersetzt die Kachel nicht
   Page* = object
     name*: string
     tiles*: array[MaxSlots, Tile]
@@ -51,6 +52,7 @@ proc toJson*(c: Config): JsonNode =
         if t.args.len > 0: o["args"] = %t.args
         if t.dir.len > 0: o["dir"] = %t.dir
         if t.admin: o["admin"] = %true
+        if t.locked: o["locked"] = %true
       tiles.add o
     result["pages"].add %*{"name": p.name, "tiles": tiles}
 
@@ -72,7 +74,7 @@ proc fromJson*(n: JsonNode): Config =
     for i, t in p{"tiles"}.getElems:
       if i >= MaxSlots: break
       pg.tiles[i] = Tile(name: t{"name"}.getStr, path: t{"path"}.getStr, args: t{"args"}.getStr,
-                         dir: t{"dir"}.getStr, admin: t{"admin"}.getBool)
+                         dir: t{"dir"}.getStr, admin: t{"admin"}.getBool, locked: t{"locked"}.getBool)
     result.pages.add pg
   if result.pages.len == 0: result.pages = d.pages
 

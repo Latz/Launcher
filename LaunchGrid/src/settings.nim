@@ -2,17 +2,20 @@
 ## "Speichern" übergibt sie per Callback, ESC verwirft.
 import winim/lean
 import std/[strutils, unicode]
-import config, d2d
+import config, d2d, theme, shadow
+
+template Cyan: int = (if dark: 0x3DD6F5 else: 0x0891B2)
+template CCyanHov: int = (if dark: 0x6FE3F8 else: 0x0E7490)
+template COnAccent: int = (if dark: 0x15171C else: 0xFFFFFF)   # Text/Knopf auf Cyan-Flächen
+template CBg: int = (if dark: 0x15171C else: 0xF7F8FA)
+template CRow: int = (if dark: 0x20242C else: 0xFFFFFF)
+template CHov: int = (if dark: 0x2E3440 else: 0xE5E8EE)
+template CHi: int = (if dark: 0x3B4252 else: 0xD5DAE3)
+template CText: int = (if dark: 0xECEFF4 else: 0x1F2328)
+template CMuted: int = (if dark: 0x8F98A8 else: 0x6B7280)
 
 const
   ClsName = "LaunchGridSettings"
-  Cyan = 0x3DD6F5
-  CBg = 0x15171C
-  CRow = 0x20242C
-  CHov = 0x2E3440
-  CHi = 0x3B4252
-  CText = 0xECEFF4
-  CMuted = 0x8F98A8
   BaseW = 560'f32
   Pad = 24'f32
   RowH = 32'f32
@@ -50,7 +53,7 @@ type
     on, primary: bool
 
 var
-  hw: HWND
+  hw, shadowWnd: HWND
   srt, sbrush, fTitle, fLabel, fSection, fCtr: pointer
   scale = 1'f32
   draft: Config
@@ -158,15 +161,18 @@ proc makeFonts() =
 proc paint() =
   var rc: RECT
   GetClientRect(hw, addr rc)
-  if srt == nil: (srt, sbrush) = makeHwndTarget(hw, rc.right, rc.bottom)
+  if srt == nil: (srt, sbrush) = makeHwndTarget(hw, rc.right, rc.bottom, true)   # Alpha: weiche Ecken
   if srt == nil or fTitle == nil or fLabel == nil or fSection == nil or fCtr == nil: return
   proc fill(c: int) =
     var cc = col(c)
     setColor(sbrush, cc)
   proc rrect(r: RectF, rad: float32): RRect = RRect(rc: r, rx: rad * scale, ry: rad * scale)
-  var bg = col(CBg)
+  var bg = col(CBg, 0)
   beginDraw(srt)
   clear(srt, bg)
+  block:
+    var panel = RRect(rc: RectF(l: 0, t: 0, r: float32 rc.right, b: float32 rc.bottom), rx: Radius * scale, ry: Radius * scale)
+    fill(CBg); fillRR(srt, panel, sbrush)
   let (ws, _) = build()
   for w in ws:
     var r = sr(w.r)
@@ -189,14 +195,14 @@ proc paint() =
     of kSeg:
       if w.on:
         var rr = rrect(r, 6); fill(Cyan); fillRR(srt, rr, sbrush)
-        fill(CBg)
+        fill(COnAccent)
       else:
         if hov: (var rr = rrect(r, 6); fill(CHov); fillRR(srt, rr, sbrush))
         fill(CText)
       drawText(srt, w.text, fCtr, r, sbrush)
     of kToggle:
       var rr = rrect(r, 11); fill(if w.on: Cyan else: CHi); fillRR(srt, rr, sbrush)
-      fill(if w.on: CBg else: CText)
+      fill(if w.on: COnAccent else: CText)
       fillEllipse(srt, (if w.on: r.r - 11 * scale else: r.l + 11 * scale), (r.t + r.b) / 2, 8 * scale, sbrush)
     of kStep, kClose, kChip:
       var rr = rrect(r, 6); fill(if hov: CHi else: CHov); fillRR(srt, rr, sbrush)
@@ -208,8 +214,8 @@ proc paint() =
       fill(CText); drawText(srt, w.text, fCtr, r, sbrush)
     of kBtn:
       var rr = rrect(r, 6)
-      fill(if w.primary: (if hov: 0x6FE3F8 else: Cyan) else: (if hov: CHi else: CHov)); fillRR(srt, rr, sbrush)
-      fill(if w.primary: CBg else: CText)
+      fill(if w.primary: (if hov: CCyanHov else: Cyan) else: (if hov: CHi else: CHov)); fillRR(srt, rr, sbrush)
+      fill(if w.primary: COnAccent else: CText)
       drawText(srt, w.text, fCtr, r, sbrush)
   var border = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(rc.right) - 0.5, b: float32(rc.bottom) - 0.5),
                      rx: Radius * scale, ry: Radius * scale)
@@ -219,11 +225,15 @@ proc paint() =
 proc closeDlg() =
   capturing = false; nameEdit = -1
   ShowWindow(hw, SW_HIDE)
+  ShowWindow(shadowWnd, SW_HIDE)
 
 proc commitName() =
   if nameEdit in 0 ..< draft.pages.len and draft.pages[nameEdit].name.strip.len == 0:
     draft.pages[nameEdit].name = "Seite " & $(nameEdit + 1)
   nameEdit = -1
+
+proc placeShadow() =
+  showShadow(shadowWnd, hw, int(Radius * scale), int(24 * scale), int(6 * scale), if dark: 0.55 else: 0.25)
 
 proc fit(center = false) =
   ## Fenstergröße an den Inhalt (Seitenzahl) und den Bildschirm anpassen; Position bleibt, soweit möglich.
@@ -240,8 +250,8 @@ proc fit(center = false) =
   var y = if center: int(workArea.top + workArea.bottom) div 2 - h div 2 else: int rc.top
   y = max(int workArea.top, min(y, int workArea.bottom - h))
   SetWindowPos(hw, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
-  SetWindowRgn(hw, CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32(2 * Radius * scale), int32(2 * Radius * scale)), TRUE)
   if srt != nil: resizeRT(srt, w, h)
+  if IsWindowVisible(hw) != 0: placeShadow()
 
 proc activate(id: int) =
   if nameEdit >= 0 and id != IdPageName + nameEdit: commitName()
@@ -317,6 +327,9 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     var ps: PAINTSTRUCT
     BeginPaint(h, addr ps); paint(); EndPaint(h, addr ps)
   of WM_ERASEBKGND: return 1
+  of WM_SETTINGCHANGE:
+    if isThemeMsg(lp): (refreshTheme(); InvalidateRect(h, nil, FALSE); if IsWindowVisible(h) != 0: placeShadow())
+  of WM_MOVE: moveShadow(shadowWnd, h, int(24 * scale))
   of WM_MOUSEMOVE:
     let id = hit(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
     if id != hoverId: (hoverId = id; InvalidateRect(h, nil, FALSE))
@@ -341,6 +354,9 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   else: return DefWindowProcW(h, msg, wp, lp)
   0
 
+proc invalidateSettings*() =
+  if hw != 0 and IsWindowVisible(hw) != 0: (InvalidateRect(hw, nil, FALSE); placeShadow())
+
 proc openSettings*(cur: Config, onSave: proc(c: Config, origin: seq[int]) {.nimcall.}) =
   draft = cur; saveCb = onSave; origin = @[]
   for i in 0 ..< cur.pages.len: origin.add i
@@ -351,6 +367,8 @@ proc openSettings*(cur: Config, onSave: proc(c: Config, origin: seq[int]) {.nimc
       hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: ClsName)
     RegisterClassExW(addr wc)
     hw = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, ClsName, "Einstellungen", WS_POPUP, 0, 0, 100, 100, 0, 0, inst, nil)
+    extendFrame(hw, true)
+    shadowWnd = newShadow()
   var pt: POINT
   GetCursorPos(addr pt)
   let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
@@ -362,5 +380,6 @@ proc openSettings*(cur: Config, onSave: proc(c: Config, origin: seq[int]) {.nimc
   workArea = mi.rcWork
   fit(true)
   ShowWindow(hw, SW_SHOW)
+  placeShadow()
   SetForegroundWindow(hw)
   InvalidateRect(hw, nil, FALSE)

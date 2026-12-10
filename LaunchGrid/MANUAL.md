@@ -61,7 +61,7 @@ YXCVBN
 | Mausrad | Seite wechseln |
 | Klick auf einen Seitenpunkt (unten) | Direkt zu dieser Seite |
 | Lang auf Kachel klicken (Cursor wird zum Verschiebe-Kreuz), dann auf andere Kachel ziehen | Kacheln tauschen (auf eine leere Kachel = verschieben). Beim Ziehen kurz über einem Seitenpunkt verweilen (oder Mausrad) wechselt die Seite, so lässt sich die Kachel auf eine andere Seite legen. |
-| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Immer als Administrator* (Häkchen: Kachel startet künftig immer mit Admin-Rechten, Schild am Icon), *Dateipfad im Explorer öffnen*, *Kachel bearbeiten …*, *Kachel leeren*, *Auf Seite verschieben* (erste freie Kachel der Seite), *Konfiguration …* (Einstellungen) |
+| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Immer als Administrator* (Häkchen: Kachel startet künftig immer mit Admin-Rechten, Schild am Icon), *Kachel schützen* (Häkchen: eine auf die Kachel gezogene Datei ersetzt sie nicht mehr), *Kachel bearbeiten …*, *Kachel leeren*, *Auf Seite verschieben* (erste freie Kachel der Seite), *Konfiguration …* (Einstellungen) |
 | Rechtsklick auf leere Kachel | *Kachel anlegen …*, *Konfiguration …* |
 
 ## 5. Kacheln belegen (Drag & Drop)
@@ -138,12 +138,14 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
 - **keys:** `qwertz` oder `numpad`.
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
 - **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
-- **Kachel:** `name` (Anzeigename), `path` (exe, `.lnk`, `.msc`, Programmname im PATH oder URI wie `ms-settings:`), optional `args`, `dir`, `admin`. Eine leere Kachel ist `{}`.
+- **Kachel:** `name` (Anzeigename), `path` (exe, `.lnk`, `.msc`, Programmname im PATH oder URI wie `ms-settings:`), optional `args`, `dir`, `admin`, `locked` (geschützt). Eine leere Kachel ist `{}`.
 - Ist die Datei fehlerhaft, startet LaunchGrid mit Standardwerten und überschreibt die kaputte Datei **nicht**, damit du sie reparieren kannst.
 
 ## 9. Tray-Menü
 
-Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *Neu laden*, *Beenden*.
+Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *Neu laden*, *Dunkles Design*, *Beenden*.
+
+Die Oberfläche folgt dem Windows-Farbmodus für Apps (*Einstellungen → Personalisierung → Farben*): hell oder dunkel, auch beim Umschalten im laufenden Betrieb. *Dunkles Design* schaltet zum Testen manuell um; das wird nicht gespeichert und beim nächsten Wechsel des Windows-Modus überschrieben.
 
 ## 10. Fehlersuche
 
@@ -151,7 +153,7 @@ Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *N
 |---|---|
 | Overlay erscheint nicht | Läuft `launchgrid.exe` (Task-Manager)? Hotkey von anderer App belegt? Anderen Hotkey wählen. |
 | Kein Tray-Icon | Unter dem `^` im Infobereich suchen und in die Taskleiste ziehen. |
-| Kachel startet nicht | Pfad in `config.json` prüfen (voller Pfad oder im PATH). Rechtsklick → *Dateipfad im Explorer öffnen* zeigt, ob er existiert. |
+| Kachel startet nicht | Pfad in `config.json` prüfen (voller Pfad oder im PATH). Eine graue Kachel mit „!“ zeigt, dass das Ziel fehlt. |
 | Admin-Start ohne Wirkung | UAC-Abfrage abgelehnt oder hinter einem anderen Fenster. |
 | Änderungen in `config.json` fehlen | Tray → *Neu laden*. |
 
@@ -159,3 +161,4 @@ Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *N
 
 - Der Blur nutzt eine undokumentierte Windows-Schnittstelle; sollte er nach einem Windows-Update ausfallen, den Glas-Effekt ausschalten.
 - Kachel-Editor und Dialog sind nicht DPI-nachgeführt, wenn du sie auf einen Monitor mit anderer Skalierung ziehst.
+- Mit eingeschaltetem Glas-Effekt sind die Fensterecken unter Windows 10 nicht kantengeglättet (der Blur füllt immer das ganze Rechteck); ohne Glas-Effekt sind sie weich.

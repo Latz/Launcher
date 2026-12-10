@@ -4,7 +4,7 @@ import winim/lean
 import winim/inc/shellapi
 import std/os
 import std/strutils
-import layout, config, d2d, settings, tiledit, shell, icons, hooks
+import layout, config, d2d, settings, tiledit, shell, icons, hooks, theme, shadow, popup
 
 const
   WmTray = WM_APP + 1
@@ -13,12 +13,13 @@ const
 proc msgFilter(h: HWND, m: UINT, a: DWORD, p: pointer): WINBOOL
   {.stdcall, dynlib: "user32", importc: "ChangeWindowMessageFilterEx".}
 
+template CBg: int = (if dark: 0x181A1F else: 0xF3F4F6)
+template CTile: int = (if dark: 0x232730 else: 0xFFFFFF)
+template CHover: int = (if dark: 0x2E3440 else: 0xE3E7EE)
+template CText: int = (if dark: 0xECEFF4 else: 0x1F2328)
+template CMuted: int = (if dark: 0x8F98A8 else: 0x6B7280)
+
 const
-  CBg = 0x181A1F
-  CTile = 0x232730
-  CHover = 0x2E3440
-  CText = 0xECEFF4
-  CMuted = 0x8F98A8
   Palette = [0x5E81AC, 0x88C0D0, 0xA3BE8C, 0xEBCB8B, 0xD08770, 0xB48EAD, 0xBF616A, 0x81A1C1, 0x8FBCBB]
 
 
@@ -41,6 +42,8 @@ var
   cfgPath: string
   hotkeyOk = true
   blurOn: bool       # Acrylic-Blur hinter dem Fenster (= Einstellung "Transparenz")
+  panelA = 1'f32     # Deckkraft der Fläche ohne Blur (Remotedesktop-Ersatz für Transparenz: < 1)
+  shadowWnd: HWND
 
 proc keys(): string = keyChars(grid, cfg.numpad)
 
@@ -51,7 +54,7 @@ proc isMissing(path: string): bool =
 proc makeTarget() =
   if rt != nil: return
   let (w, h) = winSize(grid, curDpi)
-  (rt, brush) = makeHwndTarget(hwnd, w, h, blurOn)
+  (rt, brush) = makeHwndTarget(hwnd, w, h, true)   # immer mit Alpha: weiche Ecken
 
 proc makeFormats() =
   release fmtName; release fmtBadge; release fmtInit; release fmtLeft
@@ -69,7 +72,7 @@ proc paint() =
   proc fill(c: int, a = 1'f32) =
     var cc = col(c, a)
     setColor(brush, cc)
-  var bg = col(CBg, if blurOn: 0'f32 else: 1'f32)   # Blur: Hintergrund durchsichtig, Kacheln leicht deckend
+  var bg = col(CBg, 0)   # durchsichtig; ohne Blur deckt die abgerundete Fläche unten
   let ta = if blurOn: 0.6'f32 else: 1'f32
   proc content(pg, i: int, L, T, R, B: float32, a = 1'f32) =
     ## Icon und Name einer Kachel; a = Deckkraft (schwebende Kachel beim Verschieben).
@@ -99,6 +102,9 @@ proc paint() =
     fill(if gone: CMuted else: CText, a); drawText(rt, ellipsize(name), fmtName, tr, brush)
   beginDraw(rt)
   clear(rt, bg)
+  let (w, h) = winSize(grid, dpi)
+  var panel = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(w) - 0.5, b: float32(h) - 0.5), rx: s(10), ry: s(10))
+  if not blurOn: (fill(CBg, panelA); fillRR(rt, panel, brush))
   for i in 0 ..< grid.slots:
     let r = tileRect(grid, i, dpi)
     let (L, T, R, B) = (float32 r.l, float32 r.t, float32 r.r, float32 r.b)
@@ -121,7 +127,6 @@ proc paint() =
       var g = RRect(rc: RectF(l: float32(r.l) - e, t: float32(r.t) - e, r: float32(r.r) + e, b: float32(r.b) + e), rx: s(8) + e, ry: s(8) + e)
       fill(cAccent, 0.32 / float32 k); drawRR(rt, g, brush, s(2))
   # Seiten-Indikator
-  let (w, h) = winSize(grid, dpi)
   let n = cfg.pages.len
   let cy = float32(h - sc(BotPad, dpi) - sc(IndH, dpi) div 2)
   for k in 0 ..< n:
@@ -143,6 +148,7 @@ proc paint() =
     fill(CHover, 0.85); fillRR(rt, fr, brush)
     fill(cAccent); drawRR(rt, fr, brush, s(2))
     content(dragPage, dragFrom, L, T, R, B, 0.85)
+  fill(CHover); drawRR(rt, panel, brush, 1)   # feiner Rand wie beim Einstellungsdialog
   if endDraw(rt) == RecreateTarget:
     clearIcons()   # Bitmaps gehören zum Target
     release brush; release rt
@@ -183,7 +189,11 @@ proc hideOverlay() =
   keepUntil = 0
   for id in 1 .. 4: KillTimer(hwnd, UINT_PTR id)   # 1 Fokus-Rückholung, 2 Drag-Wache, 3 Nachfrist, 4 Außenklick-Wache
   ShowWindow(hwnd, SW_HIDE)
+  ShowWindow(shadowWnd, SW_HIDE)
   SetProcessWorkingSetSize(GetCurrentProcess(), SIZE_T(-1), SIZE_T(-1))  # Leerlauf-RAM trimmen
+
+proc placeShadow() =
+  showShadow(shadowWnd, hwnd, sc(10, curDpi), sc(24, curDpi), sc(6, curDpi), if dark: 0.55 else: 0.25)
 
 proc showOverlay() =
   var pt: POINT
@@ -203,11 +213,13 @@ proc showOverlay() =
   let x = max(wa.left, min(mx - w div 2, int(wa.right) - w))
   let y = max(wa.top, min(my - h div 2, int(wa.bottom) - h))
   SetWindowPos(hwnd, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
-  SetWindowRgn(hwnd, CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32 sc(20, curDpi), int32 sc(20, curDpi)), TRUE)
+  # Acrylic deckt das ganze Rechteck: nur dann Ecken per Region abschneiden; sonst zeichnet paint sie weich
+  SetWindowRgn(hwnd, if blurOn: CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32 sc(20, curDpi), int32 sc(20, curDpi)) else: 0, TRUE)
   if rt != nil: resizeRT(rt, w, h)
   showHelp = false
   if cfg.rememberLast and lastSlot in 0 ..< grid.slots and lastPage in 0 ..< cfg.pages.len: (page = lastPage; focus = lastSlot)
   ShowWindow(hwnd, SW_SHOW)
+  placeShadow()
   grabFocus()
   wasDown = true   # laufender Klick (z.B. Maus-Trigger) zählt nicht als Außenklick
   SetTimer(hwnd, 4, 100, nil)
@@ -259,28 +271,14 @@ proc launch(slot: int, keepOpen, admin: bool) =
     if GetLastError() != ERROR_CANCELLED:   # UAC-Abbruch ist keine Störung
       notify("Start fehlgeschlagen", t.name & ": " & t.path)
 
-type
-  AccentPolicy = object
-    state, flags, color, anim: int32
-  WinCompAttr = object
-    attr: int32
-    data: pointer
-    size: csize_t
-
-proc setWca(h: HWND, d: ptr WinCompAttr): WINBOOL {.stdcall, dynlib: "user32", importc: "SetWindowCompositionAttribute".}
-
 proc setBlur(want: bool) =
   ## Acrylic-Blur (undokumentierte API, Win10+): Fenster ohne WS_EX_LAYERED, Zeichenfläche mit Alpha.
   # Remotedesktop-Sitzungen haben kein DWM-Blur: dort leichte Fenster-Transparenz statt durchsichtiger Kacheln
   let on = want and GetSystemMetrics(SM_REMOTESESSION) == 0
   blurOn = on
-  var ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
-  ex = if on: ex and not LONG_PTR WS_EX_LAYERED else: ex or LONG_PTR WS_EX_LAYERED
-  SetWindowLongPtrW(hwnd, GWL_EXSTYLE, ex)
-  if not on: SetLayeredWindowAttributes(hwnd, 0, if want: 235 else: 255, LWA_ALPHA)
-  var ap = AccentPolicy(state: if on: 4 else: 0, flags: 2, color: cast[int32](0x66181A1F'u32))   # AABBGGRR
-  var d = WinCompAttr(attr: 19, data: addr ap, size: csize_t sizeof(ap))   # WCA_ACCENT_POLICY
-  discard setWca(hwnd, addr d)
+  panelA = if want and not on: 0.92 else: 1
+  extendFrame(hwnd, not on)   # ohne Blur: Alpha des Render-Targets wird sichtbar (weiche Ecken)
+  setAcrylic(hwnd, on)
 
 proc applyHotkey() = hotkeyOk = installHotkey(hwnd, IdHotkey, cfg.hotkey)
 proc applyHook() = installMouse(hwnd, cfg.mouseTrigger)
@@ -339,44 +337,35 @@ var editSlot, editPage: int
 proc onTileEdited(t: Tile) =
   if editPage >= cfg.pages.len: return   # Seite inzwischen gelöscht
   remember()
+  var t = t
+  if t.path.len > 0: t.locked = cfg.pages[editPage].tiles[editSlot].locked   # Editor kennt den Schutz nicht
   cfg.pages[editPage].tiles[editSlot] = t
   saveCfg()
   InvalidateRect(hwnd, nil, FALSE)
 
 proc tileMenu(i: int) =
   let t = cfg.pages[page].tiles[i]
-  let m = CreatePopupMenu()
+  var m: seq[MenuItem]
   let empty = t.path.len == 0
   if not empty:
-    AppendMenuW(m, MF_STRING, 201, "Als Administrator starten")
-    AppendMenuW(m, MF_STRING or UINT(if t.admin: MF_CHECKED else: 0), 206, "Immer als Administrator")
-    AppendMenuW(m, MF_STRING, 202, "Dateipfad im Explorer öffnen")
-  AppendMenuW(m, MF_STRING, 204, if empty: "Kachel anlegen …" else: "Kachel bearbeiten …")
+    m.add item(201, "Als Administrator starten")
+    m.add item(206, "Immer als Administrator", t.admin)
+    m.add item(207, "Kachel schützen", t.locked)
+  m.add item(204, if empty: "Kachel anlegen …" else: "Kachel bearbeiten …")
   if not empty:
-    AppendMenuW(m, MF_STRING, 203, "Kachel leeren")
+    m.add item(203, "Kachel leeren")
     if cfg.pages.len > 1:
-      let sub = CreatePopupMenu()   # wird mit dem Hauptmenü zerstört
+      var sub: seq[MenuItem]
       for p, pg in cfg.pages:
-        if p != page: AppendMenuW(sub, MF_STRING, UINT_PTR(210 + p), (if pg.name.len > 0: pg.name else: "Seite " & $(p + 1)))
-      AppendMenuW(m, MF_POPUP, cast[UINT_PTR](sub), "Auf Seite verschieben")
-  AppendMenuW(m, MF_SEPARATOR, 0, nil)
-  AppendMenuW(m, MF_STRING, 205, "Konfiguration …")
-  var pt: POINT
-  GetCursorPos(addr pt)
+        if p != page: sub.add item(210 + p, if pg.name.len > 0: pg.name else: "Seite " & $(p + 1))
+      m.add submenu("Auf Seite verschieben", sub)
+  m.add sep()
+  m.add item(205, "Konfiguration …")
   inMenu = true   # Menü darf den Fokusverlust-Hide nicht auslösen
-  let cmd = TrackPopupMenu(m, TPM_RETURNCMD or TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nil)
+  let cmd = popupMenu(m, cfg.translucent)
   inMenu = false
-  DestroyMenu(m)
   case cmd
   of 201: launch(i, false, true)
-  of 202:
-    var p = t.path
-    if p.toLowerAscii.endsWith(".lnk"):
-      let r = resolveLnk(p)
-      if r.path.len > 0: p = r.path
-    p = findOnPath(p)
-    hideOverlay()
-    if p.len == 0 or not shellRun("open", "explorer.exe", "/select,\"" & p & "\"", ""): MessageBeep(MB_ICONERROR)
   of 204:
     hideOverlay()
     (editSlot, editPage) = (i, page)
@@ -392,6 +381,11 @@ proc tileMenu(i: int) =
     cfg.pages[page].tiles[i].admin = not t.admin
     saveCfg()
     InvalidateRect(hwnd, nil, FALSE)
+  of 207:   # Schutz vor Überschreiben per Drop
+    remember()
+    cfg.pages[page].tiles[i].locked = not t.locked
+    saveCfg()
+    InvalidateRect(hwnd, nil, FALSE)
   of 210 .. 213:   # auf die erste freie Kachel der Zielseite
     let p = cmd - 210
     let j = firstFree(cfg.pages[p], grid.slots)
@@ -405,22 +399,23 @@ proc tileMenu(i: int) =
   else: discard
   if IsWindowVisible(hwnd) != 0: grabFocus()
 
+proc themeChanged() =
+  setBlur(cfg.translucent)   # Acrylic-Tönung hängt am Modus
+  InvalidateRect(hwnd, nil, FALSE)
+  if IsWindowVisible(hwnd) != 0: placeShadow()   # Schattenstärke hängt am Modus
+  invalidateSettings()
+
 proc trayMenu() =
-  let m = CreatePopupMenu()
-  AppendMenuW(m, MF_STRING, 103, "Einstellungen …")
-  AppendMenuW(m, MF_STRING, 101, "Konfigurationsdatei öffnen")
-  AppendMenuW(m, MF_STRING, 102, "Neu laden")
-  AppendMenuW(m, MF_STRING, IdQuit, "Beenden")
-  var pt: POINT
-  GetCursorPos(addr pt)
-  SetForegroundWindow(hwnd)  # sonst schließt das Menü nicht
-  case TrackPopupMenu(m, TPM_RETURNCMD or TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nil)
+  SetForegroundWindow(hwnd)  # Vordergrundrecht für das Menüfenster
+  case popupMenu(@[item(103, "Einstellungen …"), item(101, "Konfigurationsdatei öffnen"), item(102, "Neu laden"),
+                   item(104, "Dunkles Design", dark),   # Testschalter, nicht gespeichert
+                   sep(), item(IdQuit, "Beenden")], cfg.translucent)
   of IdQuit: DestroyWindow(hwnd)
   of 101: discard shellRun("open", "notepad.exe", "\"" & cfgPath & "\"", "")
   of 102: reloadConfig()
   of 103: openSettings(cfg, onSettingsSave)
+  of 104: dark = not dark; themeChanged()
   else: discard
-  DestroyMenu(m)
 
 proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   case msg
@@ -433,6 +428,8 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     var ps: PAINTSTRUCT
     BeginPaint(h, addr ps); paint(); EndPaint(h, addr ps)
   of WM_ERASEBKGND: return 1
+  of WM_SETTINGCHANGE:
+    if isThemeMsg(lp): (refreshTheme(); themeChanged())
   of WM_ACTIVATE:
     if LOWORD(wp) == WA_INACTIVE and not inMenu and GetTickCount() >= keepUntil:
       # Maustaste gedrückt = evtl. Datei-Drag aus anderem Fenster auf eine Kachel: erst nach dem Loslassen ausblenden
@@ -494,6 +491,9 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     let slot = hitTest(grid, int pt.x, int pt.y, curDpi)
     KillTimer(h, 2); KillTimer(h, 3)
     if tiles.len == 0 or slot < 0: MessageBeep(MB_ICONERROR)
+    elif cfg.pages[page].tiles[slot].locked:
+      MessageBeep(MB_ICONWARNING)
+      notify("Kachel geschützt", "„" & cfg.pages[page].tiles[slot].name & "“ wird nicht ersetzt (Rechtsklick → Kachel schützen).")
     else:
       let old = cfg.pages[page].tiles[slot]
       var ok = true
@@ -625,8 +625,9 @@ proc main() =
   var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
     hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: "LaunchGridWnd")
   RegisterClassExW(addr wc)
-  hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_LAYERED, "LaunchGridWnd",
+  hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, "LaunchGridWnd",
     "LaunchGrid", WS_POPUP, 0, 0, 388, 384, 0, 0, inst, nil)
+  shadowWnd = newShadow()
 
   wmTaskbar = RegisterWindowMessageW("TaskbarCreated")
   discard coInit(nil, 2)
@@ -636,6 +637,7 @@ proc main() =
     migrateConfig(getAppFilename().parentDir / "config.json", cfgPath)
   except OSError, IOError: discard   # loadConfig fällt auf Standardwerte zurück
   cfg = loadConfig(cfgPath)
+  refreshTheme()
   DragAcceptFiles(hwnd, TRUE)
   discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: auch von höher privilegierten Prozessen (Explorer als Admin)
   discard msgFilter(hwnd, 0x49, 1, nil)              # WM_COPYGLOBALDATA
