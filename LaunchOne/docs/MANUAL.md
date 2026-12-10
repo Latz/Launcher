@@ -258,6 +258,16 @@ nach vorn geholtes Fenster ist mit ◎ markiert. Schlägt ein Schritt fehl, blit
 auf und eine Sprechblase nennt ihn; die übrigen Schritte laufen weiter. Nach dem letzten Schritt
 klingt die Kachel `close_after_ms` lang aus (Standard: `outro_duration_ms`) und blendet sich aus, mit
 `Umschalt` bleibt sie offen. Schließt du die Kachel vorher, starten die restlichen Schritte sofort.
+
+<p align="center">
+  <img src="images/macro-step1.png" width="190" alt="Schritt 1 von 3: laufendes Paint nach vorn geholt (◎)">
+  <img src="images/macro-step2.png" width="190" alt="Schritt 2 von 3: Eingabeaufforderung startet">
+  <img src="images/macro-step3.png" width="190" alt="Schritt 3 von 3: PowerShell startet">
+  <img src="images/macro-failed.png" width="190" alt="Fehlgeschlagener Schritt: roter Ring">
+</p>
+
+*Ein Makro mit drei Schritten: Paint lief schon und wird nur nach vorn geholt (◎), dann starten
+Eingabeaufforderung und PowerShell. Rechts: Schritt 2 eines anderen Makros findet sein Ziel nicht.*
 Ein altes `color` stört nicht, es wird ignoriert. Makros bearbeitest du in der Datei; das
 Einstellungsfenster zeigt sie, ändert aber nur Taste und Bezeichnung und lässt die Schritte unberührt.
 
