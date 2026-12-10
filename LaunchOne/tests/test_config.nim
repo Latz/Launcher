@@ -128,6 +128,9 @@ suite "config":
     check c.bindings.len == parseConfig(defaultJson()).bindings.len
     writeFile(path, """{"bindings": {"q": {"target": "x.exe"}}}""")
     check loadConfig(path).bindings[0].key == "q"     # vorhandene Datei bleibt unangetastet
+    saveText(path, "neu")
+    check readFile(path) == "neu"
+    check not fileExists(path & ".tmp")              # Zwischendatei ist ersetzt, nicht liegen geblieben
 
   test "renderConfig: Rundreise erhält alles":
     let a = parseConfig(defaultJson())

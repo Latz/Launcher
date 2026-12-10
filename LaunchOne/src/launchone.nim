@@ -168,7 +168,7 @@ proc keyChar(vk: int, scan: UINT, ks: var array[256, BYTE]): string =
 proc saveAndReload(newText: proc(old: string): string): bool =
   ## config.json umschreiben und neu laden; Fehler (z. B. von Hand kaputt editiert) melden statt überschreiben.
   try:
-    writeFile(cfgPath, newText(readFile(cfgPath)))
+    saveText(cfgPath, newText(readFile(cfgPath)))
   except CatchableError as e:
     balloon(tr(mConfigNotSaved), e.msg)
     return false
@@ -278,7 +278,7 @@ proc showTrayMenu() =
   of IdmExit: DestroyWindow(hwnd)
   else: discard
 
-proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
+proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   if msg == taskbarCreated and msg != 0:
     addTray()
     return 0
@@ -333,6 +333,13 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   else:
     return DefWindowProcW(h, msg, wp, lp)
   0
+
+proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
+  # Eine Exception darf nicht durch Windows hindurch laufen: melden und weiterarbeiten.
+  try: handle(h, msg, wp, lp)
+  except CatchableError as e:
+    balloon(AppName, e.msg)
+    0
 
 proc main() =
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)

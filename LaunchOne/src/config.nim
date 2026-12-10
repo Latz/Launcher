@@ -104,10 +104,16 @@ proc configPath*(): string =
   if not fileExists(result):
     result = getEnv("APPDATA") / "KineticLauncher" / "config.json"
 
+proc saveText*(path, text: string) =
+  ## Erst daneben schreiben, dann ersetzen: ein Abbruch mitten im Schreiben lässt die alte Datei heil.
+  createDir(parentDir(path))
+  let tmp = path & ".tmp"
+  writeFile(tmp, text)
+  moveFile(tmp, path)
+
 proc loadConfig*(path: string): Config =
   if not fileExists(path):
-    createDir(parentDir(path))
-    writeFile(path, defaultJson())
+    saveText(path, defaultJson())
   parseConfig(readFile(path))
 
 proc lookup*(c: Config, full, base: string, shift: bool): tuple[idx: int, keepOpen: bool] =

@@ -68,6 +68,12 @@ suite "shell":
     check loadIcon("ms-settings:", 48).px.len == 0
     check loadIcon("gibt_es_sicher_nicht_4711.exe", 48).px.len == 0
 
+  test "Netzpfade werden erkannt und bekommen kein Icon":
+    check isRemote(r"\\server\share\app.exe")
+    check not isRemote(r"C:\Windows\notepad.exe")
+    check not isRemote("notepad.exe")
+    check loadIcon(r"\\server-gibt-es-nicht-4711\share\app.exe", 48).px.len == 0   # sofort, ohne Netz-Timeout
+
   test "wbufToStr stoppt an der Null":
     var buf: array[8, WCHAR]
     for i, c in "ab": buf[i] = WCHAR(c)

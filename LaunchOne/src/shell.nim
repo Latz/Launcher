@@ -151,13 +151,22 @@ proc iconPixels(h: HICON): tuple[size: int, px: seq[uint32]] =
         ((p and 0xFF) * a div 255)
   (n, px)
 
+proc isRemote*(path: string): bool =
+  ## UNC-Pfad oder verbundenes Netzlaufwerk: Zugriffe darauf können bis zum Netzwerk-Timeout hängen.
+  if path.startsWith(r"\\"): return true
+  if path.len >= 2 and path[1] == ':':
+    let root = +$(path[0 .. 1] & "\\")
+    return GetDriveTypeW(&root) == DRIVE_REMOTE
+
 proc loadIcon*(target: string, size: int): tuple[size: int, px: seq[uint32]] =
-  ## Programm-Icon in etwa `size` px. Leeres Ergebnis, wenn keins gefunden wird (z. B. URIs).
+  ## Programm-Icon in etwa `size` px. Leeres Ergebnis, wenn keins gefunden wird (z. B. URIs)
+  ## oder das Ziel im Netz liegt: Icons laden im UI-Thread, ein offline Server würde alles einfrieren.
   var path = resolvePath(target)
-  if path.len == 0: return
+  if path.len == 0 or isRemote(path): return
   var idx = 0'i32
   if path.toLowerAscii.endsWith(".lnk"):
     let (ip, ii) = resolveLnk(path)
+    if ip.len > 0 and isRemote(ip): return          # auch das Shell-Symbol der .lnk würde das Ziel anfassen
     if ip.len > 0 and fileExists(ip): (path, idx) = (ip, ii)
   var h: HICON
   let ext = splitFile(path).ext.toLowerAscii

@@ -155,8 +155,7 @@ proc save() =
   try:
     let base = try: readFile(ui.cfgPath) except IOError: ""
     let text = renderConfig(base, c)
-    createDir(parentDir(ui.cfgPath))
-    writeFile(ui.cfgPath, text)
+    saveText(ui.cfgPath, text)
   except CatchableError as e:   # Validierung (deutsche Meldung) oder Schreibfehler: Fenster bleibt offen
     ui.error = e.msg
     invalidate()
