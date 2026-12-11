@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- LaunchWheel tray: 6 elements in 60° steps around (16, 16), transparent background.
+       Dark outline keeps the light shapes readable on light and dark taskbars at 16 and 24 px. -->
+  <g stroke="#181C24" stroke-width="1.5">
+    <!-- resting elements: span radius 6..14 from the centre -->
+    <g fill="#D8DEE9">
+      <rect x="13" y="2" width="6" height="8" rx="3" transform="rotate(60 16 16)"/>
+      <rect x="13" y="2" width="6" height="8" rx="3" transform="rotate(120 16 16)"/>
+      <rect x="13" y="2" width="6" height="8" rx="3" transform="rotate(180 16 16)"/>
+      <rect x="13" y="2" width="6" height="8" rx="3" transform="rotate(240 16 16)"/>
+      <rect x="13" y="2" width="6" height="8" rx="3" transform="rotate(300 16 16)"/>
+    </g>
+    <!-- active element at 12 o'clock and core -->
+    <rect x="13" y="2" width="6" height="8" rx="3" fill="#F6D365"/>
+    <circle cx="16" cy="16" r="3.5" fill="#F6D365"/>
+  </g>
+</svg>

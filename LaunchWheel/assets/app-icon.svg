@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- LaunchWheel: 8 slots in a 45° grid around the pivot (128, 128); 12 o'clock = active focus. -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232834"/>
+      <stop offset="1" stop-color="#14171F"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F6D365"/>
+      <stop offset="1" stop-color="#E5A93B"/>
+    </linearGradient>
+    <radialGradient id="core" cx="0.5" cy="0.4" r="0.6">
+      <stop offset="0" stop-color="#4C566A"/>
+      <stop offset="1" stop-color="#2E3440"/>
+    </radialGradient>
+  </defs>
+
+  <!-- foundation -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#base)" stroke="#323949" stroke-width="2"/>
+
+  <!-- ring track -->
+  <circle cx="128" cy="128" r="72" fill="none" stroke="#323949" stroke-width="2"/>
+
+  <!-- 7 resting slots: centred on radius 72, rotated about the pivot -->
+  <g fill="#D8DEE9">
+    <rect x="114" y="34" width="28" height="44" rx="14" transform="rotate(45 128 128)"/>
+    <rect x="114" y="34" width="28" height="44" rx="14" transform="rotate(90 128 128)"/>
+    <rect x="114" y="34" width="28" height="44" rx="14" transform="rotate(135 128 128)"/>
+    <rect x="114" y="34" width="28" height="44" rx="14" transform="rotate(180 128 128)"/>
+    <rect x="114" y="34" width="28" height="44" rx="14" transform="rotate(225 128 128)"/>
+    <rect x="114" y="34" width="28" height="44" rx="14" transform="rotate(270 128 128)"/>
+    <rect x="114" y="34" width="28" height="44" rx="14" transform="rotate(315 128 128)"/>
+  </g>
+
+  <!-- active slot at 12 o'clock: enlarged, same centre line x = 128 -->
+  <rect x="110" y="26" width="36" height="54" rx="18" fill="url(#gold)"/>
+
+  <!-- pivot -->
+  <circle cx="128" cy="128" r="22" fill="url(#core)" stroke="#D8DEE9" stroke-width="3"/>
+  <circle cx="128" cy="128" r="7" fill="url(#gold)"/>
+</svg>

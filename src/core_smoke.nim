@@ -1,0 +1,97 @@
+## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
+import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec]
+import winim/lean
+
+# spring
+assert wrapDelta(7, 8) == -1 and wrapDelta(-5, 8) == 3 and wrapDelta(4, 8) == -4 and wrapDelta(0.5, 8) == 0.5
+var s = Spring1D(pos: 0, vel: 0, target: 3, omega: 20)
+for _ in 0 ..< 600: discard stepSpring(s, 1.0 / 60)
+assert isSettled(s) and abs(s.pos - 3) < 0.001
+var s2 = Spring1D(target: 1, omega: 10)
+discard stepSpring(s2, 5.0)                       # dt wird auf 0.05 geklemmt: kein Sprung ans Ziel
+assert s2.pos < 0.5
+
+# dpi_window
+let work = RECT(left: 0, top: 0, right: 1920, bottom: 1040)
+assert clampRectToWork(1900, -10, 100, 100, work) == POINT(x: 1820, y: 0)
+assert clampRectToWork(10, 1000, 100, 100, work) == POINT(x: 10, y: 940)
+let mm = queryMonitorForCursor()
+assert mm.dpi >= 96 and mm.workPx.right > mm.workPx.left
+assert abs(mm.scaleToDip(mm.dipToPx(100).float32) - 100) < 1
+
+# state_machine
+var oc = initController(0)
+assert not oc.beginClose()                        # aus osHidden nichts zu schließen
+assert oc.beginOpen() and oc.state == osOpening and oc.timerOn
+oc.settleOpen()
+assert oc.state == osActive and not oc.timerOn    # Ruhe: kein Timer
+assert oc.beginClose() and oc.state == osClosing
+assert not oc.beginOpen()                         # Doppelstart-Schutz in osClosing
+oc.finishClose()
+assert oc.state == osHidden and not oc.timerOn and oc.beginOpen()
+var clk = initClock()
+assert clk.tick() <= 0.05'f32
+
+# launch_exec / icon_cache
+assert isUrlOrProtocol("https://x.de") and isUrlOrProtocol("ms-settings:display")
+assert not isUrlOrProtocol("C:\\Windows") and not isUrlOrProtocol("C:/x") and not isUrlOrProtocol("notepad.exe")
+initCom()
+assert resolveShortcutOrPath("C:\\Windows\\notepad.exe").path == "C:\\Windows\\notepad.exe"
+assert not executeTarget(0, ResolvedTarget(), lvOpenNormal)
+var cache = initIconCache()
+assert cache.resolve("https://x.de").path == "https://x.de"
+
+# ring-helfer
+assert ringIndex(0, 1, 12) == 11 and ringIndex(11, -1, 12) == 0
+var acc = 0
+assert accumulateWheel(acc, 60) == 0 and accumulateWheel(acc, 60) == 1 and acc == 0
+assert accumulateWheel(acc, -240) == -2 and accumulateWheel(acc, -119) == 0 and acc == -119
+var rs = Spring1D(pos: 11, target: 1, omega: 20)       # 11 -> 1 über den Rand (kurzer Weg: +2)
+var steps = 0
+while not stepRingSpring(rs, 12, 1.0 / 60) and steps < 600: inc steps
+assert steps < 120 and rs.pos == 1 and rs.vel == 0
+assert defaultWorkdir("C:\\Windows\\notepad.exe") == "C:\\Windows" or defaultWorkdir("C:\\Windows\\notepad.exe") == ""
+assert defaultWorkdir("ms-settings:") == ""
+trimWorkingSet()
+
+# async-Start: Fehler kommt als Nachricht an
+proc probeProc(h: HWND, m: UINT, w: WPARAM, l: LPARAM): LRESULT {.stdcall.} = DefWindowProcW(h, m, w, l)
+let probe = createOverlayWindow(GetModuleHandleW(nil), L"CoreSmoke", probeProc)
+assert probe != 0
+const FailMsg = WM_APP + 9
+assert executeTargetAsync(probe, ResolvedTarget(path: "C:\\nirgendwo\\x.exe"), lvOpenNormal, FailMsg, 42)
+var got = false
+let t0 = GetTickCount()
+var msg: MSG
+while not got and GetTickCount() - t0 < 5000:
+  if PeekMessageW(msg.addr, 0, 0, 0, PM_REMOVE) != 0:
+    if msg.message == FailMsg: (got = true; assert msg.lParam == 42 and msg.wParam != 0)
+    DispatchMessageW(msg.addr)
+  else: Sleep(10)
+assert got
+
+# Render-Pfad (unsichtbares Fenster): Target, Bitmap, Bitmap-Pinsel, Icons aus dem Cache
+enablePerPixelAlpha(probe)
+SetWindowPos(probe, HWND_TOPMOST, 0, 0, 128, 128, SWP_NOACTIVATE)
+let fac = createD2DFactory()
+var rt = createHwndRenderTarget(fac, probe, 128, 128, 96, rkSoftware, premultiplied = true)
+var br = createSolidBrush(rt)
+var px = newSeq[uint32](16 * 16)
+for v in px.mitems: v = 0xFF2040C0'u32
+var bmp = createBitmap(rt, 16, 16, px[0].addr)
+var bb = createBitmapBrush(rt, bmp)
+assert bb != nil
+bb.setScale(8, 8)
+br.setOpacity(0.5)
+rt.beginDraw()
+rt.clear(D2D1_COLOR_F())
+rt.fillEllipse(D2D1_ELLIPSE(point: D2D1_POINT_2F(x: 64, y: 64), radiusX: 60, radiusY: 60), bb)
+let ic = cache.bitmap(rt, "notepad.exe")
+assert ic != nil
+rt.drawBitmap(ic, D2D1_RECT_F(left: 32, top: 32, right: 96, bottom: 96), 1)
+assert rt.endDraw() == 0
+assert cache.onEndDraw(D2DERR_RECREATE_TARGET) and cache.bitmap(rt, "notepad.exe") != nil   # Neuaufbau nach Invalidate
+release bb; release bmp; release br; release rt
+cache.close()
+DestroyWindow(probe)
+echo "core_smoke: ok"
