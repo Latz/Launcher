@@ -545,10 +545,17 @@ static void onMouse(LPARAM lp, int btn) {  // btn: 0 links, 1 mitte, 2 rechts
     if (std::fabs(x - (MX + UX[d] * r)) <= hw && std::fabs(y - (MY + UY[d] * r)) <= hh) hit = d;
   }
   if (hit < 0) { if (btn != 1) closeOverlay(); return; }  // ausserhalb des Kreuzes
-  if (!inBranch) { if (btn == 0) selectGate(hit); return; }
-  if (btn == 0) launch(activeGate, hit);
-  else if (btn == 1) launch(activeGate, hit, L"runas");
-  else openFolder(activeGate, hit);
+  int g = activeGate, item = hit;
+  if (!inBranch) {  // Stufe 1: auch die Mini-Icons im Panel sind direkt anklickbar (gleiche Masse wie in draw())
+    g = hit; item = -1;
+    const float lx = x - (MX + UX[hit] * PD[hit]), ly = y - (MY + UY[hit] * PD[hit]);
+    for (int i = 0; i < 4; i++)
+      if (std::fabs(lx - (i - 1.5f) * 62) <= 31 && ly >= -24 && ly <= 52) item = i;
+    if (item < 0) { if (btn == 0) selectGate(hit); return; }  // Titel/Panelflaeche: Gate waehlen
+  }
+  if (btn == 0) launch(g, item);
+  else if (btn == 1) launch(g, item, L"runas");
+  else openFolder(g, item);
   closeOverlay();
 }
 
