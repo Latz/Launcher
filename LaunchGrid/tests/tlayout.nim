@@ -1,0 +1,29 @@
+import ../src/layout
+
+let g = DefaultGrid
+doAssert sc(112, 96) == 112 and sc(112, 144) == 168 and sc(10, 120) == 13
+doAssert winSize(g, 96) == (388, 384)
+doAssert tileRect(g, 0, 96) == (16, 16, 128, 120)
+doAssert tileRect(g, 4, 96) == (138, 130, 250, 234)
+doAssert hitTest(g, 20, 20, 96) == 0
+doAssert hitTest(g, 250, 234, 96) == -1   # exklusive Kante
+doAssert hitTest(g, 132, 20, 96) == -1    # Lücke
+doAssert hitTest(g, 240, 230, 96) == 4
+doAssert hitTest(g, 370, 370, 96) == -1
+doAssert hitTest(g, 140, 300, 96) == 7
+# 4x3 wie im Mockup: breiter, gleiche Höhe; 6x2: niedriger
+let g43 = Grid(cols: 4, rows: 3, tw: 112, th: 104, gap: 10)
+doAssert winSize(g43, 96) == (510, 384) and g43.slots == 12
+doAssert tileRect(g43, 11, 96) == (16 + 3 * 122, 16 + 2 * 114, 16 + 3 * 122 + 112, 16 + 2 * 114 + 104)
+doAssert hitTest(g43, 16 + 3 * 122 + 5, 16 + 2 * 114 + 5, 96) == 11
+let g62 = Grid(cols: 6, rows: 2, tw: 88, th: 88, gap: 12)
+doAssert winSize(g62, 96) == (2 * 16 + 6 * 88 + 5 * 12, 16 + 2 * 88 + 12 + 28 + 8)
+doAssert hitTest(g62, 16 + 5 * 100 + 1, 16 + 100 + 1, 96) == 11
+# Tasten
+doAssert keyChars(g, false) == "QWEASDYXC" and keyChars(g, true) == "789456123"
+doAssert keyChars(g43, false) == "QWERASDFYXCV"
+doAssert keyChars(g43, true) == "QWERASDFYXCV"     # Numpad nur bei 3x3
+doAssert keyChars(g62, false) == "QWERTZASDFGH"
+doAssert ellipsize("Explorer") == "Explorer"
+doAssert ellipsize("Windows-Terminal-X") == "Windows-Termi…"
+doAssert ellipsize("Ärzteverzeichnis!!") == "Ärzteverzeich…"
