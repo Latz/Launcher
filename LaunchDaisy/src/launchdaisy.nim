@@ -2,7 +2,8 @@
 ## Alt+Space blendet das Rad am Bildschirmrand ein; Mausrad dreht, Esc / Klick / Fokusverlust schließt.
 ## Das Tray-Icon bietet: Konfiguration neu laden / öffnen, Beenden.
 import std/[math, strutils], winim/lean, winim/inc/shellapi
-import ../../core/[spring, dpi_window, state_machine, icon_cache, launch_exec, tray]
+import ../../core/[spring, dpi_window, state_machine, icon_cache, launch_exec, tray, hooks]
+from ../../core/hotkey import Hotkey
 import wheel, place, render, config
 
 const
@@ -34,17 +35,6 @@ var
   closeT = 0.0
   trayIcon: Tray
 
-var mouseHook: HHOOK
-
-proc mouseProc(code: int32, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  ## Windows 10 stellt das Mausrad dem Fenster unter dem Cursor zu, nicht dem Fokusfenster.
-  ## Solange das Rad offen ist, leiten wir es deshalb selbst um (Hook nur im sichtbaren Zustand).
-  if code == HC_ACTION and wp == WM_MOUSEWHEEL and ctl.state in {osOpening, osActive}:
-    let ms = cast[ptr MSLLHOOKSTRUCT](lp)
-    PostMessageW(hwnd, WM_MOUSEWHEEL, WPARAM(ms.mouseData.uint32 and 0xFFFF0000'u32), 0)
-    return 1
-  CallNextHookEx(0, code, wp, lp)
-
 proc setOpacity(a: float) = setOverlayAlpha(hwnd, byte(clamp(a, 0.0, 1.0) * 255 + 0.5))
 
 proc redraw() =
@@ -52,9 +42,7 @@ proc redraw() =
 
 proc hide() =
   ReleaseCapture()
-  if mouseHook != 0:
-    UnhookWindowsHookEx(mouseHook)
-    mouseHook = 0
+  clearMouseHook()
   ShowWindow(hwnd, SW_HIDE)
   spinning = false
   ctl.finishClose()
@@ -90,7 +78,8 @@ proc show() =
   spinning = false
   redraw()
   showAndFocus(hwnd)
-  mouseHook = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nil), 0)
+  # Windows 10 stellt das Mausrad dem Fenster unter dem Cursor zu: solange das Rad offen ist, leiten wir es um
+  setMouseHook(MouseHookCfg(target: hwnd, wheelRedirect: true))
   SetCapture(hwnd)   # Mausrad/Klicks erreichen uns auch, wenn der Cursor außerhalb des schmalen Streifens steht
   discard clock.tick()
 
@@ -148,7 +137,7 @@ proc applyConfig(c: Config) =
 
 proc registerHotkey(): bool =
   let (mods, vk) = parseHotkey(cfg.hotkey)
-  RegisterHotKey(hwnd, HotkeyId, UINT(mods or MOD_NOREPEAT), UINT(vk)) != 0
+  installHotkey(hwnd, HotkeyId, Hotkey(mods: mods, vk: vk))   # mit Tastatur-Fallback
 
 proc warn(text: string) =
   MessageBoxW(0, +$text, +$"LaunchDaisy", MB_ICONWARNING)
@@ -161,7 +150,7 @@ proc reload() =
   if err.len > 0:
     warn("Konfiguration: " & err & "\nDie bisherige Konfiguration bleibt aktiv.")
     return
-  UnregisterHotKey(hwnd, HotkeyId)
+  removeHotkey(hwnd, HotkeyId)
   applyConfig(c)
   if not registerHotkey(): warn("Hotkey " & cfg.hotkey & " ist bereits belegt.")
 

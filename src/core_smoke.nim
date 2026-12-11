@@ -1,5 +1,5 @@
 ## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
-import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray]
+import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks]
 import std/os
 import winim/lean
 import std/strutils
@@ -95,7 +95,6 @@ assert rt.endDraw() == 0
 assert cache.onEndDraw(D2DERR_RECREATE_TARGET) and cache.bitmap(rt, "notepad.exe") != nil   # Neuaufbau nach Invalidate
 release bb; release bmp; release br; release rt
 cache.close()
-DestroyWindow(probe)
 
 # hotkey
 block:
@@ -118,4 +117,24 @@ assert portableConfigPath("X").endsWith("config.json")
 # tray (nur Hilfen; das Icon selbst wird nicht angezeigt)
 assert acquireSingleInstance("LaunchSmoke.Test") and not acquireSingleInstance("LaunchSmoke.Test")
 assert appIcon() != 0
+# hooks: Hotkey (erst direkt, zweiter Versuch mit gleicher id faellt auf den Hook zurueck), Maus-Hook an/aus
+block:
+  let h = parseHotkey("Ctrl+Alt+Shift+F23")
+  assert installHotkey(probe, 77, h) and not keyboardFallbackActive()
+  let other = createOverlayWindow(GetModuleHandleW(nil), L"CoreSmoke", probeProc)   # zweites Fenster: gleiche Taste ist belegt
+  assert installHotkey(other, 78, h) and keyboardFallbackActive()
+  removeHotkey(other, 78)
+  assert not keyboardFallbackActive()
+  assert not installHotkey(probe, 77, parseHotkey("Space"))        # ungueltig
+  removeHotkey(probe, 77)
+  DestroyWindow(other)
+  setMouseHook(MouseHookCfg(target: probe, wheelRedirect: true))
+  assert mouseHookActive()
+  setMouseHook(MouseHookCfg(target: probe))                        # nichts mehr an -> Hook weg
+  assert not mouseHookActive()
+  setMouseHook(MouseHookCfg(target: probe, xButton: 1, triggerMsg: WM_APP + 1))
+  assert mouseHookActive()
+  clearMouseHook()
+  assert not mouseHookActive()
+DestroyWindow(probe)
 echo "core_smoke: ok"

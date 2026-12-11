@@ -3,7 +3,8 @@
 import std/[math, algorithm, os, strutils, unicode]
 import winim/lean, winim/inc/shellapi
 import ringmath, config, blur
-import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray]
+import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray, hooks]
+from ../../core/hotkey import Hotkey
 
 const
   WM_APP_TRIGGER = WM_APP + 1
@@ -62,8 +63,7 @@ var
   icons: IconCache                   # pixels + ID2D1Bitmap cache (core/icon_cache)
   iconKeys: seq[string]              # resolved target per slot
   trayIcon: Tray
-  mouseHook: HHOOK
-  hookButton: WORD                   # XBUTTON1/2 swallowed by the hook, 0 = off
+  hookButton: int                    # XBUTTON1/2 swallowed by the hook, 0 = off
 
 
 # ---------------------------------------------------------------- rendering
@@ -191,28 +191,14 @@ proc stopTimer() = ctl.stopTimer()
 
 proc setAlpha() = setOverlayAlpha(hwnd, BYTE(alpha * 255))
 
-proc mouseProc(code: int32, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  ## Thumb-button trigger, and while the wheel is shown: a click beside the disc closes it.
-  ## Only posts messages; the click itself still reaches the window under the cursor.
-  if code == HC_ACTION:
-    let ms = cast[ptr MSLLHOOKSTRUCT](lp)
-    if hookButton != 0 and wp in [WPARAM WM_XBUTTONDOWN, WM_XBUTTONUP] and HIWORD(ms.mouseData) == hookButton:
-      if wp == WM_XBUTTONDOWN: PostMessageW(hwnd, WM_APP_TRIGGER, 0, 0)
-      return 1                                      # swallow down and up (no browser "back")
-    if ctl.state notin {osHidden, osClosing} and wp in [WPARAM WM_LBUTTONDOWN, WM_RBUTTONDOWN, WM_MBUTTONDOWN]:
-      let r = sizePx / 2
-      if hypot(float(ms.pt.x - winPos.x) - r, float(ms.pt.y - winPos.y) - r) > r:
-        PostMessageW(hwnd, WM_APP_CLOSE, 0, 0)
-  CallNextHookEx(0, code, wp, lp)
-
 proc updateHook() =
-  ## The hook exists only while needed: thumb-button trigger configured, or wheel visible.
-  let want = hookButton != 0 or ctl.state != osHidden
-  if want and mouseHook == 0:
-    mouseHook = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nil), 0)
-  elif not want and mouseHook != 0:
-    UnhookWindowsHookEx(mouseHook)
-    mouseHook = 0
+  ## The hook exists only while needed: thumb-button trigger configured, or wheel visible
+  ## (then a click beside the disc closes it; the click itself still reaches the window under the cursor).
+  let shown = ctl.state != osHidden
+  let r = sizePx div 2
+  setMouseHook(MouseHookCfg(target: hwnd, xButton: hookButton, triggerMsg: WM_APP_TRIGGER,
+                            outsideClose: shown, outsideX: winPos.x + r, outsideY: winPos.y + r, outsideR: r,
+                            closeMsg: WM_APP_CLOSE))
 
 proc hide() =
   ShowWindow(hwnd, SW_HIDE)
@@ -350,15 +336,15 @@ proc applyConfig() =
   kTarget = min(kTarget, N() - 1)
   pVis = kTarget.float
 
-  UnregisterHotKey(hwnd, HotkeyId)
+  removeHotkey(hwnd, HotkeyId)
   let hk = parseHotkey(cfg.hotkey)
   if hk.vk == 0:
     warn("Ungültiger Hotkey \"" & cfg.hotkey & "\" in " & configPath())
-  elif RegisterHotKey(hwnd, HotkeyId, UINT(hk.mods or MOD_NOREPEAT), UINT(hk.vk)) == 0:
+  elif not installHotkey(hwnd, HotkeyId, Hotkey(mods: hk.mods, vk: hk.vk)):   # mit Tastatur-Fallback
     warn("Hotkey " & cfg.hotkey & " ist bereits belegt (z. B. von PowerToys Run).\n" &
          "Anderen Hotkey in " & configPath() & " eintragen und über das Tray-Menü neu laden.")
 
-  hookButton = WORD(cfg.mouseTrigger)
+  hookButton = cfg.mouseTrigger
   updateHook()
 
 proc trayMenu() =
@@ -448,7 +434,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     if LOWORD(lp) in [WORD WM_RBUTTONUP, WM_LBUTTONUP]: trayMenu()
   of WM_DESTROY:
     trayIcon.remove()
-    if mouseHook != 0: UnhookWindowsHookEx(mouseHook)
+    clearMouseHook()
     PostQuitMessage(0)
   else:
     if not trayIcon.onTaskbarCreated(msg):   # explorer restarted: icon re-added

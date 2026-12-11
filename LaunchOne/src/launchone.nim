@@ -4,6 +4,8 @@
 import std/[os, sequtils, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
 import ../../core/dpi_window
 import ../../core/tray
+import ../../core/hooks
+from ../../core/hotkey import Hotkey
 from ../../core/state_machine import trimWorkingSet
 import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
 
@@ -51,8 +53,7 @@ var
 proc balloon(title, msg: string, warn = true) = trayIcon.balloon(title, msg, warn)
 
 proc registerHotkey() =
-  UnregisterHotKey(hwnd, HotkeyId)
-  if RegisterHotKey(hwnd, HotkeyId, UINT(cfg.hotMods or MOD_NOREPEAT), UINT(cfg.hotVk)) == 0:
+  if not installHotkey(hwnd, HotkeyId, Hotkey(mods: cfg.hotMods, vk: cfg.hotVk)):   # mit Tastatur-Fallback
     balloon(AppName, tr(mHotkeyTaken, cfg.hotkey))
 
 proc iconFor(target: string): ptr ID2D1Bitmap =
@@ -272,7 +273,7 @@ proc showSettings() =
   openSettings(cfgPath,
     onSaved = proc() = reloadConfig(initial = false),
     onCapture = proc(active: bool) =
-      if active: UnregisterHotKey(hwnd, HotkeyId) else: registerHotkey())
+      if active: removeHotkey(hwnd, HotkeyId) else: registerHotkey())
 
 proc showTrayMenu() =
   let m = CreatePopupMenu()
@@ -350,7 +351,7 @@ proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     else: discard
   of WM_DESTROY:
     trayIcon.remove()
-    UnregisterHotKey(h, HotkeyId)
+    removeHotkey(h, HotkeyId)
     PostQuitMessage(0)
   else:
     return DefWindowProcW(h, msg, wp, lp)
