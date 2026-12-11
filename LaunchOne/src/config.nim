@@ -119,12 +119,7 @@ proc configPath*(): string =
   ## Portabel, wenn neben der Exe eine config.json liegt, sonst %APPDATA%\KineticLauncher.
   portableConfigPath("KineticLauncher")
 
-proc saveText*(path, text: string) =
-  ## Erst daneben schreiben, dann ersetzen: ein Abbruch mitten im Schreiben lässt die alte Datei heil.
-  createDir(parentDir(path))
-  let tmp = path & ".tmp"
-  writeFile(tmp, text)
-  moveFile(tmp, path)
+proc saveText*(path, text: string) = saveTextAtomic(path, text)
 
 proc loadConfig*(path: string): Config =
   if not fileExists(path):

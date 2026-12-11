@@ -77,13 +77,8 @@ proc configPath*(): string =
 proc loadConfig*(path = configPath()): (Config, string) =
   ## Liefert (Konfiguration, Fehlertext). Legt beim ersten Start eine Standarddatei an;
   ## eine defekte Datei wird nie überschrieben.
-  if not fileExists(path):
-    result[0] = defaults()
-    try:
-      createDir(parentDir(path))
-      writeFile(path, pretty(result[0].toJson) & "\n")
-    except CatchableError as e: result[1] = "Standardkonfiguration nicht schreibbar: " & e.msg
-    return
-  try: result[0] = fromJson(parseFile(path))
-  except CatchableError as e:
-    result = (defaults(), path & ": " & e.msg)
+  let r = loadConfigFile(path, pretty(defaults().toJson) & "\n", proc (t: string): Config = fromJson(parseJson(t)), defaults)
+  case r.err
+  of leNone: (r.cfg, "")
+  of leCreateFailed: (r.cfg, "Standardkonfiguration nicht schreibbar: " & r.msg)
+  of leBroken: (r.cfg, path & ": " & r.msg)

@@ -1,6 +1,7 @@
 ## config.json: Laden/Speichern, Standardwerte, Hotkey-Parser (ohne Win32-Abhängigkeit).
 import std/[json, os, strutils]
 import ../../core/hotkey as hkcore
+import ../../core/config_util
 
 const
   MaxSlots* = 15   # größtes Preset (5x3); so gehen beim Wechsel des Rasters keine Kacheln verloren
@@ -81,22 +82,13 @@ proc fromJson*(n: JsonNode): Config =
 
 proc saveConfig*(c: Config, path: string) =
   ## Atomar (Temp-Datei + Umbenennen); die vorige Fassung bleibt als .bak erhalten (z.B. händische Änderungen).
-  if fileExists(path): copyFile(path, path & ".bak")
-  writeFile(path & ".tmp", c.toJson.pretty & "\n")
-  moveFile(path & ".tmp", path)
+  saveTextAtomic(path, c.toJson.pretty & "\n", keepBackup = true)
 
 proc loadConfig*(path: string): Config =
-  ## Fehlt die Datei, wird die Beispiel-Konfiguration angelegt. Eine kaputte Datei
-  ## wird NICHT überschrieben (Nutzerdaten), es gelten die Standardwerte.
-  if not fileExists(path):
-    result = defaultConfig()
-    try: saveConfig(result, path) except IOError: discard  # z.B. Programme-Ordner ohne Schreibrecht
-    return
-  try: fromJson(parseFile(path))
-  except CatchableError:
-    try: copyFile(path, path & ".broken")   # Speichern darf die kaputte Datei nicht vernichten
-    except CatchableError: discard
-    defaultConfig()
+  ## Fehlt die Datei, wird die Beispiel-Konfiguration angelegt (kein Schreibrecht ist egal). Eine kaputte Datei
+  ## wird NICHT überschrieben (Nutzerdaten, Kopie als .broken), es gelten die Standardwerte.
+  loadConfigFile(path, defaultConfig().toJson.pretty & "\n", proc (t: string): Config = fromJson(parseJson(t)),
+                 defaultConfig, backupBroken = true).cfg
 
 proc parseHotkey*(s: string): tuple[ok: bool, mods, vk: int] =
   ## "Alt+Space", "Ctrl+Shift+F5", "Win+Q" -> Win32-Modifier (1=Alt 2=Ctrl 4=Shift 8=Win) + VK.

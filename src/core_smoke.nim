@@ -1,6 +1,6 @@
 ## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
 import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme]
-import std/os
+import std/[os, json]
 import winim/lean
 import std/strutils
 
@@ -143,4 +143,25 @@ var immersive = +$"ImmersiveColorSet"
 assert isThemeChangeMsg(cast[LPARAM](&immersive)) and not isThemeChangeMsg(0)
 var other = +$"intl"
 assert not isThemeChangeMsg(cast[LPARAM](&other))
+# config_util: expandVars, atomar speichern, laden (neu / ok / kaputt)
+putEnv("CORE_SMOKE_V", "C:\\x")
+assert expandVars("%CORE_SMOKE_V%\\a") == "C:\\x\\a" and expandVars("%NOPE_CS%\\a") == "%NOPE_CS%\\a"
+assert expandVars("100%") == "100%" and expandVars("%%") == "%%"
+block:
+  let dir = getTempDir() / "core_smoke_cfg"
+  removeDir dir
+  let f = dir / "sub" / "config.json"
+  let parse = proc (t: string): int = parseJson(t)["n"].getInt
+  let defs = proc (): int = 7
+  var r = loadConfigFile(f, "{\"n\": 3}", parse, defs)          # neu: Datei wird angelegt
+  assert r.err == leNone and r.cfg == 7 and fileExists(f)
+  r = loadConfigFile(f, "{}", parse, defs)
+  assert r.err == leNone and r.cfg == 3
+  saveTextAtomic(f, "{\"n\": 5}", keepBackup = true)
+  assert readFile(f & ".bak") == "{\"n\": 3}" and loadConfigFile(f, "{}", parse, defs).cfg == 5
+  assert not fileExists(f & ".tmp")
+  writeFile(f, "kaputt")
+  r = loadConfigFile(f, "{}", parse, defs, backupBroken = true)   # kaputt: Standardwerte, Datei bleibt
+  assert r.err == leBroken and r.cfg == 7 and readFile(f) == "kaputt" and readFile(f & ".broken") == "kaputt"
+  removeDir dir
 echo "core_smoke: ok"

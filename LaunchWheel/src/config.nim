@@ -55,17 +55,7 @@ proc parseMouseTrigger*(s: string): int =
   of "XBUTTON2": 2
   else: 0
 
-proc expandVars*(s: string): string =
-  ## Expands %VAR% like ExpandEnvironmentStrings; unknown variables stay as they are.
-  var i = 0
-  while i < s.len:
-    let j = if s[i] == '%': s.find('%', i + 1) else: -1
-    if j > i + 1 and existsEnv(s[i + 1 ..< j]):
-      result.add getEnv(s[i + 1 ..< j])
-      i = j + 1
-    else:
-      result.add s[i]
-      inc i
+export expandVars   # aus core/config_util
 
 proc parseConfig*(text: string): Config =
   ## Raises JsonParsingError / ValueError on invalid input.
@@ -89,14 +79,9 @@ proc loadConfig*(): tuple[cfg: Config, error: string] =
   ## Writes the default file on first start. A broken file is never overwritten:
   ## the defaults are used and the error is returned for display.
   let path = configPath()
-  if not fileExists(path):
-    try:
-      createDir(path.parentDir)
-      writeFile(path, DefaultJson)
-    except OSError, IOError:
-      result.error = "Konnte " & path & " nicht anlegen: " & getCurrentExceptionMsg()
-  try:
-    result.cfg = parseConfig(if fileExists(path): readFile(path) else: DefaultJson)
-  except CatchableError:
-    result.error = path & ": " & getCurrentExceptionMsg() & "\nStandardkonfiguration wird verwendet."
-    result.cfg = parseConfig(DefaultJson)
+  let r = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
+  result.cfg = r.cfg
+  case r.err
+  of leNone: discard
+  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & r.msg
+  of leBroken: result.error = path & ": " & r.msg & "\nStandardkonfiguration wird verwendet."

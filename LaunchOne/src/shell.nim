@@ -1,22 +1,12 @@
 ## Programmstart ohne die UI zu blockieren: ShellExecuteExW läuft in einem kurzlebigen Worker-Thread.
 import std/[os, strutils], winim/lean, winim/inc/[shellapi, objbase, commctrl]
 import ../../core/launch_exec
+from ../../core/config_util import expandVars
 from ../../core/icon_cache import ResolvedTarget
 
 const WM_LAUNCHFAIL* = WM_APP + 2   # wParam = Win32-Fehlercode, lParam = Tag (Binding-Index)
 
-proc expandEnv*(s: string): string =
-  ## %VAR% wie in Windows ersetzen; unbekannte Variablen bleiben stehen.
-  var i = 0
-  while i < s.len:
-    if s[i] == '%':
-      let j = s.find('%', i + 1)
-      if j > i + 1 and existsEnv(s[i + 1 ..< j]):
-        result.add getEnv(s[i + 1 ..< j])
-        i = j + 1
-        continue
-    result.add s[i]
-    inc i
+proc expandEnv*(s: string): string = expandVars(s)   # core/config_util
 
 proc launch*(hwnd: HWND, target, args: string, admin: bool, tag: int, workdir = "") =
   ## Start im Worker-Thread (core/launch_exec); Fehler kommen als WM_LAUNCHFAIL mit `tag` zurück.
