@@ -1,5 +1,5 @@
 ## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
-import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks]
+import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme]
 import std/os
 import winim/lean
 import std/strutils
@@ -137,4 +137,10 @@ block:
   clearMouseHook()
   assert not mouseHookActive()
 DestroyWindow(probe)
+# theme
+discard systemDark()                      # liest die Registry; Wert ist systemabhaengig
+var immersive = +$"ImmersiveColorSet"
+assert isThemeChangeMsg(cast[LPARAM](&immersive)) and not isThemeChangeMsg(0)
+var other = +$"intl"
+assert not isThemeChangeMsg(cast[LPARAM](&other))
 echo "core_smoke: ok"

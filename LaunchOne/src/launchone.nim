@@ -5,6 +5,7 @@ import std/[os, sequtils, strutils, unicode], winim/lean, winim/inc/[shellapi, o
 import ../../core/dpi_window
 import ../../core/tray
 import ../../core/hooks
+from ../../core/theme import isThemeChangeMsg
 from ../../core/hotkey import Hotkey
 from ../../core/state_machine import trimWorkingSet
 import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
@@ -333,7 +334,7 @@ proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   of WM_REFOCUS:
     if visible and not activate(h): hideOverlay()   # nach Makros gehört der Vordergrund einem anderen Prozess
   of WM_SETTINGCHANGE:
-    if lp != 0 and $cast[LPCWSTR](lp) == "ImmersiveColorSet" and cfg.theme == tmSystem:   # Windows-App-Modus gewechselt
+    if isThemeChangeMsg(lp) and cfg.theme == tmSystem:   # Windows-App-Modus gewechselt
       applyTheme(tmSystem)
       refreshSettings()
   of WM_DROPFILES:

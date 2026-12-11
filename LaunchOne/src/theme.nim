@@ -2,6 +2,7 @@
 ## `dark` folgt der Windows-Einstellung ("theme": "system") oder der Wahl im Tray-Menü.
 import winim/lean
 import config
+from ../../core/theme import systemDark
 
 var dark* = true
 
@@ -18,14 +19,6 @@ template Edge2*: uint32 = pick(0x4C566A, 0xC2C9D6)
 template Well*: uint32 = pick(0x000000, 0xFFFFFF)        # Eingabefelder
 template WellAlpha*: float = (if dark: 0.28 else: 0.75)
 template Tint*: uint32 = pick(0xCC1F1A18'u32, 0xCCF7F4F3'u32)   # Acrylic-Tönung, ABGR mit 80 % Deckkraft
-
-proc systemDark*(): bool =
-  ## Windows: Einstellungen > Personalisierung > Farben > App-Modus. Fehlt der Wert (vor Win10 1809): dunkel.
-  var v: DWORD
-  var size = DWORD(sizeof(v))
-  if RegGetValueW(HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
-                  "AppsUseLightTheme", RRF_RT_REG_DWORD, nil, v.addr, size.addr) != ERROR_SUCCESS: return true
-  v == 0
 
 proc applyTheme*(m: ThemeMode) =
   dark = case m
