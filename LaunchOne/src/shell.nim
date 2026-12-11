@@ -1,20 +1,9 @@
 ## Programmstart ohne die UI zu blockieren: ShellExecuteExW läuft in einem kurzlebigen Worker-Thread.
 import std/[os, strutils], winim/lean, winim/inc/[shellapi, objbase, commctrl]
+import ../../core/launch_exec
+from ../../core/icon_cache import ResolvedTarget
 
 const WM_LAUNCHFAIL* = WM_APP + 2   # wParam = Win32-Fehlercode, lParam = Tag (Binding-Index)
-
-type Job = object
-  hwnd: HWND
-  tag: int
-  admin: bool
-  # shortcut: feste Puffer begrenzen Ziel/Argumente auf 2047 Zeichen; bei Bedarf dynamisch allokieren.
-  file, args, dir: array[2048, WCHAR]
-
-proc copyW(dst: var array[2048, WCHAR], s: string) =
-  let w = +$s
-  let n = min(w.len, dst.high)
-  for i in 0 ..< n: dst[i] = w[i]
-  dst[n] = 0
 
 proc expandEnv*(s: string): string =
   ## %VAR% wie in Windows ersetzen; unbekannte Variablen bleiben stehen.
@@ -29,45 +18,14 @@ proc expandEnv*(s: string): string =
     result.add s[i]
     inc i
 
-let runas = +$"runas"   # einmal im Hauptthread anlegen; der Worker liest nur
-
-proc worker(p: pointer): DWORD {.stdcall.} =
-  # Nur Win32-Aufrufe, keine Nim-Allokationen: dieser Thread gehört nicht der Nim-Runtime.
-  let job = cast[ptr Job](p)
-  discard CoInitializeEx(nil, COINIT_APARTMENTTHREADED or COINIT_DISABLE_OLE1DDE)
-  var sei = SHELLEXECUTEINFOW(cbSize: sizeof(SHELLEXECUTEINFOW).DWORD,
-    fMask: SEE_MASK_NOASYNC or SEE_MASK_FLAG_NO_UI, hwnd: 0,
-    lpFile: job.file[0].addr, nShow: SW_SHOWNORMAL)
-  if job.admin: sei.lpVerb = &runas
-  if job.args[0] != 0: sei.lpParameters = job.args[0].addr
-  if job.dir[0] != 0: sei.lpDirectory = job.dir[0].addr
-  if ShellExecuteExW(sei.addr) == 0:
-    let err = GetLastError()
-    if err != ERROR_CANCELLED:        # UAC abgelehnt ist kein Fehler
-      PostMessageW(job.hwnd, WM_LAUNCHFAIL, err.WPARAM, job.tag.LPARAM)
-  CoUninitialize()
-  # ShellExecute lädt Shell-DLLs nach dem Ausblenden nach: Speicher dann erneut freigeben.
-  if IsWindowVisible(job.hwnd) == 0:
-    SetProcessWorkingSetSize(GetCurrentProcess(), cast[SIZE_T](-1), cast[SIZE_T](-1))
-  deallocShared(job)
-  0
-
 proc launch*(hwnd: HWND, target, args: string, admin: bool, tag: int, workdir = "") =
+  ## Start im Worker-Thread (core/launch_exec); Fehler kommen als WM_LAUNCHFAIL mit `tag` zurück.
   let file = expandEnv(target)
-  let job = cast[ptr Job](allocShared0(sizeof(Job)))
-  job.hwnd = hwnd
-  job.tag = tag
-  job.admin = admin
-  copyW(job.file, file)
-  copyW(job.args, expandEnv(args))
-  if workdir.len > 0: copyW(job.dir, expandEnv(workdir))
-  elif file.isAbsolute: copyW(job.dir, parentDir(file))   # Programme erwarten oft ihr eigenes Verzeichnis
-  let th = CreateThread(nil, 0, worker, job, 0, nil)
-  if th == 0:
-    deallocShared(job)
+  # Programme erwarten oft ihr eigenes Verzeichnis
+  let dir = if workdir.len > 0: workdir elif file.isAbsolute: parentDir(file) else: ""
+  if not executeTargetAsync(hwnd, ResolvedTarget(path: file, args: args, workdir: dir),
+                            if admin: lvRunAsAdmin else: lvOpenNormal, WM_LAUNCHFAIL, tag, trimIfHidden = true):
     PostMessageW(hwnd, WM_LAUNCHFAIL, GetLastError().WPARAM, tag.LPARAM)
-  else:
-    CloseHandle(th)
 
 # --- Pfadauflösung & Icons (Hauptthread, beim Laden der Konfiguration) -------------
 

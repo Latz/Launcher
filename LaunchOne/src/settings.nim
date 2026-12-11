@@ -2,6 +2,8 @@
 ## komplett mit Direct2D gezeichnet (native Edit-Controls würden auf Glas durchsichtig).
 ## Aufbau "immediate mode": paint() zeichnet und merkt sich Klickzonen, die Maus-Events nutzen.
 import std/[math, os, strutils], winim/lean, winim/inc/commdlg
+import ../../core/dpi_window
+from ../../core/state_machine import trimWorkingSet
 import d2d, anim, config, textedit, i18n, theme, msgbox
 
 const
@@ -70,7 +72,6 @@ type
 
 var ui: Ui
 
-proc GetDpiForMonitor(m: HMONITOR, typ: int32, x, y: ptr UINT): HRESULT {.stdcall, dynlib: "shcore", importc.}
 
 # --- kleine Helfer --------------------------------------------------------------
 
@@ -607,7 +608,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     release(ui.d2f)
     let (saved, capt, path) = (ui.onSaved, ui.onCapture, ui.cfgPath)
     ui = Ui(onSaved: saved, onCapture: capt, cfgPath: path)
-    SetProcessWorkingSetSize(GetCurrentProcess(), cast[SIZE_T](-1), cast[SIZE_T](-1))
+    trimWorkingSet()
   else:
     return DefWindowProcW(h, msg, wp, lp)
   0
@@ -633,13 +634,7 @@ proc openSettings*(cfgPath: string, onSaved: proc(), onCapture: proc(active: boo
                      hInstance: inst, hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: "LaunchOneSettings",
                      hIcon: LoadIconW(inst, MAKEINTRESOURCE(1)))
     RegisterClassExW(wc.addr)
-  var cur: POINT
-  GetCursorPos(cur.addr)
-  let mon = MonitorFromPoint(cur, MONITOR_DEFAULTTONEAREST)
-  var mi = MONITORINFO(cbSize: sizeof(MONITORINFO).DWORD)
-  GetMonitorInfoW(mon, mi.addr)
-  var dx, dy: UINT
-  if FAILED(GetDpiForMonitor(mon, 0, dx.addr, dy.addr)): dx = 96
+  let mm = queryMonitorForCursor()
   try:
     ui.d2f = createD2DFactory()
     ui.dwf = createDWriteFactory()
@@ -654,8 +649,8 @@ proc openSettings*(cfgPath: string, onSaved: proc(), onCapture: proc(active: boo
     MessageBoxW(0, +$e.msg, "LaunchOne", MB_ICONERROR)
     return
   ui.memDc = CreateCompatibleDC(0)
-  resizeSurface(dx.int)
-  let w = mi.rcWork
+  resizeSurface(mm.dpi.int)
+  let w = mm.workPx
   let (x, y) = centerIn(ui.pw, ui.ph, w.left, w.top, w.right, w.bottom)
   ui.hwnd = CreateWindowExW(WS_EX_APPWINDOW, "LaunchOneSettings", +$tr(mSetWindow),
                             WS_POPUP or WS_MINIMIZEBOX or WS_SYSMENU, x.int32, y.int32, ui.pw, ui.ph, 0, 0, inst, nil)

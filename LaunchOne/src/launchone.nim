@@ -2,6 +2,8 @@
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, zufällige Animationsmodi, Zuweisen per Drag-and-Drop.
 import std/[os, sequtils, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
+import ../../core/dpi_window
+from ../../core/state_machine import trimWorkingSet
 import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
 
 {.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
@@ -26,8 +28,6 @@ const
   DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = HANDLE(-4)
   MDT_EFFECTIVE_DPI = 0'i32
 
-proc SetProcessDpiAwarenessContext(v: HANDLE): BOOL {.stdcall, dynlib: "user32", importc, discardable.}
-proc GetDpiForMonitor(m: HMONITOR, typ: int32, x, y: ptr UINT): HRESULT {.stdcall, dynlib: "shcore", importc.}
 proc GetDpiForSystem(): UINT {.stdcall, dynlib: "user32", importc.}
 
 var
@@ -154,18 +154,13 @@ proc hideOverlay() =
   KillTimer(hwnd, TimerId)
   ShowWindow(hwnd, SW_HIDE)
   # Arbeitsspeicher an das System zurückgeben, solange wir im Hintergrund warten.
-  SetProcessWorkingSetSize(GetCurrentProcess(), cast[SIZE_T](-1), cast[SIZE_T](-1))
+  trimWorkingSet()
 
 proc showOverlay() =
-  var pt: POINT
-  GetCursorPos(pt.addr)
-  let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
-  var mi = MONITORINFO(cbSize: sizeof(MONITORINFO).DWORD)
-  GetMonitorInfoW(mon, mi.addr)
-  var dx, dy: UINT
-  if FAILED(GetDpiForMonitor(mon, MDT_EFFECTIVE_DPI, dx.addr, dy.addr)): dx = 96
-  st.resize(dx.int)
-  let w = mi.rcWork
+  let mm = queryMonitorForCursor()
+  let pt = mm.cursor
+  st.resize(mm.dpi.int)
+  let w = mm.workPx
   let (x, y) =
     if cfg.openAtCursor: clampInto(pt.x - st.px div 2, pt.y - st.px div 2, st.px, st.px, w.left, w.top, w.right, w.bottom)
     else: centerIn(st.px, st.px, w.left, w.top, w.right, w.bottom)
@@ -395,7 +390,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     0
 
 proc main() =
-  SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)
+  enablePerMonitorDpiV2()
   discard CreateMutexW(nil, TRUE, "Local\\LaunchOne.KineticLauncher")
   if GetLastError() == ERROR_ALREADY_EXISTS: return
 
@@ -417,7 +412,7 @@ proc main() =
   addTray()
   cfgPath = configPath()
   reloadConfig(initial = true)
-  SetProcessWorkingSetSize(GetCurrentProcess(), cast[SIZE_T](-1), cast[SIZE_T](-1))
+  trimWorkingSet()
 
   var m: MSG
   while GetMessageW(m.addr, 0, 0, 0) > 0:
