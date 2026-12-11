@@ -41,3 +41,20 @@ proc keyChars*(g: Grid, numpad: bool): string =
 proc ellipsize*(s: string, n = 14): string =
   let rs = s.toRunes
   if rs.len <= n: s else: $rs[0 ..< n - 1] & "…"
+
+proc mixColor*(a, b: int, t: float32): int =
+  ## Lineare Mischung zweier 0xRRGGBB-Farben (t = 0 -> a, 1 -> b).
+  for sh in [16, 8, 0]:
+    let (x, y) = ((a shr sh) and 255, (b shr sh) and 255)
+    result = result or (int(float32(x) + float32(y - x) * t + 0.5) shl sh)
+
+proc approach*(v, target: float32): float32 =
+  ## Ein Animationsschritt (~15 ms): weich ein (~120 ms), etwas langsamer aus (~250 ms); rastet am Ziel ein.
+  let k = if target > v: 0.3'f32 else: 0.16'f32
+  result = v + (target - v) * k
+  if abs(target - result) < 0.02: result = target
+
+proc fadeCurve*(t: float32, showing: bool): float32 =
+  ## Deckkraft beim Ein-/Ausblenden, t = Fortschritt 0..1: ein ease-out, aus ease-in.
+  let p = clamp(t, 0, 1)
+  if showing: 1 - (1 - p) * (1 - p) * (1 - p) else: 1 - p * p

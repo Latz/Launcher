@@ -57,6 +57,21 @@ proc drawText*(rt: pointer, s: string, fmt: pointer, r: var RectF, br: pointer) 
   let w = newWideCString(s)
   cast[proc(t: pointer, s: pointer, n: uint32, f: pointer, r: ptr RectF, b: pointer,
             o: uint32, m: int32) {.stdcall.}](vt(rt, 27))(rt, unsafeAddr w[0], uint32(w.len), fmt, addr r, br, 2, 0)
+proc textWidth*(s: string, fmt: pointer): float32 =
+  ## Breite von s in Pixeln (IDWriteFactory::CreateTextLayout + IDWriteTextLayout::GetMetrics).
+  let w = newWideCString(s)
+  var lay: pointer
+  if cast[proc(t: pointer, s: pointer, n: uint32, f: pointer, mw, mh: float32, o: ptr pointer): HRESULT {.stdcall.}](
+      vt(dwF, 18))(dwF, unsafeAddr w[0], uint32(w.len), fmt, 4096, 4096, addr lay) < 0: return 0
+  var m: array[9, float32]   # DWRITE_TEXT_METRICS: left, top, width, ...
+  if cast[proc(t: pointer, m: pointer): HRESULT {.stdcall.}](vt(lay, 60))(lay, addr m) >= 0: result = m[2]
+  release lay
+
+proc setScale*(rt: pointer, k, cx, cy: float32) =
+  ## Zeichnen um (cx, cy) mit Faktor k skalieren (ID2D1RenderTarget::SetTransform); k = 1 setzt zurück.
+  var m = [k, 0, 0, k, cx * (1 - k), cy * (1 - k)]
+  cast[proc(t: pointer, m: pointer) {.stdcall.}](vt(rt, 30))(rt, addr m)
+
 proc clear*(rt: pointer, c: var Col) =
   cast[proc(t: pointer, c: ptr Col) {.stdcall.}](vt(rt, 47))(rt, addr c)
 proc beginDraw*(rt: pointer) = cast[proc(t: pointer) {.stdcall.}](vt(rt, 48))(rt)

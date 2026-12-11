@@ -2,7 +2,6 @@
 ## damit Größe und Koordinaten des eigentlichen Fensters unverändert bleiben.
 import winim/lean
 import std/math
-import theme
 
 proc rrDist(x, y, cx, cy, hw, hh, r: float): float =
   ## Vorzeichenbehafteter Abstand zu einem abgerundeten Rechteck (außen > 0).
@@ -65,23 +64,13 @@ proc moveShadow*(sh, owner: HWND, margin: int) =
 
 proc dwmExtend(h: HWND, m: ptr int32): HRESULT {.stdcall, dynlib: "dwmapi", importc: "DwmExtendFrameIntoClientArea".}
 
-proc extendFrame*(h: HWND, on: bool) =
+proc extendFrame*(h: HWND, on: bool, edge = -1'i32) =
   ## Per-Pixel-Alpha im Client-Bereich (für weiche, kantengeglättete Ecken ohne Fenster-Region).
-  var m = if on: [-1'i32, -1, -1, -1] else: [0'i32, 0, 0, 0]
+  ## edge > 0: nur ein Rand dieser Breite, innen bleibt das Fenster deckend (für GDI-Controls).
+  var m = if on: [edge, edge, edge, edge] else: [0'i32, 0, 0, 0]
   discard dwmExtend(h, addr m[0])
 
-type
-  AccentPolicy = object
-    state, flags, color, anim: int32
-  WinCompAttr = object
-    attr: int32
-    data: pointer
-    size: csize_t
-
-proc setWca(h: HWND, d: ptr WinCompAttr): WINBOOL {.stdcall, dynlib: "user32", importc: "SetWindowCompositionAttribute".}
-
-proc setAcrylic*(h: HWND, on: bool) =
-  ## Acrylic-Blur (undokumentierte API, Win10+), getönt nach Hell/Dunkel.
-  var ap = AccentPolicy(state: if on: 4 else: 0, flags: 2, color: cast[int32](if dark: 0x66181A1F'u32 else: 0x66F6F4F3'u32))   # AABBGGRR
-  var d = WinCompAttr(attr: 19, data: addr ap, size: csize_t sizeof(ap))   # WCA_ACCENT_POLICY
-  discard setWca(h, addr d)
+proc fadeShadow*(sh: HWND, a: float32) =
+  ## Deckkraft des ganzen Schattens ändern, ohne das Bild neu zu erzeugen (Ein-/Ausblenden).
+  var bf = BLENDFUNCTION(BlendOp: AC_SRC_OVER, SourceConstantAlpha: byte(clamp(a, 0, 1) * 255), AlphaFormat: AC_SRC_ALPHA)
+  UpdateLayeredWindow(sh, 0, nil, nil, 0, nil, 0, addr bf, ULW_ALPHA)

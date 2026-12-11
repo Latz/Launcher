@@ -4,6 +4,10 @@ import ../src/shell
 # Pfadsuche
 doAssert findOnPath("notepad.exe").toLowerAscii.endsWith("notepad.exe")
 doAssert findOnPath("gibt-es-nicht-xyz.exe") == ""
+
+# Programmname aus der Versions-Ressource
+doAssert exeDescription(findOnPath("notepad.exe")).len > 0   # "Editor" / "Notepad", je nach Sprache
+doAssert exeDescription("C:\\nirgendwo\\x.exe") == ""
 doAssert findOnPath(getTempDir()) != ""                  # Ordner zählen als vorhanden
 
 # Netzpfad-Erkennung (kein Plattenzugriff nötig)

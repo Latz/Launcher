@@ -5,6 +5,8 @@ import winim/inc/shellapi
 import std/os
 import std/strutils
 import layout, config, d2d, settings, tiledit, shell, icons, hooks, theme, shadow, popup
+import ../../core/dpi_window
+from ../../core/state_machine import trimWorkingSet
 
 const
   WmTray = WM_APP + 1
@@ -20,6 +22,8 @@ template CText: int = (if dark: 0xECEFF4 else: 0x1F2328)
 template CMuted: int = (if dark: 0x8F98A8 else: 0x6B7280)
 
 const
+  Corner = 14   # Eckenradius des Overlays
+  FadeMs = 140   # Dauer Ein-/Ausblenden
   Palette = [0x5E81AC, 0x88C0D0, 0xA3BE8C, 0xEBCB8B, 0xD08770, 0xB48EAD, 0xBF616A, 0x81A1C1, 0x8FBCBB]
 
 
@@ -33,6 +37,12 @@ var
   dragX, dragY, grabDx, grabDy: int   # Zeiger beim Verschieben, Griffpunkt relativ zur Kachel
   dragPage: int      # Seite der verschobenen Kachel (Ziel kann eine andere Seite sein)
   dotHover = -1      # Seitenpunkt, über dem beim Verschieben verweilt wird
+  dropSlot = -1      # Kachel unter einem Datei-Drag aus einem anderen Fenster (Rückmeldung)
+  hl: array[MaxSlots, float32]   # Hervorhebung je Kachel 0..1, läuft dem Fokus weich hinterher (Timer 9)
+  fadeDir: int       # Ein-/Ausblenden (Timer 10): 1 = ein, -1 = aus, 0 = ruht
+  fadeStart: DWORD
+  tipHover, tipSlot = -1   # Kachel unter der Maus / Kachel, deren Tooltip gerade sichtbar ist
+  tipX, tipY: int    # Mausposition beim Einblenden des Tooltips (Client)
   cAccent = 0x5E81AC   # Akzentfarbe aus cfg.accent (applyConfig)
   curDpi = 96
   page = 0
@@ -41,8 +51,7 @@ var
   grid = DefaultGrid   # aus cfg abgeleitet (applyConfig)
   cfgPath: string
   hotkeyOk = true
-  blurOn: bool       # Acrylic-Blur hinter dem Fenster (= Einstellung "Transparenz")
-  panelA = 1'f32     # Deckkraft der Fläche ohne Blur (Remotedesktop-Ersatz für Transparenz: < 1)
+  panelA = 1'f32     # Deckkraft der Fläche (Glas-Effekt: < 1, Hintergrund scheint durch)
   shadowWnd: HWND
 
 proc keys(): string = keyChars(grid, cfg.numpad)
@@ -54,7 +63,7 @@ proc isMissing(path: string): bool =
 proc makeTarget() =
   if rt != nil: return
   let (w, h) = winSize(grid, curDpi)
-  (rt, brush) = makeHwndTarget(hwnd, w, h, true)   # immer mit Alpha: weiche Ecken
+  (rt, brush) = makeHwndTarget(hwnd, w, h, true)   # mit Alpha: weiche Ecken, durchscheinende Fläche
 
 proc makeFormats() =
   release fmtName; release fmtBadge; release fmtInit; release fmtLeft
@@ -63,17 +72,22 @@ proc makeFormats() =
   fmtInit = makeFmt(float32 sc(22, curDpi), 600, true)
   fmtLeft = makeFmt(float32 sc(12, curDpi), 400, true, 0)
 
+proc fade(): float32 =
+  ## Aktuelle Deckkraft des Overlays (1 = ruhend sichtbar).
+  if fadeDir == 0: 1'f32 else: fadeCurve(float32(GetTickCount() - fadeStart) / FadeMs, fadeDir == 1)
+
 proc paint() =
   makeTarget()
   if fmtName == nil: makeFormats()
   if rt == nil or fmtName == nil or fmtBadge == nil or fmtInit == nil or fmtLeft == nil: return
   let dpi = curDpi
   template s(v: int): float32 = float32 sc(v, dpi)
+  let fa = fade()   # Ein-/Ausblenden: wirkt auf alles Gezeichnete
   proc fill(c: int, a = 1'f32) =
-    var cc = col(c, a)
+    var cc = col(c, a * fa)
     setColor(brush, cc)
-  var bg = col(CBg, 0)   # durchsichtig; ohne Blur deckt die abgerundete Fläche unten
-  let ta = if blurOn: 0.6'f32 else: 1'f32
+  var bg = col(CBg, 0)   # durchsichtig; die abgerundete Fläche deckt
+  let ta = if panelA < 1: 0.85'f32 else: 1'f32
   proc content(pg, i: int, L, T, R, B: float32, a = 1'f32) =
     ## Icon und Name einer Kachel; a = Deckkraft (schwebende Kachel beim Verschieben).
     let tile = cfg.pages[pg].tiles[i]
@@ -85,7 +99,7 @@ proc paint() =
     let path = tile.path
     let ico = getIcon(rt, path)
     let gone = isMissing(path)
-    if ico != nil: drawBitmap(rt, ico, ic.rc, a)
+    if ico != nil: drawBitmap(rt, ico, ic.rc, a * fa)
     elif gone:   # Ziel fehlt: grauer Platzhalter mit "!"
       fill(CHover, a); fillRR(rt, ic, brush)
       fill(CMuted, a); drawText(rt, "!", fmtInit, ic.rc, brush)
@@ -96,36 +110,52 @@ proc paint() =
       let sh = getShield(rt)
       if sh != nil:
         var sr = RectF(l: ic.rc.r - s(14), t: ic.rc.b - s(14), r: ic.rc.r + s(2), b: ic.rc.b + s(2))
-        drawBitmap(rt, sh, sr, a)
+        drawBitmap(rt, sh, sr, a * fa)
     if cfg.hideLabels: return
     var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
     fill(if gone: CMuted else: CText, a); drawText(rt, ellipsize(name), fmtName, tr, brush)
   beginDraw(rt)
   clear(rt, bg)
+  block:
+    let (ww, wh) = winSize(grid, dpi)
+    setScale(rt, 0.96 + 0.04 * fa, float32(ww) / 2, float32(wh) / 2)   # leichtes Aufzoomen beim Einblenden
   let (w, h) = winSize(grid, dpi)
-  var panel = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(w) - 0.5, b: float32(h) - 0.5), rx: s(10), ry: s(10))
-  if not blurOn: (fill(CBg, panelA); fillRR(rt, panel, brush))
+  var panel = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(w) - 0.5, b: float32(h) - 0.5), rx: s(Corner), ry: s(Corner))
+  fill(CBg, panelA); fillRR(rt, panel, brush)
   for i in 0 ..< grid.slots:
     let r = tileRect(grid, i, dpi)
     let (L, T, R, B) = (float32 r.l, float32 r.t, float32 r.r, float32 r.b)
     var rr = RRect(rc: RectF(l: L, t: T, r: R, b: B), rx: s(8), ry: s(8))
-    fill(if i == focus: CHover else: CTile, ta)
+    let empty = cfg.pages[page].tiles[i].path.len == 0
+    fill(mixColor(CTile, CHover, hl[i]), ta * (if empty: 0.45 else: 1))   # leere Kachel zurückgenommen
     fillRR(rt, rr, brush)
-    if i == focus:
+    if empty and not (moving and i == dragFrom and page == dragPage):
+      fill(CMuted, 0.55); drawText(rt, "+", fmtInit, rr.rc, brush)
+    if hl[i] > 0 and not cfg.glow:   # mit Glow zeigt nur der Schein den Fokus
       rr.rc = RectF(l: rr.rc.l + 0.5, t: rr.rc.t + 0.5, r: rr.rc.r - 0.5, b: rr.rc.b - 0.5)
-      fill(cAccent); drawRR(rt, rr, brush, s(1))
+      fill(cAccent, hl[i]); drawRR(rt, rr, brush, s(1))
     # Tastatur-Badge 18x18 oben links
     if not cfg.hideKeys:
       var br = RRect(rc: RectF(l: L + s(6), t: T + s(6), r: L + s(24), b: T + s(24)), rx: s(4), ry: s(4))
-      fill(CBg); fillRR(rt, br, brush)
-      fill(CText); drawText(rt, $keys()[i], fmtBadge, br.rc, brush)
+      fill(CMuted); drawText(rt, $keys()[i], fmtBadge, br.rc, brush)   # dezent, ohne Kästchen
     if not (moving and i == dragFrom and page == dragPage): content(page, i, L, T, R, B)   # Herkunft bleibt beim Verschieben leer
-  if cfg.glow and focus in 0 ..< grid.slots:   # weicher Akzent-Schein um die fokussierte Kachel
-    let r = tileRect(grid, focus, dpi)
+  if dropSlot in 0 ..< grid.slots:   # Datei wird über die Kachel gezogen
+    let r = tileRect(grid, dropSlot, dpi)
+    var dr = RRect(rc: RectF(l: float32(r.l) + 1, t: float32(r.t) + 1, r: float32(r.r) - 1, b: float32(r.b) - 1), rx: s(8), ry: s(8))
+    if cfg.pages[page].tiles[dropSlot].locked:
+      fill(CBg, 0.8); fillRR(rt, dr, brush)
+      fill(CMuted); drawRR(rt, dr, brush, s(2))
+      drawText(rt, "Geschützt", fmtName, dr.rc, brush)
+    else:
+      fill(cAccent, 0.22); fillRR(rt, dr, brush)
+      fill(cAccent); drawRR(rt, dr, brush, s(2))
+  for gi in 0 ..< (if cfg.glow: grid.slots else: 0):   # weicher Akzent-Schein, blendet mit der Hervorhebung
+    if hl[gi] <= 0: continue
+    let r = tileRect(grid, gi, dpi)
     for k in 1 .. 3:
       let e = s(2 * k)
       var g = RRect(rc: RectF(l: float32(r.l) - e, t: float32(r.t) - e, r: float32(r.r) + e, b: float32(r.b) + e), rx: s(8) + e, ry: s(8) + e)
-      fill(cAccent, 0.32 / float32 k); drawRR(rt, g, brush, s(2))
+      fill(cAccent, hl[gi] * 0.32 / float32 k); drawRR(rt, g, brush, s(2))
   # Seiten-Indikator
   let n = cfg.pages.len
   let cy = float32(h - sc(BotPad, dpi) - sc(IndH, dpi) div 2)
@@ -148,6 +178,21 @@ proc paint() =
     fill(CHover, 0.85); fillRR(rt, fr, brush)
     fill(cAccent); drawRR(rt, fr, brush, s(2))
     content(dragPage, dragFrom, L, T, R, B, 0.85)
+  if tipSlot in 0 ..< grid.slots and not moving and not showHelp:   # Tooltip mit vollem Namen
+    let name = cfg.pages[page].tiles[tipSlot].name
+    let tw = textWidth(name, fmtName) + s(24)
+    let th = s(28)
+    var x = min(max(float32(tipX) - tw / 2, s(4)), float32(w) - tw - s(4))
+    var y = float32(tipY) + s(22)
+    if y + th > float32(h) - s(4): y = float32(tipY) - s(10) - th   # unten kein Platz: über dem Zeiger
+    for k in 1 .. 3:   # weicher Schatten
+      let e = s(k * 2)
+      var sh = RRect(rc: RectF(l: x - e, t: y - e + s(2), r: x + tw + e, b: y + th + e + s(2)), rx: s(8) + e, ry: s(8) + e)
+      fill(0, 0.07); fillRR(rt, sh, brush)
+    var tp = RRect(rc: RectF(l: x, t: y, r: x + tw, b: y + th), rx: s(8), ry: s(8))
+    fill(CBg, 0.94); fillRR(rt, tp, brush)
+    fill(CHover); drawRR(rt, tp, brush, 1)
+    fill(CText); drawText(rt, name, fmtName, tp.rc, brush)
   fill(CHover); drawRR(rt, panel, brush, 1)   # feiner Rand wie beim Einstellungsdialog
   if endDraw(rt) == RecreateTarget:
     clearIcons()   # Bitmaps gehören zum Target
@@ -185,41 +230,52 @@ proc grabFocus() =
   SetForegroundWindow(hwnd)
   AttachThreadInput(GetCurrentThreadId(), t, FALSE)
 
+proc hideTip() =
+  KillTimer(hwnd, 8)
+  tipHover = -1
+  if tipSlot >= 0: (tipSlot = -1; InvalidateRect(hwnd, nil, FALSE))
+
 proc hideOverlay() =
   keepUntil = 0
+  dropSlot = -1
+  hideTip()
+  KillTimer(hwnd, 9)
   for id in 1 .. 4: KillTimer(hwnd, UINT_PTR id)   # 1 Fokus-Rückholung, 2 Drag-Wache, 3 Nachfrist, 4 Außenklick-Wache
+  if IsWindowVisible(hwnd) == 0: return
+  (fadeDir, fadeStart) = (-1, GetTickCount())   # ausblenden; Timer 10 versteckt das Fenster am Ende
+  SetTimer(hwnd, 10, 15, nil)
+
+proc finishHide() =
+  fadeDir = 0
   ShowWindow(hwnd, SW_HIDE)
   ShowWindow(shadowWnd, SW_HIDE)
-  SetProcessWorkingSetSize(GetCurrentProcess(), SIZE_T(-1), SIZE_T(-1))  # Leerlauf-RAM trimmen
+  trimWorkingSet()  # Leerlauf-RAM trimmen
 
 proc placeShadow() =
-  showShadow(shadowWnd, hwnd, sc(10, curDpi), sc(24, curDpi), sc(6, curDpi), if dark: 0.55 else: 0.25)
+  showShadow(shadowWnd, hwnd, sc(Corner, curDpi), sc(24, curDpi), sc(6, curDpi), if dark: 0.55 else: 0.25)
 
 proc showOverlay() =
-  var pt: POINT
-  GetCursorPos(addr pt)
-  let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
-  var mi = MONITORINFO(cbSize: DWORD sizeof(MONITORINFO))
-  GetMonitorInfoW(mon, addr mi)
-  var dx, dy: UINT
-  if getDpiMon(mon, 0, addr dx, addr dy) >= 0: discard else: dx = 96
-  if int(dx) != curDpi or fmtName == nil:
-    curDpi = int dx
+  let mm = queryMonitorForCursor()
+  let pt = mm.cursor
+  if int(mm.dpi) != curDpi or fmtName == nil:
+    curDpi = int mm.dpi
     makeFormats()
   let (w, h) = winSize(grid, curDpi)
-  let wa = mi.rcWork
+  let wa = mm.workPx
   let (mx, my) = if cfg.openAtCursor: (int pt.x, int pt.y)
                  else: (int(wa.left + wa.right) div 2, int(wa.top + wa.bottom) div 2)
-  let x = max(wa.left, min(mx - w div 2, int(wa.right) - w))
-  let y = max(wa.top, min(my - h div 2, int(wa.bottom) - h))
+  let cp = clampRectToWork(int32(mx - w div 2), int32(my - h div 2), int32 w, int32 h, wa)
+  let (x, y) = (cp.x, cp.y)
   SetWindowPos(hwnd, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
-  # Acrylic deckt das ganze Rechteck: nur dann Ecken per Region abschneiden; sonst zeichnet paint sie weich
-  SetWindowRgn(hwnd, if blurOn: CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32 sc(20, curDpi), int32 sc(20, curDpi)) else: 0, TRUE)
   if rt != nil: resizeRT(rt, w, h)
   showHelp = false
   if cfg.rememberLast and lastSlot in 0 ..< grid.slots and lastPage in 0 ..< cfg.pages.len: (page = lastPage; focus = lastSlot)
+  for i in 0 ..< MaxSlots: hl[i] = (if i == focus: 1 else: 0)   # beim Öffnen ohne Einblenden
+  (fadeDir, fadeStart) = (1, GetTickCount())
+  SetTimer(hwnd, 10, 15, nil)
   ShowWindow(hwnd, SW_SHOW)
   placeShadow()
+  fadeShadow(shadowWnd, 0)
   grabFocus()
   wasDown = true   # laufender Klick (z.B. Maus-Trigger) zählt nicht als Außenklick
   SetTimer(hwnd, 4, 100, nil)
@@ -227,6 +283,7 @@ proc showOverlay() =
 
 proc setPage(p: int) =
   page = (p + cfg.pages.len) mod cfg.pages.len
+  hideTip()
   InvalidateRect(hwnd, nil, FALSE)
 
 proc dotAt(x, y: int): int =
@@ -238,6 +295,19 @@ proc dotAt(x, y: int): int =
   for k in 0 ..< n:
     if abs(float(x) - (float(w) / 2 + (float(k) - float(n - 1) / 2) * float(sc(14, curDpi)))) <= float(sc(7, curDpi)): return k
   -1
+
+proc dropHover() =
+  ## Ziel-Kachel hervorheben, während eine Datei aus einem anderen Fenster über das Overlay gezogen wird.
+  ## WM_DROPFILES meldet erst den Drop; gedrückte Maustaste + Zeiger über dem Fenster genügt als Anzeichen.
+  var pt: POINT
+  var rc: windef.RECT
+  GetCursorPos(addr pt)
+  GetWindowRect(hwnd, addr rc)
+  var s = -1
+  # eigener Klick/Verschieben im Overlay hat Capture und zählt nicht
+  if GetCapture() != hwnd and GetAsyncKeyState(VK_LBUTTON) < 0 and PtInRect(addr rc, pt) != 0:
+    s = hitTest(grid, int(pt.x - rc.left), int(pt.y - rc.top), curDpi)
+  if s != dropSlot: (dropSlot = s; InvalidateRect(hwnd, nil, FALSE))
 
 proc setFocus(i: int) =
   if i != focus and i >= 0:
@@ -272,13 +342,10 @@ proc launch(slot: int, keepOpen, admin: bool) =
       notify("Start fehlgeschlagen", t.name & ": " & t.path)
 
 proc setBlur(want: bool) =
-  ## Acrylic-Blur (undokumentierte API, Win10+): Fenster ohne WS_EX_LAYERED, Zeichenfläche mit Alpha.
-  # Remotedesktop-Sitzungen haben kein DWM-Blur: dort leichte Fenster-Transparenz statt durchsichtiger Kacheln
-  let on = want and GetSystemMetrics(SM_REMOTESESSION) == 0
-  blurOn = on
-  panelA = if want and not on: 0.92 else: 1
-  extendFrame(hwnd, not on)   # ohne Blur: Alpha des Render-Targets wird sichtbar (weiche Ecken)
-  setAcrylic(hwnd, on)
+  ## Glas-Effekt = halbtransparente Fläche. Kein Acrylic-Blur: der ignoriert unter Windows 10 die
+  ## Fensterform und füllt die runden Ecken eckig aus.
+  panelA = if want: 0.88 else: 1
+  extendFrame(hwnd, true)   # Alpha des Render-Targets sichtbar machen (weiche Ecken, Durchscheinen)
 
 proc applyHotkey() = hotkeyOk = installHotkey(hwnd, IdHotkey, cfg.hotkey)
 proc applyHook() = installMouse(hwnd, cfg.mouseTrigger)
@@ -294,7 +361,7 @@ proc applyConfig() =
   setBlur(cfg.translucent)
   if cfg.autostart: setAutostart(true)   # Pfad aktuell halten, falls die exe verschoben wurde
   applyHotkey(); applyHook()
-  clearIcons(); release brush; release rt   # Render-Target neu (Alpha-Format hängt am Blur)
+  clearIcons(); release brush; release rt   # Render-Target neu (Icons gehören zum Target)
   preloadIcons()
   InvalidateRect(hwnd, nil, FALSE)
 
@@ -400,7 +467,6 @@ proc tileMenu(i: int) =
   if IsWindowVisible(hwnd) != 0: grabFocus()
 
 proc themeChanged() =
-  setBlur(cfg.translucent)   # Acrylic-Tönung hängt am Modus
   InvalidateRect(hwnd, nil, FALSE)
   if IsWindowVisible(hwnd) != 0: placeShadow()   # Schattenstärke hängt am Modus
   invalidateSettings()
@@ -418,15 +484,23 @@ proc trayMenu() =
   else: discard
 
 proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
+  # DIAG Tab: temporär, wieder entfernen
+  if msg in [UINT WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_SYSCOMMAND, WM_HOTKEY, WmToggle, WM_ACTIVATE, WM_KILLFOCUS]:
+    let f = open(r"d:\temp\claude\s\558642903065\scratchpad\keylog.txt", fmAppend)
+    f.writeLine($GetTickCount() & " msg=0x" & toHex(int msg, 4) & " wp=0x" & toHex(int wp, 4) & " lp=0x" & toHex(int lp, 8) & " page=" & $page)
+    f.close()
   case msg
   of WM_HOTKEY, WmToggle:
-    if IsWindowVisible(h) != 0: hideOverlay() else: showOverlay()
+    if (msg == WM_HOTKEY or wp == 1) and captureHotkey(cfg.hotkey): discard   # Aufnahme in den Einstellungen
+    elif IsWindowVisible(h) != 0 and fadeDir != -1: hideOverlay() else: showOverlay()
   of WmTray:
     if LOWORD(lp) == WM_RBUTTONUP: trayMenu()
     elif LOWORD(lp) == WM_LBUTTONUP: showOverlay()
   of WM_PAINT:
     var ps: PAINTSTRUCT
     BeginPaint(h, addr ps); paint(); EndPaint(h, addr ps)
+    for i in 0 ..< MaxSlots:   # Fokus gewechselt: Hervorhebung weich nachziehen
+      if hl[i] != (if i == focus and i < grid.slots: 1'f32 else: 0'f32): (SetTimer(h, 9, 15, nil); break)
   of WM_ERASEBKGND: return 1
   of WM_SETTINGCHANGE:
     if isThemeMsg(lp): (refreshTheme(); themeChanged())
@@ -443,6 +517,7 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
         KillTimer(h, 1)
         if GetForegroundWindow() != h: hideOverlay()
     of 2:
+      dropHover()
       if GetAsyncKeyState(VK_LBUTTON) >= 0:   # losgelassen
         KillTimer(h, 2)
         var pt: POINT
@@ -450,6 +525,28 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
         # Drop ist nur über dem Overlay möglich: nur dann auf die Drop-Nachricht warten, sonst sofort schließen
         if WindowFromPoint(pt) == h: SetTimer(h, 3, 300, nil)
         elif GetForegroundWindow() != h: hideOverlay()
+    of 10:   # Ein-/Ausblenden
+      let f = fade()
+      fadeShadow(shadowWnd, f)
+      InvalidateRect(h, nil, FALSE)
+      if GetTickCount() - fadeStart >= FadeMs:
+        KillTimer(h, 10)
+        if fadeDir == -1: finishHide() else: fadeDir = 0
+    of 9:   # Hervorhebung animieren
+      var busy = false
+      for i in 0 ..< MaxSlots:
+        let t = if i == focus and i < grid.slots: 1'f32 else: 0'f32
+        hl[i] = approach(hl[i], t)
+        busy = busy or hl[i] != t
+      if not busy: KillTimer(h, 9)
+      InvalidateRect(h, nil, FALSE)
+    of 8:   # Verweilzeit um: Tooltip einblenden
+      KillTimer(h, 8)
+      if tipHover >= 0 and not moving:
+        var pt: POINT
+        GetCursorPos(addr pt); ScreenToClient(h, addr pt)
+        (tipSlot, tipX, tipY) = (tipHover, int pt.x, int pt.y)
+        InvalidateRect(h, nil, FALSE)
     of 7:   # beim Verschieben über einem Seitenpunkt verweilt: Seite wechseln
       KillTimer(h, 7)
       if moving and dotHover >= 0: setPage(dotHover)
@@ -463,6 +560,7 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
       if hooksActive():
         dropMouseHook(); applyHotkey(); applyHook()
     of 4:   # Klick außerhalb: über dieselbe Nachfrist wie beim Drag schließen (Drop auf Kachel bleibt möglich)
+      dropHover()   # falls das Overlay erst während des Drags erschien
       let down = GetAsyncKeyState(VK_LBUTTON) < 0 or GetAsyncKeyState(VK_RBUTTON) < 0 or GetAsyncKeyState(VK_MBUTTON) < 0
       var pt: POINT
       GetCursorPos(addr pt)
@@ -483,6 +581,9 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
       if not (fileExists(f) or dirExists(f)): continue
       let (dir0, base0, ext) = f.splitFile
       var t = Tile(name: (if base0.len > 0: base0 else: dir0.lastPathPart), path: f)   # Ordner/Laufwerk ohne Dateinamen
+      if ext.toLowerAscii == ".exe":   # Name aus der Versions-Ressource statt Dateiname ("chrome" -> "Google Chrome")
+        let d = exeDescription(f)
+        if d.len > 0: t.name = d
       if ext.toLowerAscii == ".lnk":
         let r = resolveLnk(f)
         if r.path.len > 0: (t.path = r.path; t.args = r.args; t.dir = r.dir)
@@ -512,6 +613,7 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
         InvalidateRect(h, nil, FALSE)
     grabFocus()   # Overlay nach dem Drop sichtbar und bedienbar lassen
   of WM_RBUTTONUP:
+    hideTip()
     let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
     if i >= 0:
       setFocus i
@@ -519,7 +621,14 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   of WM_MOUSEMOVE:   # nur echte Bewegung: synthetische Moves (Fenster unter ruhender Maus) würden den Tastaturfokus zurücksetzen
     if lp != lastMove:
       lastMove = lp
-      setFocus hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+      let hs = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
+      setFocus hs
+      if hs != tipHover:   # Tooltip nach kurzem Verweilen auf einer belegten Kachel
+        hideTip()
+        tipHover = hs
+        if hs >= 0 and not moving and cfg.pages[page].tiles[hs].name.len > 0: SetTimer(h, 8, 500, nil)
+      var tme = TTRACKMOUSEEVENT(cbSize: DWORD sizeof(TTRACKMOUSEEVENT), dwFlags: TME_LEAVE, hwndTrack: h)
+      TrackMouseEvent(addr tme)
       if moving:
         (dragX, dragY) = (int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
         let d = dotAt(dragX, dragY)
@@ -527,7 +636,9 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
           dotHover = d
           if d >= 0 and d != page: SetTimer(h, 7, 400, nil) else: KillTimer(h, 7)
         InvalidateRect(h, nil, FALSE)
+  of WM_MOUSELEAVE: hideTip()
   of WM_LBUTTONDOWN:
+    hideTip()
     if showHelp: (showHelp = false; InvalidateRect(h, nil, FALSE))
     else:
       dragFrom = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
@@ -564,6 +675,7 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   of WM_CHAR:
     if wp == ord('?'): (showHelp = not showHelp; InvalidateRect(h, nil, FALSE))
   of WM_KEYDOWN:
+    hideTip()
     let shift = GetKeyState(VK_SHIFT) < 0
     let ctrl = GetKeyState(VK_CONTROL) < 0
     var ch = int wp
@@ -613,7 +725,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   except Exception: 0   # eine Ausnahme darf das residente LaunchGrid nicht beenden
 
 proc main() =
-  discard setDpiCtx(cast[pointer](-4))  # PER_MONITOR_AWARE_V2
+  enablePerMonitorDpiV2()
   let mtx = CreateMutexW(nil, TRUE, "LaunchGridSingleton")
   if GetLastError() == ERROR_ALREADY_EXISTS:   # läuft schon: das vorhandene Overlay ein-/ausblenden statt still zu beenden
     PostMessageW(FindWindowW("LaunchGridWnd", nil), WmToggle, 0, 0)

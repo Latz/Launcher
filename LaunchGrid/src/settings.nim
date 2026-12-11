@@ -3,6 +3,7 @@
 import winim/lean
 import std/[strutils, unicode]
 import config, d2d, theme, shadow
+import ../../core/dpi_window
 
 template Cyan: int = (if dark: 0x3DD6F5 else: 0x0891B2)
 template CCyanHov: int = (if dark: 0x6FE3F8 else: 0x0E7490)
@@ -109,7 +110,7 @@ proc build(): (seq[Widget], float32) =
   row "Abstand (Gap)"; stepper(IdGap, $draft.gap & " px"); endRow()
   y += 2
   section "DARSTELLUNG & FOKUS"
-  row "Glas-Effekt (Blur)"; toggle(IdAlpha, draft.translucent); endRow()
+  row "Glas-Effekt"; toggle(IdAlpha, draft.translucent); endRow()
   row "Beschriftungen einblenden"; toggle(IdHide, not draft.hideLabels); endRow()
   row "Starttasten einblenden"; toggle(IdKeys, not draft.hideKeys); endRow()
   row "Fokus-Glow"; toggle(IdGlow, draft.glow); endRow()
@@ -354,6 +355,15 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   else: return DefWindowProcW(h, msg, wp, lp)
   0
 
+proc captureHotkey*(hk: string): bool =
+  ## Der aktuelle globale Hotkey wurde während der Aufnahme gedrückt (das System fängt ihn ab,
+  ## WM_KEYDOWN kommt hier nie an): eintragen statt das Overlay umzuschalten.
+  if not capturing or hw == 0 or IsWindowVisible(hw) == 0: return false
+  draft.hotkey = hk
+  capturing = false
+  InvalidateRect(hw, nil, FALSE)
+  true
+
 proc invalidateSettings*() =
   if hw != 0 and IsWindowVisible(hw) != 0: (InvalidateRect(hw, nil, FALSE); placeShadow())
 
@@ -369,15 +379,9 @@ proc openSettings*(cur: Config, onSave: proc(c: Config, origin: seq[int]) {.nimc
     hw = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, ClsName, "Einstellungen", WS_POPUP, 0, 0, 100, 100, 0, 0, inst, nil)
     extendFrame(hw, true)
     shadowWnd = newShadow()
-  var pt: POINT
-  GetCursorPos(addr pt)
-  let mon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST)
-  var mi = MONITORINFO(cbSize: DWORD sizeof(MONITORINFO))
-  GetMonitorInfoW(mon, addr mi)
-  var dx, dy: UINT
-  if getDpiMon(mon, 0, addr dx, addr dy) < 0: dx = 96
-  baseScale = float32(dx) / 96
-  workArea = mi.rcWork
+  let mm = queryMonitorForCursor()
+  baseScale = float32(mm.dpi) / 96
+  workArea = mm.workPx
   fit(true)
   ShowWindow(hw, SW_SHOW)
   placeShadow()

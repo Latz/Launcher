@@ -27,3 +27,17 @@ doAssert keyChars(g62, false) == "QWERTZASDFGH"
 doAssert ellipsize("Explorer") == "Explorer"
 doAssert ellipsize("Windows-Terminal-X") == "Windows-Termi…"
 doAssert ellipsize("Ärzteverzeichnis!!") == "Ärzteverzeich…"
+
+# Farbmischung und Animationsschritt (Kachel-Hervorhebung)
+doAssert mixColor(0x000000, 0xFFFFFF, 0) == 0x000000 and mixColor(0x000000, 0xFFFFFF, 1) == 0xFFFFFF
+doAssert mixColor(0x102030, 0x304050, 0.5) == 0x203040
+var v = 0'f32
+for _ in 0 ..< 30: v = approach(v, 1)
+doAssert v == 1                         # rastet ein, Timer kann stoppen
+doAssert 1 - approach(1, 0) < approach(0, 1)   # aus langsamer als ein
+
+# Ein-/Ausblendkurve
+doAssert fadeCurve(0, true) == 0 and fadeCurve(1, true) == 1
+doAssert fadeCurve(0, false) == 1 and fadeCurve(1, false) == 0
+doAssert fadeCurve(0.5, true) > 0.5      # ein: schnell sichtbar
+doAssert fadeCurve(2, true) == 1         # über das Ende hinaus begrenzt

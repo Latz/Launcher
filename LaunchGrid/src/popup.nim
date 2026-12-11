@@ -3,6 +3,7 @@
 ## Untermenüs klappen im selben Fenster auf (mit Zurück-Zeile) statt als zweites Fenster.
 import winim/lean
 import d2d, theme, shadow
+import ../../core/dpi_window
 
 type MenuItem* = object
   id*: int          # 0 = Trennlinie
@@ -19,7 +20,7 @@ const
   SepH = 9
   Pad = 6
   MenuW = 250
-  Radius = 10
+  Radius = 12
   BackId = -2
   Cls = "LaunchGridMenu"
 
@@ -49,7 +50,7 @@ var
   scale = 1'f32
   root, shown: seq[MenuItem]   # oberste Ebene / angezeigte Ebene
   hover = -1
-  blur, done: bool
+  glassy, done: bool   # glassy: Fläche halbtransparent (Glas-Effekt)
   chosen: int
   anchor: POINT
   workArea: RECT
@@ -65,8 +66,6 @@ proc place() =
   x = max(x, int workArea.left)
   y = max(y, int workArea.top)
   SetWindowPos(wnd, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
-  # Acrylic deckt das ganze Rechteck: nur dann Ecken per Region abschneiden
-  SetWindowRgn(wnd, if blur: CreateRoundRectRgn(0, 0, int32 w + 1, int32 h + 1, int32(2 * Radius * scale), int32(2 * Radius * scale)) else: 0, TRUE)
   if rt != nil: resizeRT(rt, w, h)
   if IsWindowVisible(wnd) != 0:
     showShadow(shadowWnd, wnd, int(Radius * scale), margin(), int(4 * scale), if dark: 0.5 else: 0.22)
@@ -86,7 +85,7 @@ proc paint() =
   var z = col(0, 0)
   clear(rt, z)
   var panel = RRect(rc: RectF(l: 0.5, t: 0.5, r: W - 0.5, b: float32(rc.bottom) - 0.5), rx: s(Radius), ry: s(Radius))
-  if not blur: (fill(CBg); fillRR(rt, panel, brush))
+  fill(CBg, if glassy: 0.88 else: 1); fillRR(rt, panel, brush)
   var t = Pad
   for i, it in shown:
     let h = rowH(it)
@@ -96,7 +95,7 @@ proc paint() =
     else:
       if i == hover:
         var hr = RRect(rc: RectF(l: s(Pad), t: s(t), r: W - s(Pad), b: s(t + h)), rx: s(6), ry: s(6))
-        fill(CHov, if blur: 0.8 else: 1); fillRR(rt, hr, brush)
+        fill(CHov); fillRR(rt, hr, brush)
       var mark = RectF(l: s(12), t: s(t), r: s(30), b: s(t + h))
       fill(CText)
       if it.checked: drawText(rt, "✓", fText, mark, brush)
@@ -160,7 +159,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
 proc popupMenu*(items: seq[MenuItem], glass: bool): int =
   ## Menü am Mauszeiger öffnen; blockiert bis zur Auswahl (ID) oder zum Abbruch (0).
   root = items; shown = items; hover = -1; done = false; chosen = 0
-  blur = glass and GetSystemMetrics(SM_REMOTESESSION) == 0   # Remotedesktop: kein DWM-Blur
+  glassy = glass
   let inst = GetModuleHandleW(nil)
   if wnd == 0:
     var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
@@ -168,19 +167,14 @@ proc popupMenu*(items: seq[MenuItem], glass: bool): int =
     RegisterClassExW(addr wc)
     wnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, Cls, "", WS_POPUP, 0, 0, 10, 10, 0, 0, inst, nil)
     shadowWnd = newShadow()
-  GetCursorPos(addr anchor)
-  let mon = MonitorFromPoint(anchor, MONITOR_DEFAULTTONEAREST)
-  var mi = MONITORINFO(cbSize: DWORD sizeof(MONITORINFO))
-  GetMonitorInfoW(mon, addr mi)
-  workArea = mi.rcWork
-  var dx, dy: UINT
-  if getDpiMon(mon, 0, addr dx, addr dy) < 0: dx = 96
-  scale = float32(dx) / 96
+  let mm = queryMonitorForCursor()
+  anchor = mm.cursor
+  workArea = mm.workPx
+  scale = float32(mm.dpi) / 96
   release fText; release fRight
   fText = makeFmt(13 * scale, 400, true, 0)
   fRight = makeFmt(16 * scale, 400, true, 1)
-  extendFrame(wnd, not blur)
-  setAcrylic(wnd, blur)
+  extendFrame(wnd, true)
   place()
   ShowWindow(wnd, SW_SHOW)
   place()   # jetzt sichtbar: Schatten mit einblenden

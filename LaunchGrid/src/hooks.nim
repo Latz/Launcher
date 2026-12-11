@@ -23,7 +23,7 @@ proc kbProc(code: int32, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
                    (if GetAsyncKeyState(VK_LWIN) < 0 or GetAsyncKeyState(VK_RWIN) < 0: 8 else: 0)
         if mods == hkMods:
           swallowUp = true
-          PostMessageW(target, WmToggle, 0, 0)
+          PostMessageW(target, WmToggle, 1, 0)   # wParam 1 = Tastatur (Hotkey-Aufnahme in den Einstellungen)
           if (hkMods and 8) != 0:   # Dummy-Taste, damit das Loslassen der Win-Taste nicht das Startmenü öffnet
             keybd_event(0xFF, 0, 0, 0); keybd_event(0xFF, 0, KEYEVENTF_KEYUP, 0)
           return 1

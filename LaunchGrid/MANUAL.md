@@ -66,7 +66,9 @@ YXCVBN
 
 ## 5. Kacheln belegen (Drag & Drop)
 
-Dateien oder Ordner aus dem Explorer auf eine Kachel ziehen (`.exe`, `.lnk`, `.bat`, `.url`, Dokumente, Ordner …). Die Kachel wird sofort gespeichert. Bei `.lnk` werden Ziel, Argumente und Arbeitsverzeichnis übernommen. Das Icon wird automatisch in hoher Auflösung geladen.
+Dateien oder Ordner aus dem Explorer auf eine Kachel ziehen (`.exe`, `.lnk`, `.bat`, `.url`, Dokumente, Ordner …). Die Kachel wird sofort gespeichert. Bei einer `.exe` wird der Programmname aus der Datei gelesen (Dateibeschreibung, wie im Task-Manager), sonst der Dateiname verwendet. Bei `.lnk` werden Ziel, Argumente und Arbeitsverzeichnis übernommen. Das Icon wird automatisch in hoher Auflösung geladen.
+
+Während des Ziehens wird die Kachel unter dem Zeiger in der Akzentfarbe hervorgehoben; eine geschützte Kachel zeigt „Geschützt“ und wird nicht ersetzt.
 
 Mehrere Dateien auf einmal: Die erste landet auf der Kachel unter dem Zeiger, die übrigen auf den nächsten freien Kacheln der Seite. Reicht der Platz nicht, ertönt ein Warnton.
 
@@ -91,7 +93,7 @@ Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeig
 | Bereich | Option |
 |---|---|
 | Raster & Geometrie | Matrix-Layout (3×3, 4×3, 5×3, 6×2), Kachelgröße (80–200 px), Abstand (0–32 px) |
-| Darstellung & Fokus | Glas-Effekt (Blur), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow, Akzentfarbe (Blau, Cyan, Amber, Slate) |
+| Darstellung & Fokus | Glas-Effekt (halbtransparente Fläche), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow (zeigt die fokussierte Kachel; ausgeschaltet stattdessen ein Akzentrahmen), Akzentfarbe (Blau, Cyan, Amber, Slate) |
 | Bedienung & Hotkeys | Globaler Hotkey (Feld anklicken, Kombination drücken; mind. ein Modifier), Einzeltasten-Start, Maus-Daumentaste, Ziffernblock-Tasten, Mit Windows starten (Autostart) |
 
 **Standard zurücksetzen** setzt nur die Einstellungen zurück; deine Kacheln bleiben erhalten.
@@ -134,7 +136,7 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
 - **hotkey:** Modifier `Alt`, `Ctrl`/`Strg`, `Shift`/`Umschalt`, `Win` plus `Space`, `A`–`Z`, `0`–`9` oder `F1`–`F12`, z. B. `Ctrl+Alt+F9`.
 - **mouse_trigger:** `true` aktiviert die Maus-Daumentaste (XButton1) zum Öffnen/Schließen.
 - **open_at_cursor:** Overlay erscheint am Mauszeiger statt in der Bildschirmmitte.
-- **translucent:** Glas-Effekt (Blur) hinter dem Popup. **glow:** Schein um die fokussierte Kachel. **autostart:** Start mit Windows (Eintrag unter `HKCU\…\Run`; ausgeschaltet wird er nur über den Einstellungsdialog entfernt).
+- **translucent:** Glas-Effekt: Overlay und Menüs halbtransparent. **glow:** Schein um die fokussierte Kachel. **autostart:** Start mit Windows (Eintrag unter `HKCU\…\Run`; ausgeschaltet wird er nur über den Einstellungsdialog entfernt).
 - **keys:** `qwertz` oder `numpad`.
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
 - **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
@@ -159,6 +161,5 @@ Die Oberfläche folgt dem Windows-Farbmodus für Apps (*Einstellungen → Person
 
 ## 11. Bekannte Grenzen
 
-- Der Blur nutzt eine undokumentierte Windows-Schnittstelle; sollte er nach einem Windows-Update ausfallen, den Glas-Effekt ausschalten.
 - Kachel-Editor und Dialog sind nicht DPI-nachgeführt, wenn du sie auf einen Monitor mit anderer Skalierung ziehst.
-- Mit eingeschaltetem Glas-Effekt sind die Fensterecken unter Windows 10 nicht kantengeglättet (der Blur füllt immer das ganze Rechteck); ohne Glas-Effekt sind sie weich.
+- Der Glas-Effekt verwischt den Hintergrund nicht (kein Blur): Der Windows-10-Blur ignoriert die abgerundete Fensterform und würde die Ecken eckig füllen.
