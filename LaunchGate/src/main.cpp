@@ -18,6 +18,7 @@
 #include <cctype>
 #include <windowsx.h>
 #include <shlobj.h>
+#include <shlwapi.h>
 #include <commoncontrols.h>
 #include <cstdint>
 using namespace D2D1;
@@ -223,6 +224,33 @@ static std::wstring findFile(const std::wstring& t) {
   else if (!SearchPathW(nullptr, t.c_str(), L".exe", MAX_PATH, buf, nullptr)) return L"";
   return buf;
 }
+// Datei, deren Icon das Ziel repraesentiert: echte Datei, Windows-Zuordnung eines URL-Schemas (https:, mailto:, ...)
+// oder das Programm hinter einem .cmd-Shim (z.B. "code"). Leer -> Platzhalter-Buchstabe.
+static std::wstring iconSource(const std::wstring& t) {
+  std::wstring f = findFile(t);
+  if (!f.empty()) return f;
+  wchar_t b[MAX_PATH]; DWORD n = MAX_PATH;
+  const size_t c = t.find(L':');
+  if (c >= 2 && c < 32) {  // Schema; c >= 2 schliesst Laufwerksbuchstaben aus
+    const std::wstring scheme = t.substr(0, c);
+    if (!_wcsicmp(scheme.c_str(), L"ms-settings")) {  // hat keine Zuordnung: Einstellungs-App direkt
+      GetWindowsDirectoryW(b, MAX_PATH);
+      std::wstring s = std::wstring(b) + L"\\ImmersiveControlPanel\\SystemSettings.exe";
+      return GetFileAttributesW(s.c_str()) != INVALID_FILE_ATTRIBUTES ? s : L"";
+    }
+    return SUCCEEDED(AssocQueryStringW(ASSOCF_NOTRUNCATE, ASSOCSTR_EXECUTABLE, scheme.c_str(), nullptr, b, &n)) ? b : L"";
+  }
+  if (SearchPathW(nullptr, t.c_str(), L".cmd", MAX_PATH, b, nullptr)) {  // Shim in <App>\bin -> <App>\<name>.exe
+    const std::wstring p = b;
+    const size_t s = p.find_last_of(L'\\'), d = p.find_last_of(L'.'), s2 = s ? p.find_last_of(L'\\', s - 1) : std::wstring::npos;
+    if (s2 != std::wstring::npos) {
+      const std::wstring exe = p.substr(0, s2 + 1) + p.substr(s + 1, d - s - 1) + L".exe";
+      if (GetFileAttributesW(exe.c_str()) != INVALID_FILE_ATTRIBUTES) return exe;
+    }
+    return p;
+  }
+  return L"";
+}
 static bool loadIconPixels(const std::wstring& path, std::vector<uint32_t>& out) {
   SHFILEINFOW fi{};
   if (!SHGetFileInfoW(path.c_str(), 0, &fi, sizeof fi, SHGFI_SYSICONINDEX)) return false;
@@ -245,7 +273,7 @@ static bool loadIconPixels(const std::wstring& path, std::vector<uint32_t>& out)
 static void loadIcons() {
   for (int g = 0; g < 4; g++) for (int i = 0; i < 4; i++) {
     pix[g][i].clear();
-    std::wstring f = findFile(GATES[g].items[i].target);
+    std::wstring f = iconSource(GATES[g].items[i].target);
     if (!f.empty() && !loadIconPixels(f, pix[g][i])) pix[g][i].clear();  // leer -> Platzhalter-Buchstabe
   }
 }
