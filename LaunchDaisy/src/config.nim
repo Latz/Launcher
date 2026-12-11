@@ -1,5 +1,7 @@
 ## config.json laden/schreiben (make.md §5). Reine Logik ohne WinAPI – testbar.
 import std/[json, os, strutils]
+import ../../core/config_util
+import ../../core/hotkey as hkcore
 
 type
   Slot* = object
@@ -16,32 +18,17 @@ const
 
 proc parseColor*(s: string, idx: int): (float32, float32, float32) =
   ## "#RRGGBB"; ungültig/leer → Palettenfarbe nach Index.
-  var h = s.strip
-  if not (h.len == 7 and h[0] == '#' and h[1 .. 6].allCharsInSet(HexDigits)): h = Palette[idx mod Palette.len]
-  (parseHexInt(h[1 .. 2]).float32 / 255, parseHexInt(h[3 .. 4]).float32 / 255, parseHexInt(h[5 .. 6]).float32 / 255)
+  var c = parseHexColor(s)
+  if c < 0: c = parseHexColor(Palette[idx mod Palette.len])
+  (((c shr 16) and 255).float32 / 255, ((c shr 8) and 255).float32 / 255, (c and 255).float32 / 255)
 
 proc colorHex(r, g, b: float32): string =
   "#" & toHex(int(r * 255 + 0.5), 2) & toHex(int(g * 255 + 0.5), 2) & toHex(int(b * 255 + 0.5), 2)
 
 proc parseHotkey*(s: string): (uint32, uint32) =
   ## "Alt+Space", "Ctrl+Shift+F9" → (Modifier-Maske für RegisterHotKey, Virtual-Key); (0, 0) wenn ungültig.
-  ## Mindestens ein Modifier und genau eine Taste.
-  var mods, vk: uint32
-  for part in s.split('+'):
-    let t = part.strip.toLowerAscii
-    case t
-    of "alt": mods = mods or 1
-    of "ctrl", "strg": mods = mods or 2
-    of "shift": mods = mods or 4
-    of "win": mods = mods or 8
-    of "space", "leertaste": (if vk != 0: return (0, 0); vk = 0x20)
-    else:
-      if vk != 0: return (0, 0)
-      if t.len == 1 and t[0] in {'a' .. 'z', '0' .. '9'}: vk = ord(t[0].toUpperAscii).uint32
-      elif t.len in 2 .. 3 and t[0] == 'f' and t[1 .. ^1].allCharsInSet(Digits) and parseInt(t[1 .. ^1]) in 1 .. 24:
-        vk = 0x70'u32 + parseInt(t[1 .. ^1]).uint32 - 1
-      else: return (0, 0)
-  if mods == 0 or vk == 0: (0, 0) else: (mods, vk)
+  let h = hkcore.parseHotkey(s)
+  if h.ok: (h.mods, h.vk) else: (0'u32, 0'u32)
 
 proc mkSlot(label, target: string, i: int, color = ""): Slot =
   let (r, g, b) = parseColor(color, i)
@@ -85,8 +72,7 @@ proc toJson*(c: Config): JsonNode =
 
 proc configPath*(): string =
   ## Neben der .exe, falls dort eine config.json liegt; sonst %APPDATA%\SideWheel\config.json.
-  let local = getAppDir() / "config.json"
-  if fileExists(local): local else: getEnv("APPDATA") / "SideWheel" / "config.json"
+  portableConfigPath("SideWheel")
 
 proc loadConfig*(path = configPath()): (Config, string) =
   ## Liefert (Konfiguration, Fehlertext). Legt beim ersten Start eine Standarddatei an;

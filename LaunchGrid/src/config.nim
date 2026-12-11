@@ -1,5 +1,6 @@
 ## config.json: Laden/Speichern, Standardwerte, Hotkey-Parser (ohne Win32-Abhängigkeit).
 import std/[json, os, strutils]
+import ../../core/hotkey as hkcore
 
 const
   MaxSlots* = 15   # größtes Preset (5x3); so gehen beim Wechsel des Rasters keine Kacheln verloren
@@ -99,22 +100,8 @@ proc loadConfig*(path: string): Config =
 
 proc parseHotkey*(s: string): tuple[ok: bool, mods, vk: int] =
   ## "Alt+Space", "Ctrl+Shift+F5", "Win+Q" -> Win32-Modifier (1=Alt 2=Ctrl 4=Shift 8=Win) + VK.
-  let parts = s.split('+')
-  for i, raw in parts:
-    let p = raw.strip.toLowerAscii
-    if i < parts.high:
-      case p
-      of "alt": result.mods = result.mods or 1
-      of "ctrl", "strg": result.mods = result.mods or 2
-      of "shift", "umschalt": result.mods = result.mods or 4
-      of "win": result.mods = result.mods or 8
-      else: return
-    elif p == "space" or p == "leertaste": result.vk = 0x20
-    elif p.len == 1 and p[0] in {'a'..'z', '0'..'9'}: result.vk = ord(p[0].toUpperAscii)
-    elif p.len in 2..3 and p[0] == 'f' and p[1..^1].allCharsInSet(Digits) and parseInt(p[1..^1]) in 1..12:
-      result.vk = 0x70 + parseInt(p[1..^1]) - 1
-    else: return
-  result.ok = result.mods != 0 and result.vk != 0
+  let h = hkcore.parseHotkey(s)
+  if h.ok and h.vk <= 0x7B: (true, h.mods.int, h.vk.int) else: (false, 0, 0)   # Grid bietet nur F1..F12 an
 
 proc addPage*(c: var Config) =
   if c.pages.len < 4: c.pages.add Page(name: "Seite " & $(c.pages.len + 1))

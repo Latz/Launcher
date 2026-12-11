@@ -1,5 +1,7 @@
 ## config.json: parsing, defaults, hotkey/colour parsing. Pure Nim (no Win32), tested in tests/tconfig.nim.
 import std/[json, os, strutils]
+import ../../core/config_util
+import ../../core/hotkey as hkcore
 
 type
   SlotCfg* = object
@@ -38,27 +40,13 @@ const DefaultJson* = """{
 
 proc parseColor*(s: string, fallback = 0x4C8BF5): int =
   ## "#RRGGBB" or "RRGGBB" -> 0xRRGGBB
-  let h = s.strip.strip(trailing = false, chars = {'#'})
-  if h.len != 6: return fallback
-  try: parseHexInt(h) except ValueError: fallback
+  let c = parseHexColor(s)
+  if c < 0: fallback else: c
 
 proc parseHotkey*(s: string): tuple[mods, vk: uint32] =
-  ## "Ctrl+Alt+Space", "Win+F1", "Alt+X" ... ; vk = 0 if invalid.
-  let parts = s.split('+')
-  for i, raw in parts:
-    let p = raw.strip.toUpperAscii
-    if i < parts.high:
-      case p
-      of "ALT": result.mods = result.mods or ModAlt
-      of "CTRL", "CONTROL", "STRG": result.mods = result.mods or ModControl
-      of "SHIFT": result.mods = result.mods or ModShift
-      of "WIN": result.mods = result.mods or ModWin
-      else: return (0'u32, 0'u32)
-    elif p == "SPACE" or p == "LEERTASTE": result.vk = 0x20
-    elif p.len == 1 and p[0] in {'A'..'Z', '0'..'9'}: result.vk = ord(p[0]).uint32
-    elif p.len in 2..3 and p[0] == 'F' and p[1..^1].allCharsInSet(Digits) and
-         parseInt(p[1..^1]) in 1..24: result.vk = uint32(0x6F + parseInt(p[1..^1]))
-    else: return (0'u32, 0'u32)
+  ## "Ctrl+Alt+Space", "Win+F1", "Alt+X" ... ; (0, 0) if invalid (a modifier is required).
+  let h = hkcore.parseHotkey(s)
+  if h.ok: (h.mods, h.vk) else: (0'u32, 0'u32)
 
 proc parseMouseTrigger*(s: string): int =
   ## "XButton1" / "XButton2" (thumb buttons); anything else disables the mouse hook.
@@ -95,7 +83,7 @@ proc parseConfig*(text: string): Config =
                              color: parseColor(s{"color"}.getStr))
   if result.slots.len == 0: raise newException(ValueError, "keine gültigen Slots")
 
-proc configPath*(): string = getEnv("APPDATA") / "LaunchWheel" / "config.json"
+proc configPath*(): string = appDataConfigPath("LaunchWheel")
 
 proc loadConfig*(): tuple[cfg: Config, error: string] =
   ## Writes the default file on first start. A broken file is never overwritten:

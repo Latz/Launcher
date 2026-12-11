@@ -3,6 +3,7 @@
 ## M3: Icon-Cache, zufällige Animationsmodi, Zuweisen per Drag-and-Drop.
 import std/[os, sequtils, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
 import ../../core/dpi_window
+import ../../core/tray
 from ../../core/state_machine import trimWorkingSet
 import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
 
@@ -35,8 +36,7 @@ var
   cfg: Config
   cfgPath: string
   hwnd: HWND
-  nid: NOTIFYICONDATAW
-  taskbarCreated: UINT
+  trayIcon: Tray
   visible: bool
   posX, posY: int32
   keepFocusUntil: ULONGLONG
@@ -48,31 +48,7 @@ var
   macroIdx: int                 # laufendes Makro: Binding-Index und Startart seiner Schritte
   macroElevate, macroForceNew: bool
 
-proc setW[N: static int](dst: var array[N, WCHAR], s: string) =
-  let w = +$s
-  let n = min(w.len, N - 1)
-  for i in 0 ..< n: dst[i] = w[i]
-  dst[n] = 0
-
-proc balloon(title, msg: string, warn = true) =
-  nid.uFlags = NIF_INFO
-  setW(nid.szInfoTitle, title)
-  setW(nid.szInfo, msg)
-  nid.dwInfoFlags = if warn: NIIF_WARNING else: NIIF_INFO
-  Shell_NotifyIconW(NIM_MODIFY, nid.addr)
-
-proc addTray() =
-  nid.cbSize = sizeof(nid).DWORD
-  nid.hWnd = hwnd
-  nid.uID = 1
-  nid.uFlags = NIF_ICON or NIF_MESSAGE or NIF_TIP
-  nid.uCallbackMessage = WM_TRAY
-  if nid.hIcon == 0:   # kleines Icon in Tray-Größe der aktuellen DPI, sonst Windows-Standardsymbol
-    nid.hIcon = LoadImageW(GetModuleHandleW(nil), MAKEINTRESOURCE(1), IMAGE_ICON,
-                           GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0)
-    if nid.hIcon == 0: nid.hIcon = LoadIconW(0, IDI_APPLICATION)
-  setW(nid.szTip, AppName)
-  Shell_NotifyIconW(NIM_ADD, nid.addr)
+proc balloon(title, msg: string, warn = true) = trayIcon.balloon(title, msg, warn)
 
 proc registerHotkey() =
   UnregisterHotKey(hwnd, HotkeyId)
@@ -323,9 +299,7 @@ proc showTrayMenu() =
   else: discard
 
 proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
-  if msg == taskbarCreated and msg != 0:
-    addTray()
-    return 0
+  if trayIcon.onTaskbarCreated(msg): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
   case msg
   of WM_HOTKEY:
     if visible: hideOverlay() else: safeShow()
@@ -375,7 +349,7 @@ proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     of WM_RBUTTONUP, WM_CONTEXTMENU: showTrayMenu()
     else: discard
   of WM_DESTROY:
-    Shell_NotifyIconW(NIM_DELETE, nid.addr)
+    trayIcon.remove()
     UnregisterHotKey(h, HotkeyId)
     PostQuitMessage(0)
   else:
@@ -391,8 +365,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
 
 proc main() =
   enablePerMonitorDpiV2()
-  discard CreateMutexW(nil, TRUE, "Local\\LaunchOne.KineticLauncher")
-  if GetLastError() == ERROR_ALREADY_EXISTS: return
+  if not acquireSingleInstance("Local\\LaunchOne.KineticLauncher"): return
 
   let inst = GetModuleHandleW(nil)
   var wc = WNDCLASSEXW(cbSize: sizeof(WNDCLASSEXW).UINT, lpfnWndProc: wndProc, hInstance: inst,
@@ -408,8 +381,8 @@ proc main() =
     ChangeWindowMessageFilterEx(hwnd, msg.UINT, MSGFLT_ALLOW, nil)
   st.init()
   st.resize(96)
-  taskbarCreated = RegisterWindowMessageW("TaskbarCreated")
-  addTray()
+  trayIcon = initTray(hwnd, WM_TRAY, AppName, appIcon())
+  trayIcon.add()
   cfgPath = configPath()
   reloadConfig(initial = true)
   trimWorkingSet()

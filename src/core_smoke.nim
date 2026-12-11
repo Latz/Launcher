@@ -1,6 +1,8 @@
 ## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
-import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec]
+import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray]
+import std/os
 import winim/lean
+import std/strutils
 
 # spring
 assert wrapDelta(7, 8) == -1 and wrapDelta(-5, 8) == 3 and wrapDelta(4, 8) == -4 and wrapDelta(0.5, 8) == 0.5
@@ -94,4 +96,26 @@ assert cache.onEndDraw(D2DERR_RECREATE_TARGET) and cache.bitmap(rt, "notepad.exe
 release bb; release bmp; release br; release rt
 cache.close()
 DestroyWindow(probe)
+
+# hotkey
+block:
+  let a = parseHotkey("Alt+Space")
+  assert a.ok and a.mods == HkAlt and a.vk == 0x20
+  let b = parseHotkey(" strg + Umschalt + F24 ")
+  assert b.ok and b.mods == (HkCtrl or HkShift) and b.vk == 0x87
+  assert parseHotkey("Win+Enter").vk == 0x0D and parseHotkey("Shift+Tab").vk == 0x09 and parseHotkey("Alt+1").vk == 0x31
+  assert parseHotkey("Ctrl+Alt+Shift+Win+Z").mods == 15
+  assert parseHotkey("Space").err == heNoModifier
+  assert parseHotkey("Hyper+K").err == heBadModifier and parseHotkey("Hyper+K").token == "Hyper"
+  assert parseHotkey("Alt+Banane").err == heBadKey and parseHotkey("Alt+F25").err == heBadKey
+  assert parseHotkey("Alt+A+B").err == heBadModifier       # Taste nur am Ende
+  assert parseHotkey("Alt+").err == heBadKey and parseHotkey("").err == heBadKey and parseHotkey("Alt").err == heBadKey
+# config_util
+assert parseHexColor("#4C8BF5") == 0x4C8BF5 and parseHexColor("4c8bf5") == 0x4C8BF5
+assert parseHexColor("#12345") == -1 and parseHexColor("zzzzzz") == -1 and parseHexColor("") == -1
+assert appDataConfigPath("X") == getEnv("APPDATA") / "X" / "config.json"
+assert portableConfigPath("X").endsWith("config.json")
+# tray (nur Hilfen; das Icon selbst wird nicht angezeigt)
+assert acquireSingleInstance("LaunchSmoke.Test") and not acquireSingleInstance("LaunchSmoke.Test")
+assert appIcon() != 0
 echo "core_smoke: ok"

@@ -3,7 +3,7 @@
 import std/[math, algorithm, os, strutils, unicode]
 import winim/lean, winim/inc/shellapi
 import ringmath, config, blur
-import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache]
+import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray]
 
 const
   WM_APP_TRIGGER = WM_APP + 1
@@ -61,8 +61,7 @@ var
   labels, letters: seq[string]       # slot label / its first character (shown when there is no icon)
   icons: IconCache                   # pixels + ID2D1Bitmap cache (core/icon_cache)
   iconKeys: seq[string]              # resolved target per slot
-  nid: NOTIFYICONDATAW
-  wmTaskbarCreated: UINT
+  trayIcon: Tray
   mouseHook: HHOOK
   hookButton: WORD                   # XBUTTON1/2 swallowed by the hook, 0 = off
 
@@ -362,31 +361,9 @@ proc applyConfig() =
   hookButton = WORD(cfg.mouseTrigger)
   updateHook()
 
-proc addTrayIcon() =
-  nid.cbSize = sizeof(nid).DWORD
-  nid.hWnd = hwnd
-  nid.uID = 1
-  nid.uFlags = NIF_ICON or NIF_MESSAGE or NIF_TIP
-  nid.uCallbackMessage = WM_APP_TRAY
-  # IDI_APP_ICON (assets/app.rc) at small-icon size: picks the 16/24 px tray frames
-  nid.hIcon = HICON LoadImageW(GetModuleHandleW(nil), MAKEINTRESOURCEW(1), IMAGE_ICON,
-                               GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0)
-  if nid.hIcon == 0: nid.hIcon = LoadIconW(0, IDI_APPLICATION)   # built without assets/app.ico
-  for i, c in "LaunchWheel": nid.szTip[i] = WCHAR(c)
-  Shell_NotifyIconW(NIM_ADD, addr nid)
-
 proc trayMenu() =
-  let m = CreatePopupMenu()
-  AppendMenuW(m, MF_STRING, MenuReload, L"Konfiguration neu laden")
-  AppendMenuW(m, MF_STRING, MenuOpenConfig, L"Konfiguration öffnen")
-  AppendMenuW(m, MF_SEPARATOR, 0, nil)
-  AppendMenuW(m, MF_STRING, MenuExit, L"Beenden")
-  var pt: POINT
-  GetCursorPos(addr pt)
-  SetForegroundWindow(hwnd)                   # otherwise the menu does not close on outside clicks
-  let cmd = TrackPopupMenu(m, TPM_RETURNCMD or TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nil)
-  DestroyMenu(m)
-  case cmd
+  case showMenu(hwnd, [(MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
+                       (0, ""), (MenuExit, "Beenden")])
   of MenuReload:
     if ctl.state != osHidden: hide()
     applyConfig()
@@ -470,20 +447,19 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   of WM_APP_TRAY:
     if LOWORD(lp) in [WORD WM_RBUTTONUP, WM_LBUTTONUP]: trayMenu()
   of WM_DESTROY:
-    Shell_NotifyIconW(NIM_DELETE, addr nid)
+    trayIcon.remove()
     if mouseHook != 0: UnhookWindowsHookEx(mouseHook)
     PostQuitMessage(0)
   else:
-    if msg == wmTaskbarCreated and msg != 0: addTrayIcon()   # explorer restarted
-    else: return DefWindowProcW(h, msg, wp, lp)
+    if not trayIcon.onTaskbarCreated(msg):   # explorer restarted: icon re-added
+      return DefWindowProcW(h, msg, wp, lp)
   0
 
 proc main() =
   enablePerMonitorDpiV2()
   clock = initClock()
   # single instance: a second start would only fail on the hotkey
-  CreateMutexW(nil, TRUE, L"LaunchWheel.SingleInstance")
-  if GetLastError() == ERROR_ALREADY_EXISTS:
+  if not acquireSingleInstance("LaunchWheel.SingleInstance"):
     warn("LaunchWheel läuft bereits (Tray-Icon).")
     return
   initCom()
@@ -498,8 +474,9 @@ proc main() =
   ctl = initController(hwnd, 1, USER_TIMER_MINIMUM)
   doAssert hwnd != 0
   enablePerPixelAlpha(hwnd)                        # per-pixel alpha of the render target (soft edges)
-  wmTaskbarCreated = RegisterWindowMessageW(L"TaskbarCreated")
-  addTrayIcon()
+  # IDI_APP_ICON (assets/app.rc) at small-icon size: picks the 16/24 px tray frames
+  trayIcon = initTray(hwnd, WM_APP_TRAY, "LaunchWheel", appIcon())
+  trayIcon.add()
   applyConfig()
   trimWorkingSet()
   var m: MSG

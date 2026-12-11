@@ -6,6 +6,8 @@ import std/os
 import std/strutils
 import layout, config, d2d, settings, tiledit, shell, icons, hooks, theme, shadow, popup
 import ../../core/dpi_window
+import ../../core/tray
+from ../../core/config_util import appDataConfigPath
 from ../../core/state_machine import trimWorkingSet
 
 const
@@ -201,8 +203,7 @@ proc paint() =
 var
   keepUntil: DWORD   # Multi-Start: bis dahin Fokusverlust ignorieren und Fokus zurückholen
   inMenu: bool       # Kontextmenü offen: Fokusverlust ignorieren
-  nid: NOTIFYICONDATAW
-  wmTaskbar: UINT
+  trayIcon: Tray
   lastMove: LPARAM
   wasDown: bool      # Außenklick-Wache: Maustaste war beim letzten Tick schon gedrückt
 
@@ -210,14 +211,7 @@ var missing: seq[string]   # Kacheln, deren Ziel nicht gefunden wurde (Meldung n
 
 proc notify(title, text: string) =
   ## Ballon-/Toast-Meldung über das Tray-Icon (nur wenn es schon angelegt ist).
-  if nid.hWnd == 0: return
-  var n = nid
-  n.uFlags = NIF_INFO
-  n.dwInfoFlags = NIIF_WARNING
-  let (t, x) = (newWideCString(title), newWideCString(text))
-  for i in 0 ..< min(t.len, 63): n.szInfoTitle[i] = WCHAR t[i]
-  for i in 0 ..< min(x.len, 255): n.szInfo[i] = WCHAR x[i]
-  Shell_NotifyIconW(NIM_MODIFY, addr n)
+  trayIcon.balloon(title, text)
 
 proc reportMissing() =
   if missing.len > 0: notify("LaunchGrid", "Ziel nicht gefunden: " & missing.join(", "))
@@ -718,16 +712,13 @@ proc makeAppIcon(): HICON =
   DeleteObject(ii.hbmColor); DeleteObject(ii.hbmMask)
 
 proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  if msg == wmTaskbar:   # Explorer neu gestartet: Tray-Icon neu anlegen
-    Shell_NotifyIconW(NIM_ADD, addr nid)
-    return 0
+  if trayIcon.onTaskbarCreated(msg): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
   try: wndProcImpl(h, msg, wp, lp)
   except Exception: 0   # eine Ausnahme darf das residente LaunchGrid nicht beenden
 
 proc main() =
   enablePerMonitorDpiV2()
-  let mtx = CreateMutexW(nil, TRUE, "LaunchGridSingleton")
-  if GetLastError() == ERROR_ALREADY_EXISTS:   # läuft schon: das vorhandene Overlay ein-/ausblenden statt still zu beenden
+  if not acquireSingleInstance("LaunchGridSingleton"):   # läuft schon: das vorhandene Overlay ein-/ausblenden statt still zu beenden
     PostMessageW(FindWindowW("LaunchGridWnd", nil), WmToggle, 0, 0)
     return
   if not initGfx():
@@ -741,9 +732,8 @@ proc main() =
     "LaunchGrid", WS_POPUP, 0, 0, 388, 384, 0, 0, inst, nil)
   shadowWnd = newShadow()
 
-  wmTaskbar = RegisterWindowMessageW("TaskbarCreated")
   discard coInit(nil, 2)
-  cfgPath = getConfigDir() / "LaunchGrid" / "config.json"   # %APPDATA%: schreibbar, auch wenn die exe unter Programme liegt
+  cfgPath = appDataConfigPath("LaunchGrid")   # %APPDATA%: schreibbar, auch wenn die exe unter Programme liegt
   try:
     createDir(cfgPath.parentDir)
     migrateConfig(getAppFilename().parentDir / "config.json", cfgPath)
@@ -754,11 +744,8 @@ proc main() =
   discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: auch von höher privilegierten Prozessen (Explorer als Admin)
   discard msgFilter(hwnd, 0x49, 1, nil)              # WM_COPYGLOBALDATA
   applyConfig()
-  nid = NOTIFYICONDATAW(cbSize: DWORD sizeof(NOTIFYICONDATAW), hWnd: hwnd, uID: 1,
-    uFlags: NIF_MESSAGE or NIF_ICON or NIF_TIP, uCallbackMessage: WmTray,
-    hIcon: makeAppIcon())
-  for i, c in "LaunchGrid": nid.szTip[i] = WCHAR c
-  Shell_NotifyIconW(NIM_ADD, addr nid)
+  trayIcon = initTray(hwnd, WmTray, "LaunchGrid", makeAppIcon())
+  trayIcon.add()
   SetTimer(hwnd, 5, 300_000, nil)
   reportMissing()
   if not hotkeyOk and paramCount() == 0:
@@ -767,7 +754,6 @@ proc main() =
   var m: MSG
   while GetMessageW(addr m, 0, 0, 0) > 0:
     if not handleMsg(m): (TranslateMessage(addr m); DispatchMessageW(addr m))
-  Shell_NotifyIconW(NIM_DELETE, addr nid)
-  CloseHandle(mtx)
+  trayIcon.remove()
 
 main()

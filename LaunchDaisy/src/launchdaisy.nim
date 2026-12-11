@@ -2,7 +2,7 @@
 ## Alt+Space blendet das Rad am Bildschirmrand ein; Mausrad dreht, Esc / Klick / Fokusverlust schließt.
 ## Das Tray-Icon bietet: Konfiguration neu laden / öffnen, Beenden.
 import std/[math, strutils], winim/lean, winim/inc/shellapi
-import ../../core/[spring, dpi_window, state_machine, icon_cache, launch_exec]
+import ../../core/[spring, dpi_window, state_machine, icon_cache, launch_exec, tray]
 import wheel, place, render, config
 
 const
@@ -32,8 +32,7 @@ var
   wheelAccum = 0
   fadeT = 0.0              # Sekunden seit dem Einblenden
   closeT = 0.0
-  tray: NOTIFYICONDATAW
-  taskbarCreated: UINT
+  trayIcon: Tray
 
 var mouseHook: HHOOK
 
@@ -181,26 +180,9 @@ proc makeTrayIcon(): HICON =
   DeleteObject(ii.hbmColor)
   DeleteObject(ii.hbmMask)
 
-proc addTray() =
-  tray = NOTIFYICONDATAW(cbSize: sizeof(NOTIFYICONDATAW).DWORD, hWnd: hwnd, uID: 1,
-                         uFlags: NIF_ICON or NIF_MESSAGE or NIF_TIP, uCallbackMessage: WmTray)
-  if tray.hIcon == 0: tray.hIcon = makeTrayIcon()
-  for i, ch in "LaunchDaisy": tray.szTip[i] = WCHAR(ch)
-  Shell_NotifyIconW(NIM_ADD, tray.addr)
-
 proc trayMenu() =
-  var pt: POINT
-  GetCursorPos(pt.addr)
-  let menu = CreatePopupMenu()
-  AppendMenuW(menu, MF_STRING, CmdReload, +$"Konfiguration neu laden")
-  AppendMenuW(menu, MF_STRING, CmdOpen, +$"Konfiguration öffnen")
-  AppendMenuW(menu, MF_SEPARATOR, 0, nil)
-  AppendMenuW(menu, MF_STRING, CmdExit, +$"Beenden")
-  SetForegroundWindow(hwnd)   # sonst schließt das Menü nicht bei Klick daneben
-  let cmd = TrackPopupMenu(menu, TPM_RETURNCMD or TPM_RIGHTBUTTON, pt.x, pt.y, 0, hwnd, nil)
-  PostMessageW(hwnd, WM_NULL, 0, 0)
-  DestroyMenu(menu)
-  case cmd
+  case showMenu(hwnd, [(CmdReload, "Konfiguration neu laden"), (CmdOpen, "Konfiguration öffnen"),
+                       (0, ""), (CmdExit, "Beenden")])
   of CmdReload: reload()
   of CmdOpen:
     if not (shellRun(0, "open", configPath(), "", "") or shellRun(0, "open", "notepad.exe", "\"" & configPath() & "\"", "")): warn("Konfiguration konnte nicht geöffnet werden: " & configPath())
@@ -208,9 +190,7 @@ proc trayMenu() =
   else: discard
 
 proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  if taskbarCreated != 0 and msg == taskbarCreated:   # Explorer neu gestartet: Tray-Icon neu anlegen
-    addTray()
-    return 0
+  if trayIcon.onTaskbarCreated(msg): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
   case msg
   of WmTray:
     case (lp and 0xFFFF).UINT
@@ -255,7 +235,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     return 0
   of WM_ERASEBKGND: return 1
   of WM_DESTROY:
-    Shell_NotifyIconW(NIM_DELETE, tray.addr)
+    trayIcon.remove()
     PostQuitMessage(0)
     return 0
   else: discard
@@ -276,8 +256,8 @@ proc main() =
   if not registerHotkey():
     MessageBoxW(0, +$("Hotkey " & cfg.hotkey & " ist bereits belegt (läuft LaunchDaisy schon?)."), +$"LaunchDaisy", MB_ICONERROR)
     return
-  taskbarCreated = RegisterWindowMessageW(+$"TaskbarCreated")
-  addTray()
+  trayIcon = initTray(hwnd, WmTray, "LaunchDaisy", makeTrayIcon())
+  trayIcon.add()
   trimWorkingSet()
   var m: MSG
   while GetMessageW(m.addr, 0, 0, 0) > 0:

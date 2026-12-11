@@ -1,6 +1,8 @@
 ## config.json: Laden, Defaults, Hotkey-Parser und Tastensuche. Ohne Win32 → testbar.
 import std/[json, os, strutils, unicode]
 import i18n
+import ../../core/config_util
+import ../../core/hotkey as hkcore
 
 type
   ThemeMode* = enum tmSystem = "system", tmDark = "dark", tmLight = "light"
@@ -50,27 +52,12 @@ proc defaultJson*(): string =
 
 proc parseHotkey*(s: string): tuple[mods, vk: uint32] =
   ## "Alt+Space", "Ctrl+Shift+K", "Win+F2" → RegisterHotKey-Modifier + virtueller Tastencode.
-  let parts = s.split('+')
-  for i, raw in parts:
-    let p = raw.strip.toLowerAscii
-    if i < parts.high:
-      case p
-      of "alt": result.mods = result.mods or ModAlt
-      of "ctrl", "control", "strg": result.mods = result.mods or ModCtrl
-      of "shift": result.mods = result.mods or ModShift
-      of "win": result.mods = result.mods or ModWin
-      else: raise newException(ValueError, tr(mErrModifier, raw.strip))
-    elif p.len == 1 and p[0] in {'a'..'z', '0'..'9'}:
-      result.vk = p.toUpperAscii[0].uint32
-    elif p.len in 2..3 and p[0] == 'f' and p[1..^1].allCharsInSet(Digits) and p[1..^1].parseInt in 1..24:
-      result.vk = 0x6F'u32 + p[1..^1].parseInt.uint32
-    else:
-      case p
-      of "space", "leertaste": result.vk = 0x20
-      of "tab": result.vk = 0x09
-      of "enter": result.vk = 0x0D
-      else: raise newException(ValueError, tr(mErrHotkeyKey, raw.strip))
-  if result.mods == 0: raise newException(ValueError, tr(mErrNoModifier, s))
+  let h = hkcore.parseHotkey(s)
+  case h.err
+  of heNone: (h.mods, h.vk)
+  of heBadModifier: raise newException(ValueError, tr(mErrModifier, h.token))
+  of heBadKey: raise newException(ValueError, tr(mErrHotkeyKey, h.token))
+  of heNoModifier: raise newException(ValueError, tr(mErrNoModifier, s))
 
 proc norm(c: Config, s: string): string =
   if c.caseSensitive: s else: unicode.toLower(s)
@@ -130,9 +117,7 @@ proc parseConfig*(text: string): Config =
 
 proc configPath*(): string =
   ## Portabel, wenn neben der Exe eine config.json liegt, sonst %APPDATA%\KineticLauncher.
-  result = getAppDir() / "config.json"
-  if not fileExists(result):
-    result = getEnv("APPDATA") / "KineticLauncher" / "config.json"
+  portableConfigPath("KineticLauncher")
 
 proc saveText*(path, text: string) =
   ## Erst daneben schreiben, dann ersetzen: ein Abbruch mitten im Schreiben lässt die alte Datei heil.
