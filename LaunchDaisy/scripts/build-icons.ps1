@@ -4,7 +4,7 @@
 # Uses ImageMagick (magick), else Inkscape + icotool, else headless Microsoft Edge.
 $ErrorActionPreference = "Stop"
 $assets = Join-Path $PSScriptRoot "..\assets" | Resolve-Path
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ("lw-icons-" + [guid]::NewGuid())
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("ld-icons-" + [guid]::NewGuid())
 New-Item -ItemType Directory $tmp | Out-Null
 
 $sizes = @(

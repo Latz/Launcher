@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
-  <!-- LaunchWheel tray: 6 elements in 60° steps around (16, 16), transparent background.
+  <!-- LaunchDaisy tray: 6 elements in 60° steps around (16, 16), transparent background.
        Dark outline keeps the light shapes readable on light and dark taskbars at 16 and 24 px. -->
   <g stroke="#181C24" stroke-width="1.5">
     <!-- resting elements: span radius 6..14 from the centre -->

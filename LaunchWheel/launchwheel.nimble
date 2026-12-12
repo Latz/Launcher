@@ -1,8 +1,13 @@
 version       = "0.1.0"
 author        = "LaunchWheel"
-description   = "Mausrad-Revolver-Launcher (Win32 + Direct2D)"
+description   = "Vertikaler Seiten-Rad-Launcher für Windows (Win32/Direct2D)"
 license       = "MIT"
 srcDir        = "src"
 bin           = @["launchwheel"]
 
-requires "nim >= 2.0.0", "winim >= 3.9.0"
+requires "nim >= 2.0.0", "winim >= 3.9.4"
+
+task test, "Tests ausführen":
+  exec "nim r --hints:off tests/test_wheel.nim"
+  exec "nim r --hints:off tests/test_config.nim"
+  exec "nim r --hints:off tests/test_icons.nim"

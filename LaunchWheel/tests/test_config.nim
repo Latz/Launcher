@@ -20,7 +20,7 @@ assert c.slots.len == 1 and c.slots[0].target == "a.exe"
 assert fromJson(parseJson("{}")).slots.len == defaults().slots.len
 
 # Roundtrip + Erststart-Datei + defekte Datei bleibt unangetastet
-let dir = getTempDir() / "daisytest"
+let dir = getTempDir() / "wheeltest"
 createDir(dir)
 let f = dir / "config.json"
 removeFile f

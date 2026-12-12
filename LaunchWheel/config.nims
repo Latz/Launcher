@@ -1,5 +1,5 @@
 # Release-Profil gemäß Spezifikation (Binary < 1 MB).
-if projectName() == "launchdaisy":
+if projectName() == "launchwheel":
   switch("app", "gui")
   switch("define", "release")
   switch("opt", "size")

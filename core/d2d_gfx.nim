@@ -1,6 +1,6 @@
 ## Minimale Direct2D-/DirectWrite-/WIC-Bindings für einen ID2D1HwndRenderTarget (winim liefert keine).
 ## Aufruf über vtable-Index aus d2d1.h / dwrite.h / wincodec.h; nur die genutzten Methoden.
-## Übernommen aus LaunchDaisy/src/d2d.nim, ergänzt um COM-Init und WIC (HICON -> BGRA).
+## Übernommen aus LaunchWheel/src/d2d.nim, ergänzt um COM-Init und WIC (HICON -> BGRA).
 import std/strutils, winim/lean
 
 type
@@ -105,7 +105,7 @@ proc createTextFormat*(f: ptr IDWriteFactory, family: string, sizeDip: float32, 
 proc createHwndRenderTarget*(f: ptr ID2D1Factory, hwnd: HWND, w, h: int32, dpi: float32,
                              kind = rkHardware, premultiplied = false): ptr ID2D1HwndRenderTarget =
   ## `premultiplied`: Alphakanal des Fensters nutzen (weiche Kanten, zusammen mit enablePerPixelAlpha).
-  ## Hinweis: rkHardware war bei Daisy bisher der Standard (die frühere Konstante hieß irrtümlich SOFTWARE).
+  ## Hinweis: rkHardware war bei Wheel bisher der Standard (die frühere Konstante hieß irrtümlich SOFTWARE).
   var p = D2D1_RENDER_TARGET_PROPERTIES(typ: kind.uint32, dpiX: dpi, dpiY: dpi)
   if premultiplied: (p.format = DXGI_FORMAT_B8G8R8A8_UNORM; p.alphaMode = 1)
   var hp = D2D1_HWND_RENDER_TARGET_PROPERTIES(hwnd: hwnd, pixelSize: D2D1_SIZE_U(width: w.uint32, height: h.uint32))

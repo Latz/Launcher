@@ -1,4 +1,4 @@
-// LaunchWheel resources. Compile: windres app.rc -O coff -o app.res   (MSVC: rc.exe app.rc)
+// LaunchDaisy resources. Compile: windres app.rc -O coff -o app.res   (MSVC: rc.exe app.rc)
 // Explorer shows the icon group with the lowest ID as the .exe icon.
 #define IDI_APP_ICON 1
 
