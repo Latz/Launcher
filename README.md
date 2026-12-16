@@ -10,6 +10,22 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 | `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne` | Nim-Launcher; importieren `core/` über `../../core` |
 | `LaunchGate` | C++-Launcher, unabhängig vom Kern |
 
+## Programme
+
+Fünf native Windows-Programmstarter, jeder mit einem eigenen Bedienkonzept. Ein Hotkey öffnet sie, sie laufen
+sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
+
+| Programm | Bedienung |
+|---|---|
+| LaunchOne | Eine einzelne Kachel: ein Tastendruck startet das Programm, das du dieser Taste zugewiesen hast. [Handbuch](LaunchOne/docs/MANUAL.md) |
+| LaunchGrid | Raster aus Kacheln auf mehreren Seiten: per Taste oder Klick starten, Kacheln per Drag & Drop belegen. [Handbuch](LaunchGrid/MANUAL.md) |
+| LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. |
+| LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. |
+| LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
+
+Alle fünf öffnen sich standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
+eigenen Hotkey in der `config.json` ein (LaunchOne und LaunchGrid auch in den Einstellungen).
+
 ## Download
 
 Windows 10/11, 64 Bit. Der Installer braucht keine Administratorrechte, installiert nach
