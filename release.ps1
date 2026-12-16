@@ -56,7 +56,7 @@ try {
   $setupHash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
   $notes = Join-Path $outDir "$name.md"
   Set-Content $notes -Encoding ascii -Value @(
-    'Windows 10/11, 64 Bit, ohne Installation. Nicht signiert: SmartScreen kann beim ersten Start warnen.', '',
+    'Windows 10/11, 64 Bit. Nicht signiert: SmartScreen kann beim ersten Start warnen.', '',
     "$name.exe (portabel), SHA-256: ``$hash``", '', "$name-setup.exe (Installer, ohne Administratorrechte), SHA-256: ``$setupHash``", '', "Commit: $sha")
 
   $tags = gh release list -R $repo --limit 100 --json tagName --jq '.[].tagName'; Assert-Ok 'gh release list'
