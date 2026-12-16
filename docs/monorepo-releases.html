@@ -135,6 +135,7 @@
       margin-right: 6px;
     }
   table{border-collapse:collapse;margin-bottom:14px;width:100%}th,td{border:1px solid #d0d7de;padding:5px 9px;text-align:left;vertical-align:top}th{background:#f6f8fa}
+  pre,pre code{white-space:pre-wrap;word-break:break-all}
   </style>
 </head>
 <body>
@@ -147,8 +148,11 @@
 <p>Die Versionsnummer steht nicht im Tag, sondern in der Exe (Dateieigenschaften) und in den Release-Notizen. Sie kommt aus <code>&lt;Programm&gt;.nimble</code> bzw. <code>LaunchGate/VERSION</code>.</p>
 <h2>2. Feste Links</h2>
 <p>Neue Dateien ersetzen die alten im selben Release. Dadurch ändert sich der Link nie, und die Webseite muss nicht angepasst werden:</p>
-<pre><code>https://github.com/Latz/Launcher/releases/download/launchone/launchone-setup.exe   (Installer)
-https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe         (portabel)</code></pre>
+<pre><code>Installer:
+https://github.com/Latz/Launcher/releases/download/launchone/launchone-setup.exe
+
+Portabel:
+https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe</code></pre>
 <p>Für die anderen Programme steht der jeweilige Name an beiden Stellen. Das Repository ist öffentlich, sonst lieferten diese Links Besuchern einen 404-Fehler.</p>
 <h2>3. Der Ablauf von <code>release.ps1</code></h2>
 <pre><code>.\release.ps1 LaunchOne            # testen, bauen, veröffentlichen
@@ -165,7 +169,10 @@ https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe      
 <h2>6. Was passiert, wenn <code>core/</code> geändert wird?</h2>
 <p>Ein Fehler in <code>core/</code> betrifft potenziell alle Programme, ein Release entsteht aber nur, wenn man es anstößt:</p>
 <ul><li>Man testet alle betroffenen Programme lokal (<code>core_smoke.nim</code> und die Tests je Programm).</li><li>Dann veröffentlicht man nur die Programme, bei denen die Änderung nötig ist, oder alle fünf nacheinander:</li></ul>
-<pre><code>foreach ($p in 'LaunchOne','LaunchGrid','LaunchDaisy','LaunchWheel','LaunchGate') { .\release.ps1 $p }</code></pre>
+<pre><code>foreach ($p in 'LaunchOne','LaunchGrid','LaunchDaisy',
+               'LaunchWheel','LaunchGate') {
+  .\release.ps1 $p
+}</code></pre>
 <p>Vorher sollte die Version des jeweiligen Programms erhöht werden. Sonst trägt die neue Exe dieselbe Nummer wie die alte.</p>
 <h2>7. Der Ablauf im Alltag</h2>
 <pre><code>Entwickler-PC                                               GitHub
@@ -175,9 +182,9 @@ https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe      
 3. Commit, git push origin main            ─────────────►   main aktualisiert
 4. .\release.ps1 LaunchOne
    · Tests, Build, Installer lokal
-   · Tag "launchone" auf HEAD verschieben  ─────────────►   Tag zeigt auf den neuen Stand
-   · Exe und Setup hochladen               ─────────────►   Release "launchone" ersetzt die Dateien
-                                                            Link auf der Webseite lädt sofort die neue Version</code></pre>
+   · Tag "launchone" auf HEAD verschieben  ─────────────►   Tag zeigt auf neuen Stand
+   · Exe und Setup hochladen               ─────────────►   Release ersetzt die Dateien
+                                                            Webseiten-Link: neue Datei</code></pre>
 <h2>8. Warum es keine CI und keine Versions-Tags gibt</h2>
 <p>Üblich sind Tags wie <code>launchone-v1.2.0</code> und eine Pipeline, die bei jedem Tag baut. Hier ist es bewusst einfacher:</p>
 <ul><li><strong>Feste Links</strong> sind wichtiger als eine Release-Liste je Version. Die Webseite verweist immer auf die aktuelle Fassung.</li><li><strong>Lokal bauen</strong> reicht für einen Entwickler, braucht keine Runner-Konfiguration, und die Tests laufen auf der Maschine, auf der auch die Fenster und Hotkeys echt funktionieren.</li><li><strong>Nachteil:</strong> Ältere Versionen sind als Download nicht mehr verfügbar. Wer sie braucht, baut sie aus dem Commit, der in den Release-Notizen steht.</li></ul>

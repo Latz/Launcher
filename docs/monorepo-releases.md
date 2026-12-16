@@ -19,8 +19,11 @@ Die Versionsnummer steht nicht im Tag, sondern in der Exe (Dateieigenschaften) u
 Neue Dateien ersetzen die alten im selben Release. Dadurch ändert sich der Link nie, und die Webseite muss nicht angepasst werden:
 
 ```text
-https://github.com/Latz/Launcher/releases/download/launchone/launchone-setup.exe   (Installer)
-https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe         (portabel)
+Installer:
+https://github.com/Latz/Launcher/releases/download/launchone/launchone-setup.exe
+
+Portabel:
+https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe
 ```
 
 Für die anderen Programme steht der jeweilige Name an beiden Stellen. Das Repository ist öffentlich, sonst lieferten diese Links Besuchern einen 404-Fehler.
@@ -71,7 +74,10 @@ Ein Fehler in `core/` betrifft potenziell alle Programme, ein Release entsteht a
 * Dann veröffentlicht man nur die Programme, bei denen die Änderung nötig ist, oder alle fünf nacheinander:
 
 ```powershell
-foreach ($p in 'LaunchOne','LaunchGrid','LaunchDaisy','LaunchWheel','LaunchGate') { .\release.ps1 $p }
+foreach ($p in 'LaunchOne','LaunchGrid','LaunchDaisy',
+               'LaunchWheel','LaunchGate') {
+  .\release.ps1 $p
+}
 ```
 
 Vorher sollte die Version des jeweiligen Programms erhöht werden. Sonst trägt die neue Exe dieselbe Nummer wie die alte.
@@ -86,9 +92,9 @@ Entwickler-PC                                               GitHub
 3. Commit, git push origin main            ─────────────►   main aktualisiert
 4. .\release.ps1 LaunchOne
    · Tests, Build, Installer lokal
-   · Tag "launchone" auf HEAD verschieben  ─────────────►   Tag zeigt auf den neuen Stand
-   · Exe und Setup hochladen               ─────────────►   Release "launchone" ersetzt die Dateien
-                                                            Link auf der Webseite lädt sofort die neue Version
+   · Tag "launchone" auf HEAD verschieben  ─────────────►   Tag zeigt auf neuen Stand
+   · Exe und Setup hochladen               ─────────────►   Release ersetzt die Dateien
+                                                            Webseiten-Link: neue Datei
 ```
 
 ## 8. Warum es keine CI und keine Versions-Tags gibt
