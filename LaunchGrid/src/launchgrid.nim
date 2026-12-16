@@ -478,11 +478,6 @@ proc trayMenu() =
   else: discard
 
 proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
-  # DIAG Tab: temporär, wieder entfernen
-  if msg in [UINT WM_KEYDOWN, WM_KEYUP, WM_SYSKEYDOWN, WM_SYSKEYUP, WM_SYSCOMMAND, WM_HOTKEY, WmToggle, WM_ACTIVATE, WM_KILLFOCUS]:
-    let f = open(r"d:\temp\claude\s\558642903065\scratchpad\keylog.txt", fmAppend)
-    f.writeLine($GetTickCount() & " msg=0x" & toHex(int msg, 4) & " wp=0x" & toHex(int wp, 4) & " lp=0x" & toHex(int lp, 8) & " page=" & $page)
-    f.close()
   case msg
   of WM_HOTKEY, WmToggle:
     if (msg == WM_HOTKEY or wp == 1) and captureHotkey(cfg.hotkey): discard   # Aufnahme in den Einstellungen
@@ -499,7 +494,8 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   of WM_SETTINGCHANGE:
     if isThemeMsg(lp): (refreshTheme(); themeChanged())
   of WM_ACTIVATE:
-    if LOWORD(wp) == WA_INACTIVE and not inMenu and GetTickCount() >= keepUntil:
+    if LOWORD(wp) != WA_INACTIVE: SetFocus(h)   # DefWindowProc läuft hier nicht: ohne Fokus kämen Tasten als WM_SYSKEYDOWN
+    elif not inMenu and GetTickCount() >= keepUntil:
       # Maustaste gedrückt = evtl. Datei-Drag aus anderem Fenster auf eine Kachel: erst nach dem Loslassen ausblenden
       if GetAsyncKeyState(VK_LBUTTON) < 0: SetTimer(h, 2, 50, nil)
       else: hideOverlay()
