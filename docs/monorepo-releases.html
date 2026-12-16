@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Releases aus einem Monorepo: Architektur, Mechanik und Workflow</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 20mm 18mm 20mm 18mm;
+    }
+    
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 10.5pt;
+      line-height: 1.6;
+      color: #24292f;
+      background-color: #ffffff;
+      margin: 0;
+      padding: 0;
+    }
+
+    h1 {
+      font-size: 20pt;
+      font-weight: 700;
+      color: #0969da;
+      border-bottom: 2px solid #eaecef;
+      padding-bottom: 8px;
+      margin-top: 0;
+      margin-bottom: 16px;
+      line-height: 1.25;
+    }
+
+    h2 {
+      font-size: 14pt;
+      font-weight: 600;
+      color: #1f2328;
+      border-bottom: 1px solid #d0d7de;
+      padding-bottom: 6px;
+      margin-top: 24px;
+      margin-bottom: 12px;
+      page-break-after: avoid;
+    }
+
+    h3 {
+      font-size: 11.5pt;
+      font-weight: 600;
+      color: #24292f;
+      margin-top: 18px;
+      margin-bottom: 8px;
+      page-break-after: avoid;
+    }
+
+    p {
+      margin-top: 0;
+      margin-bottom: 12px;
+    }
+
+    strong {
+      color: #1f2328;
+    }
+
+    ul, ol {
+      margin-top: 0;
+      margin-bottom: 14px;
+      padding-left: 24px;
+    }
+
+    li {
+      margin-bottom: 4px;
+    }
+
+    hr {
+      border: 0;
+      border-top: 1px solid #d8dee4;
+      margin: 20px 0;
+    }
+
+    code {
+      font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+      font-size: 9.5pt;
+      background-color: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 4px;
+      padding: 2px 5px;
+      color: #cf222e;
+    }
+
+    pre {
+      font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+      font-size: 9pt;
+      line-height: 1.45;
+      background-color: #f6f8fa;
+      border: 1px solid #d0d7de;
+      border-radius: 6px;
+      padding: 12px 14px;
+      overflow-x: auto;
+      margin-top: 0;
+      margin-bottom: 14px;
+      page-break-inside: avoid;
+    }
+
+    pre code {
+      background: none;
+      border: none;
+      padding: 0;
+      color: #24292f;
+      font-size: 9pt;
+    }
+
+    .callout {
+      background-color: #f0f7ff;
+      border-left: 4px solid #0969da;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      border-radius: 0 6px 6px 0;
+    }
+
+    .callout p:last-child {
+      margin-bottom: 0;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 8pt;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: #ddf4ff;
+      color: #0969da;
+      border: 1px solid #54aeff66;
+      margin-right: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Wie Releases aus einem Monorepo funktionieren: Architektur, Mechanik und Workflow</h1>
+
+  <p>Ein Monorepo vereint mehrere eigenständige Anwendungen und gemeinsamen Code unter einem Versionsverwaltungs-Dach. Das vereinfacht das gemeinsame Refaktorisieren von <code>core/</code>, stellt Entwickler aber vor eine typische Herausforderung: <strong>Wie veröffentlicht man <code>LaunchOne</code>, ohne gleichzeitig <code>LaunchDaisy</code> neu bauen und releasen zu müssen – und wie weiß ein System, welches Programm gerade dran ist?</strong></p>
+
+  <p>Dieses Dokument erklärt Schritt für Schritt, wie dieser Mechanismus im Detail funktioniert – von der Git-Ebene über den Compiler bis zum fertigen Download für den Endnutzer.</p>
+
+  <hr>
+
+  <h2>1. Das Grundprinzip: Trennung von Code-Basis und Release-Trigger</h2>
+
+  <p>In einem Monorepo teilt sich der gesamte Code eine gemeinsame Git-Historie (eine Folge von Commits). Ein Release ist jedoch kein Commit, sondern ein <strong>Ereignis an einem bestimmten Punkt der Historie</strong>, das eine spezifische Teilmenge des Repositories betrifft.</p>
+
+  <p>Damit Releases einzelner Programme unabhängig voneinander stattfinden können, benötigt man drei Säulen:</p>
+  <ol>
+    <li><strong>Namensraum-Tags in Git</strong>, um festzuhalten, <em>welches</em> Programm auf <em>welchem</em> Stand veröffentlicht wird.</li>
+    <li><strong>Eine zustandslose Bau-Pipeline (CI/CD)</strong>, die auf diese Tags lauscht, die richtige Toolchain aufsetzt und nur das jeweilige Programm kompiliert.</li>
+    <li><strong>Ein Packaging-Prozess</strong>, der die erzeugte Windows-Binary mitsamt ihren Metadaten, Icons und Begleitdateien in ein sauberes, portables Archiv schnürt.</li>
+  </ol>
+
+  <hr>
+
+  <h2>2. Die Steuerung über Git: Namensraum-Tags (Prefixed Tags)</h2>
+
+  <p>Normalerweise nutzt man in Git einfache Versions-Tags wie <code>v1.0.0</code>. In einem Monorepo mit fünf verschiedenen Programmen wäre das mehrdeutig: Welches Programm ist Version 1.0.0?</p>
+
+  <p>Die Lösung sind <strong>Präfix-Tags</strong>:</p>
+  <pre><code>launchone-v1.2.0
+launchgrid-v0.9.1
+launchdaisy-v0.3.0
+launchwheel-v0.2.0
+launchgate-v1.0.0</code></pre>
+
+  <h3>Wie Git intern damit umgeht</h3>
+  <p>Ein Git-Tag ist technisch nichts anderes als eine 40-Zeichen-Textdatei im Verzeichnis <code>.git/refs/tags/</code>, die auf einen bestimmten Commit-Hash zeigt.</p>
+  <ul>
+    <li>Du kannst für <strong>denselben</strong> Commit sowohl <code>launchone-v1.2.0</code> als auch <code>launchgrid-v0.9.1</code> setzen, wenn sich eine gemeinsame Änderung in <code>core/</code> auf beide Programme auswirkt.</li>
+    <li>Du kannst aber auch zwanzig Commits lang nur an <code>LaunchOne</code> arbeiten und am Ende nur einen einzigen <code>launchone-v1.2.1</code>-Tag pushen. Die anderen Programme bleiben davon völlig unberührt.</li>
+  </ul>
+
+  <hr>
+
+  <h2>3. Die Automatisierung: Was passiert im Hintergrund (CI/CD)?</h2>
+
+  <p>Das Herzstück der Veröffentlichung ist eine Automatisierungsplattform wie <strong>GitHub Actions</strong>. Das System arbeitet wie eine ereignisgesteuerte Maschine:</p>
+
+  <h3>Der Trigger-Filter</h3>
+  <p>In der Workflow-Konfigurationsdatei (z. B. <code>.github/workflows/release-launchone.yml</code>) definiert man einen Filter:</p>
+  <pre><code>on:
+  push:
+    tags:
+      - 'launchone-v*'</code></pre>
+  <p>Sobald du <code>git push origin launchone-v1.2.0</code> in deiner Konsole ausführst, erkennt GitHub: <em>„Dieser Tag passt auf das Muster <code>launchone-v*</code> – starte den LaunchOne-Workflow!“</em> Alle anderen Workflows ignorieren das Ereignis.</p>
+
+  <h3>Der Runner</h3>
+  <p>GitHub startet daraufhin eine frische, isolierte virtuelle Windows-Maschine (<code>windows-latest</code>). Auf dieser Maschine passiert folgendes:</p>
+  <ol>
+    <li><strong>Checkout:</strong> Das Repository wird auf den Commit geklont, auf den der Tag zeigt.</li>
+    <li><strong>Toolchain-Setup:</strong> Nim, MinGW/MSVC und ggf. zusätzliche Werkzeuge werden in Sekundenschnelle installiert.</li>
+    <li><strong>Kompilierung:</strong> Das Bau-Kommando wird ausgeführt.</li>
+    <li><strong>Verpackung:</strong> Die Binaries werden gesammelt und gezippt.</li>
+    <li><strong>Upload:</strong> GitHub erstellt den Release-Eintrag und hängt die ZIP-Datei an.</li>
+  </ol>
+
+  <hr>
+
+  <h2>4. Vom Quellcode zur fertigen Windows-Binary</h2>
+
+  <p>Damit die Programme sich auf Anwender-PCs wie professionelle native Windows-Software verhalten, müssen beim Kompilieren im Release-Modus bestimmte technische Details beachtet werden:</p>
+
+  <h3>A. Subsystem GUI statt Console (<code>--app:gui</code>)</h3>
+  <p>Standardmäßig öffnet ein mit Nim erstelltes Programm beim Start ein schwarzes <code>cmd.exe</code>-Fenster. Für Werkzeuge wie <code>LaunchOne</code> oder <code>LaunchGrid</code> (die als Hotkey-Overlays oder Tray-Icons im Hintergrund laufen) ist das unerwünscht.</p>
+  <p>Über <code>--app:gui</code> teilt Nim dem Linker mit, das PE-Header-Flag <code>IMAGE_SUBSYSTEM_WINDOWS_GUI</code> zu setzen. Das Programm startet lautlos ohne Shell-Fenster.</p>
+
+  <h3>B. Optimierung und Stripping (<code>-d:release</code>, <code>--opt:size</code>)</h3>
+  <ul>
+    <li><code>-d:release</code> deaktiviert Laufzeit-Assertions und Stacktraces, was die Performance massiv steigert.</li>
+    <li><code>--opt:size</code> und Linker-Stripping (<code>--passL:-s</code>) entfernen Debug-Symbole und ungenutzte Abschnitte aus der <code>.exe</code>. Eine typische Nim/Direct2D-Binary schrumpft dadurch von mehreren Megabytes auf oft unter 800 KB zusammen.</li>
+  </ul>
+
+  <h3>C. Embedding von Icons und Manifesten (<code>.rc</code>-Dateien)</h3>
+  <p>Windows zeigt im Datei-Explorer für eine <code>.exe</code> nur dann ein eigenes Icon an, wenn dieses fest in die PE-Ressourcentabelle der Datei eincompiliert wurde.</p>
+  <ul>
+    <li>Eine Datei wie <code>LaunchOne/res/launchone.rc</code> verweist auf die <code>.ico</code>-Datei.</li>
+    <li>Vor oder während des Build-Schritts wandelt der Ressourcen-Compiler (<code>windres</code> oder <code>rc.exe</code>) diese Datei in eine <code>.res</code>-Objektdatei um.</li>
+    <li>Nim bzw. der Linker bindet diese Ressource direkt in die finale <code>.exe</code> ein.</li>
+  </ul>
+
+  <h3>D. Der Sonderfall <code>LaunchGate</code> (C++)</h3>
+  <p>Da <code>LaunchGate</code> in C++ geschrieben ist, nutzt es einen eigenen Compiler-Pfad (z. B. MSVC <code>cl.exe</code> oder <code>g++</code>).</p>
+  <p>Hier ist die statische Verlinkung der C++-Runtime entscheidend (<code>/MT</code> bei MSVC): Anwender haben oft nicht die exakt passenden <em>Visual C++ Redistributable</em>-DLLs installiert. Durch <code>/MT</code> wird die Runtime in die <code>.exe</code> eingebacken, wodurch <code>LaunchGate.exe</code> auf jedem beliebigen Windows 10/11 PC ohne Abhängigkeiten startet.</p>
+
+  <hr>
+
+  <h2>5. Das Packaging: Was gehört in ein Release?</h2>
+
+  <p>Ein rohes Executable reicht selten aus. Ein fertiges Release-Paket ist in der Regel ein ZIP-Archiv mit folgender Struktur:</p>
+
+  <pre><code>LaunchOne-v1.2.0-windows-x64.zip
+├── LaunchOne.exe            (Die kompilierte, optimierte Binary)
+├── README.md                (Kurzanleitung / Features)
+├── MANUAL.md                (Dokumentation der Bedienung &amp; Tastenkombinationen)
+└── config.example.json      (Eine saubere Vorlage für Einstellungen)</code></pre>
+
+  <div class="callout">
+    <p><strong>Warum ZIP statt Installer (.msi / .exe)?</strong><br>
+    Launcher dieser Art sind Paradebeispiele für <strong>portable Software</strong>: Der Nutzer entpackt den Ordner irgendwo (z. B. unter <code>C:\Tools\LaunchOne</code> oder auf einem USB-Stick), startet das Programm, und es läuft. Keine Registry-Leichen, keine Administrator-Rechte erforderlich. (Optional kann später immer noch ein MSIX- oder InnoSetup-Installer vorgeschaltet werden).</p>
+  </div>
+
+  <hr>
+
+  <h2>6. Die Frage der Abhängigkeiten: Was passiert, wenn <code>core/</code> geändert wird?</h2>
+
+  <p>Das ist die Gretchenfrage in jedem Monorepo: <strong>Wenn ich einen Bug in <code>core/d2d_gfx.nim</code> behebe, wer bekommt ein Release?</strong></p>
+
+  <p>Hier gibt es zwei Herangehensweisen:</p>
+
+  <h3>Strategie 1: Manuelles Tagging nach Bedarf (Empfohlen)</h3>
+  <p>Du änderst <code>core/</code>. Du testest alle Launcher lokal via <code>core_smoke.nim</code> und den jeweiligen Testsuiten.</p>
+  <ul>
+    <li>Wenn der Bugfix vor allem für <code>LaunchGrid</code> dringend ist, veröffentlichst du nur <code>launchgrid-v0.9.2</code>.</li>
+    <li>Die anderen Launcher übernehmen die Änderung im Quellcode, aber du musst für sie nicht zwingend sofort neue Releases ausrollen, solange dort kein Handlungsbedarf besteht.</li>
+  </ul>
+
+  <h3>Strategie 2: Synchrones Multi-Release</h3>
+  <p>Wenn <code>core/</code> ein grundlegendes neues Feature bekommt (z. B. ein neues Theme-System oder Multimonitor-DPI-Support), von dem alle Launcher profitieren, kannst du am selben Commit fünf Tags auf einmal pushen:</p>
+  <pre><code>git tag launchone-v1.3.0
+git tag launchgrid-v1.0.0
+git tag launchdaisy-v0.4.0
+git tag launchwheel-v0.3.0
+git tag launchgate-v1.1.0
+git push origin --tags</code></pre>
+  <p>GitHub Actions startet daraufhin fünf parallele Jobs auf getrennten Runnern. Innerhalb von zwei Minuten stehen für alle fünf Programme aktualisierte ZIP-Dateien im jeweiligen GitHub-Release-Bereich bereit.</p>
+
+  <hr>
+
+  <h2>7. Der vollständige Ablauf im Alltag (End-to-End)</h2>
+
+  <p>Stellen wir uns vor, du möchtest eine neue Version von <strong>LaunchOne</strong> veröffentlichen:</p>
+
+  <pre><code>Entwickler-PC                             GitHub Cloud                            Anwender
+─────────────                             ────────────                            ────────
+1. Code anpassen (src/ + core/)
+2. Tests ausführen: nim r tests/...
+3. Version in launchone.nimble erhöhen
+4. Commit: "LaunchOne: Blur-Effekt hinzugefügt"
+5. Tag setzen:
+   git tag launchone-v1.2.0
+   git push origin launchone-v1.2.0
+                     ───────────────► 6. GitHub erkennt Tag "launchone-v*"
+                                      7. Windows-Runner startet
+                                      8. Nim kompiliert LaunchOne.exe
+                                      9. ZIP wird gepackt
+                                      10. "Release LaunchOne v1.2.0"
+                                          wird auf GitHub veröffentlicht
+                                                               ──────────────► 11. Lädt ZIP herunter,
+                                                                                   entpackt &amp; startet.</code></pre>
+
+  <hr>
+
+  <h2>Zusammenfassung</h2>
+
+  <p>Das Monorepo ist für dein Projekt das beste beider Welten:</p>
+  <ul>
+    <li><strong>Entwicklungskomfort:</strong> Ein einziger <code>git clone</code>, keine zerstreuten Repositories, sofortiges Testen von <code>core/</code>-Änderungen an echten Frontends.</li>
+    <li><strong>Nutzerkomfort:</strong> Vollkommen isolierte Releases. Wer nur <code>LaunchOne</code> möchte, bekommt eine schlanke, unabhängige ZIP-Datei ohne Altlasten der anderen vier Launcher.</li>
+  </ul>
+  <p>Gesteuert wird diese Brücke ausschließlich über <strong>präfixte Git-Tags</strong> und eine <strong>darauf abgestimmte CI-Konfiguration</strong>.</p>
+
+</body>
+</html>
