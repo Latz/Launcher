@@ -26,6 +26,20 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 Alle fünf öffnen sich standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
 eigenen Hotkey in der `config.json` ein (LaunchOne und LaunchGrid auch in den Einstellungen).
 
+## Screenshots
+
+| LaunchOne | LaunchGrid |
+|---|---|
+| ![LaunchOne](docs/screenshots/launchone.png) | ![LaunchGrid](docs/screenshots/launchgrid.png) |
+
+| LaunchDaisy | LaunchGate |
+|---|---|
+| ![LaunchDaisy](docs/screenshots/launchdaisy.png) | ![LaunchGate](docs/screenshots/launchgate.png) |
+
+| LaunchWheel | LaunchWheel, gedreht |
+|---|---|
+| ![LaunchWheel](docs/screenshots/launchwheel.png) | ![LaunchWheel gedreht](docs/screenshots/launchwheel-drehen.png) |
+
 ## Download
 
 Windows 10/11, 64 Bit. Der Installer braucht keine Administratorrechte, installiert nach
