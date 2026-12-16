@@ -12,15 +12,17 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 
 ## Download
 
-Windows 10/11, 64 Bit, ohne Installation. Die Links zeigen immer auf die neueste Version.
+Windows 10/11, 64 Bit. Der Installer braucht keine Administratorrechte, installiert nach
+`%LOCALAPPDATA%\Programs` und bietet „Mit Windows starten“ an. Die portable Exe läuft ohne Installation.
+Die Links zeigen immer auf die neueste Version.
 
-| Programm | Datei |
-|---|---|
-| LaunchOne | [launchone.exe](https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe) |
-| LaunchGrid | [launchgrid.exe](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid.exe) |
-| LaunchDaisy | [launchdaisy.exe](https://github.com/Latz/Launcher/releases/download/launchdaisy/launchdaisy.exe) |
-| LaunchWheel | [launchwheel.exe](https://github.com/Latz/Launcher/releases/download/launchwheel/launchwheel.exe) |
-| LaunchGate | [launchgate.exe](https://github.com/Latz/Launcher/releases/download/launchgate/launchgate.exe) |
+| Programm | Installer | Portabel |
+|---|---|---|
+| LaunchOne | [launchone-setup.exe](https://github.com/Latz/Launcher/releases/download/launchone/launchone-setup.exe) | [launchone.exe](https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe) |
+| LaunchGrid | [launchgrid-setup.exe](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid-setup.exe) | [launchgrid.exe](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid.exe) |
+| LaunchDaisy | [launchdaisy-setup.exe](https://github.com/Latz/Launcher/releases/download/launchdaisy/launchdaisy-setup.exe) | [launchdaisy.exe](https://github.com/Latz/Launcher/releases/download/launchdaisy/launchdaisy.exe) |
+| LaunchWheel | [launchwheel-setup.exe](https://github.com/Latz/Launcher/releases/download/launchwheel/launchwheel-setup.exe) | [launchwheel.exe](https://github.com/Latz/Launcher/releases/download/launchwheel/launchwheel.exe) |
+| LaunchGate | [launchgate-setup.exe](https://github.com/Latz/Launcher/releases/download/launchgate/launchgate-setup.exe) | [launchgate.exe](https://github.com/Latz/Launcher/releases/download/launchgate/launchgate.exe) |
 
 Die Dateien sind nicht signiert, SmartScreen kann beim ersten Start warnen.
 
@@ -40,7 +42,11 @@ Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dat
 
 1. Version in der `.nimble`-Datei erhöhen (LaunchGate: `LaunchGate/VERSION`).
 2. Committen und `main` pushen.
-3. `.\release.ps1 LaunchOne` testet, baut und ersetzt die Exe im Release des Programms.
+3. `.\release.ps1 LaunchOne` testet, baut Exe und Installer und ersetzt beide im Release des Programms.
+   Mit `-BuildOnly` wird nur getestet und gebaut (nach `build\release`), ohne Veröffentlichung.
+
+Voraussetzung für den Installer: [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install JRSoftware.InnoSetup`). Die Vorlage für alle Programme ist `installer.iss`.
 
 ## Lizenz
 

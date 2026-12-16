@@ -217,6 +217,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
 
 proc main() =
   enablePerMonitorDpiV2()
+  if not acquireSingleInstance("LaunchWheel.SingleInstance"): return   # auch der Installer erkennt daran, dass es läuft
   let inst = GetModuleHandleW(nil)
   let cls = +$"LaunchWheelWnd"
   hwnd = createOverlayWindow(inst, &cls, wndProc)

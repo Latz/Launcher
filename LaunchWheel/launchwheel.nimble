@@ -1,4 +1,4 @@
-version       = "0.1.1"
+version       = "0.1.2"
 author        = "LaunchWheel"
 description   = "Vertikaler Seiten-Rad-Launcher für Windows (Win32/Direct2D)"
 license       = "MIT"
