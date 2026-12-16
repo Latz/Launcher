@@ -1,162 +1,102 @@
-# Wie Releases aus einem Monorepo funktionieren: Architektur, Mechanik und Workflow
+# Wie Releases aus diesem Monorepo funktionieren
 
-Ein Monorepo vereint mehrere eigenständige Anwendungen und gemeinsamen Code unter einem Versionsverwaltungs-Dach. Das vereinfacht das gemeinsame Refaktorisieren von `core/`, stellt Entwickler aber vor eine typische Herausforderung: **Wie veröffentlicht man `LaunchOne`, ohne gleichzeitig `LaunchDaisy` neu bauen und releasen zu müssen – und wie weiß ein System, welches Programm gerade dran ist?**
-
-Dieses Dokument erklärt Schritt für Schritt, wie dieser Mechanismus im Detail funktioniert – von der Git-Ebene über den Compiler bis zum fertigen Download für den Endnutzer.
+Dieses Repository enthält fünf eigenständige Programme (`LaunchOne`, `LaunchGrid`, `LaunchDaisy`, `LaunchWheel`, `LaunchGate`) und gemeinsamen Code in `core/`. Jedes Programm hat sein **eigenes GitHub-Release** mit einem **festen Download-Link**. Dieses Dokument erklärt, wie das zusammenspielt.
 
 ---
 
-## 1. Das Grundprinzip: Trennung von Code-Basis und Release-Trigger
+## 1. Das Grundprinzip
 
-In einem Monorepo teilt sich der gesamte Code eine gemeinsame Git-Historie (eine Folge von Commits). Ein Release ist jedoch kein Commit, sondern ein **Ereignis an einem bestimmten Punkt der Historie**, das eine spezifische Teilmenge des Repositories betrifft.
+Ein Release ist kein Commit, sondern ein Ereignis an einem bestimmten Stand der Historie. Damit jedes Programm unabhängig veröffentlicht werden kann, gilt:
 
-Damit Releases einzelner Programme unabhängig voneinander stattfinden können, benötigt man drei Säulen:
-1. **Namensraum-Tags in Git**, um festzuhalten, *welches* Programm auf *welchem* Stand veröffentlicht wird.
-2. **Eine zustandslose Bau-Pipeline (CI/CD)**, die auf diese Tags lauscht, die richtige Toolchain aufsetzt und nur das jeweilige Programm kompiliert.
-3. **Ein Packaging-Prozess**, der die erzeugte Windows-Binary mitsamt ihren Metadaten, Icons und Begleitdateien in ein sauberes, portables Archiv schnürt.
+1. **Ein Tag je Programm**, ohne Versionsnummer: `launchone`, `launchgrid`, `launchdaisy`, `launchwheel`, `launchgate`.
+2. **Ein lokales Skript** (`release.ps1`) testet, baut und veröffentlicht genau ein Programm.
+3. **Zwei Dateien je Release**: der Installer und die portable Exe.
 
----
+Die Versionsnummer steht nicht im Tag, sondern in der Exe (Dateieigenschaften) und in den Release-Notizen. Sie kommt aus `<Programm>.nimble` bzw. `LaunchGate/VERSION`.
 
-## 2. Die Steuerung über Git: Namensraum-Tags (Prefixed Tags)
+## 2. Feste Links
 
-Normalerweise nutzt man in Git einfache Versions-Tags wie `v1.0.0`. In einem Monorepo mit fünf verschiedenen Programmen wäre das mehrdeutig: Welches Programm ist Version 1.0.0?
-
-Die Lösung sind **Präfix-Tags**:
-```text
-launchone-v1.2.0
-launchgrid-v0.9.1
-launchdaisy-v0.3.0
-launchwheel-v0.2.0
-launchgate-v1.0.0
-```
-
-### Wie Git intern damit umgeht:
-Ein Git-Tag ist technisch nichts anderes als eine 40-Zeichen-Textdatei im Verzeichnis `.git/refs/tags/`, die auf einen bestimmten Commit-Hash zeigt.
-* Du kannst für **denselben** Commit sowohl `launchone-v1.2.0` als auch `launchgrid-v0.9.1` setzen, wenn sich eine gemeinsame Änderung in `core/` auf beide Programme auswirkt.
-* Du kannst aber auch zwanzig Commits lang nur an `LaunchOne` arbeiten und am Ende nur einen einzigen `launchone-v1.2.1`-Tag pushen. Die anderen Programme bleiben davon völlig unberührt.
-
----
-
-## 3. Die Automatisierung: Was passiert im Hintergrund (CI/CD)?
-
-Das Herzstück der Veröffentlichung ist eine Automatisierungsplattform wie **GitHub Actions**. Das System arbeitet wie eine ereignisgesteuerte Maschine:
-
-### Der Trigger-Filter
-In der Workflow-Konfigurationsdatei (z. B. `.github/workflows/release-launchone.yml`) definiert man einen Filter:
-```yaml
-on:
-  push:
-    tags:
-      - 'launchone-v*'
-```
-Sobald du `git push origin launchone-v1.2.0` in deiner Konsole ausführst, erkennt GitHub: *„Dieser Tag passt auf das Muster `launchone-v*` – starte den LaunchOne-Workflow!“* Alle anderen Workflows ignorieren das Ereignis.
-
-### Der Runner
-GitHub startet daraufhin eine frische, isolierte virtuelle Windows-Maschine (`windows-latest`). Auf dieser Maschine passiert folgendes:
-1. **Checkout:** Das Repository wird auf den Commit geklont, auf den der Tag zeigt.
-2. **Toolchain-Setup:** Nim, MinGW/MSVC und ggf. zusätzliche Werkzeuge werden in Sekundenschnelle installiert.
-3. **Kompilierung:** Das Bau-Kommando wird ausgeführt.
-4. **Verpackung:** Die Binaries werden gesammelt und gezippt.
-5. **Upload:** GitHub erstellt den Release-Eintrag und hängt die ZIP-Datei an.
-
----
-
-## 4. Vom Quellcode zur fertigen Windows-Binary
-
-Damit die Programme sich auf Anwender-PCs wie professionelle native Windows-Software verhalten, müssen beim Kompilieren im Release-Modus bestimmte technische Details beachtet werden:
-
-### A. Subsystem GUI statt Console (`--app:gui`)
-Standardmäßig öffnet ein mit Nim erstelltes Programm beim Start ein schwarzes `cmd.exe`-Fenster. Für Werkzeuge wie `LaunchOne` oder `LaunchGrid` (die als Hotkey-Overlays oder Tray-Icons im Hintergrund laufen) ist das unerwünscht.
-* Über `--app:gui` teilt Nim dem Linker mit, das PE-Header-Flag `IMAGE_SUBSYSTEM_WINDOWS_GUI` zu setzen. Das Programm startet lautlos ohne Shell-Fenster.
-
-### B. Optimierung und Stripping (`-d:release`, `--opt:size`)
-* `-d:release` deaktiviert Laufzeit-Assertions und Stacktraces, was die Performance massiv steigert.
-* `--opt:size` und Linker-Stripping (`--passL:-s`) entfernen Debug-Symbole und ungenutzte Abschnitte aus der `.exe`. Eine typische Nim/Direct2D-Binary schrumpft dadurch von mehreren Megabytes auf oft unter 800 KB zusammen.
-
-### C. Embedding von Icons und Manifesten (`.rc`-Dateien)
-Windows zeigt im Datei-Explorer für eine `.exe` nur dann ein eigenes Icon an, wenn dieses fest in die PE-Ressourcentabelle der Datei eincompiliert wurde.
-* Eine Datei wie `LaunchOne/res/launchone.rc` verweist auf die `.ico`-Datei.
-* Vor oder während des Build-Schritts wandelt der Ressourcen-Compiler (`windres` oder `rc.exe`) diese Datei in eine `.res`-Objektdatei um.
-* Nim bzw. der Linker bindet diese Ressource direkt in die finale `.exe` ein.
-
-### D. Der Sonderfall `LaunchGate` (C++)
-Da `LaunchGate` in C++ geschrieben ist, nutzt es einen eigenen Compiler-Pfad (z. B. MSVC `cl.exe` oder `g++`).
-Hier ist die statische Verlinkung der C++-Runtime entscheidend (`/MT` bei MSVC): Anwender haben oft nicht die exakt passenden *Visual C++ Redistributable*-DLLs installiert. Durch `/MT` wird die Runtime in die `.exe` eingebacken, wodurch `LaunchGate.exe` auf jedem beliebigen Windows 10/11 PC ohne Abhängigkeiten startet.
-
----
-
-## 5. Das Packaging: Was gehört in ein Release?
-
-Ein rohes Executable reicht selten aus. Ein fertiges Release-Paket ist in der Regel ein ZIP-Archiv mit folgender Struktur:
+Neue Dateien ersetzen die alten im selben Release. Dadurch ändert sich der Link nie, und die Webseite muss nicht angepasst werden:
 
 ```text
-LaunchOne-v1.2.0-windows-x64.zip
-├── LaunchOne.exe            (Die kompilierte, optimierte Binary)
-├── README.md                (Kurzanleitung / Features)
-├── MANUAL.md                (Dokumentation der Bedienung & Tastenkombinationen)
-└── config.example.json      (Eine saubere Vorlage für Einstellungen)
+https://github.com/Latz/Launcher/releases/download/launchone/launchone-setup.exe   (Installer)
+https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe         (portabel)
 ```
 
-**Warum ZIP statt Installer (.msi / .exe)?**
-Launcher dieser Art sind Paradebeispiele für **portable Software**: Der Nutzer entpackt den Ordner irgendwo (z. B. unter `C:\Tools\LaunchOne` oder auf einem USB-Stick), startet das Programm, und es läuft. Keine Registry-Leichen, keine Administrator-Rechte erforderlich. (Optional kann später immer noch ein MSIX- oder InnoSetup-Installer vorgeschaltet werden).
+Für die anderen Programme steht der jeweilige Name an beiden Stellen. Das Repository ist öffentlich, sonst lieferten diese Links Besuchern einen 404-Fehler.
 
----
+## 3. Der Ablauf von `release.ps1`
 
-## 6. Die Frage der Abhängigkeiten: Was passiert, wenn `core/` geändert wird?
-
-Das ist die Gretchenfrage in jedem Monorepo: **Wenn ich einen Bug in `core/d2d_gfx.nim` behebe, wer bekommt ein Release?**
-
-Hier gibt es zwei Herangehensweisen:
-
-### Strategie 1: Manuelles Tagging nach Bedarf (Empfohlen)
-Du änderst `core/`. Du testest alle Launcher lokal via `core_smoke.nim` und den jeweiligen Testsuiten.
-* Wenn der Bugfix vor allem für `LaunchGrid` dringend ist, veröffentlichst du nur `launchgrid-v0.9.2`.
-* Die anderen Launcher übernehmen die Änderung im Quellcode, aber du musst für sie nicht zwingend sofort neue Releases ausrollen, solange dort kein Handlungsbedarf besteht.
-
-### Strategie 2: Synchrones Multi-Release
-Wenn `core/` ein grundlegendes neues Feature bekommt (z. B. ein neues Theme-System oder Multimonitor-DPI-Support), von dem alle Launcher profitieren, kannst du am selben Commit fünf Tags auf einmal pushen:
 ```powershell
-git tag launchone-v1.3.0
-git tag launchgrid-v1.0.0
-git tag launchdaisy-v0.4.0
-git tag launchwheel-v0.3.0
-git tag launchgate-v1.1.0
-git push origin --tags
+.\release.ps1 LaunchOne            # testen, bauen, veröffentlichen
+.\release.ps1 LaunchOne -BuildOnly # nur bauen, nichts veröffentlichen
 ```
-GitHub Actions startet daraufhin fünf parallele Jobs auf getrennten Runnern. Innerhalb von zwei Minuten stehen für alle fünf Programme aktualisierte ZIP-Dateien im jeweiligen GitHub-Release-Bereich bereit.
 
----
+1. **Sperren:** Das Arbeitsverzeichnis muss sauber sein (`docs/` ausgenommen) und `HEAD` muss `origin/main` entsprechen. So landet nur Code im Release, der auch auf GitHub liegt.
+2. **Version** aus `<Programm>.nimble` bzw. `LaunchGate/VERSION` lesen.
+3. **Tests:** jede `tests/t*.nim` per `nim r`, bei LaunchGate `test.bat`. Ein Fehlschlag bricht ab.
+4. **Bauen** nach `build\release\<name>.exe`. Danach wird geprüft, dass die Version in der Exe zur Version aus der Quelldatei passt.
+5. **Installer bauen:** Inno Setup (`ISCC`) erzeugt `build\release\<name>-setup.exe`. Der Name des Einzelinstanz-Mutex wird dafür aus dem Quellcode geprüft.
+6. **Veröffentlichen:** Existiert der Tag, wird er auf `HEAD` verschoben, und beide Dateien ersetzen die alten (`gh release upload --clobber`). Sonst entsteht ein neues Release. Die Notizen enthalten beide SHA-256-Prüfsummen und den Commit.
 
-## 7. Der vollständige Ablauf im Alltag (End-to-End)
+## 4. Vom Quellcode zur Exe
 
-Stellen wir uns vor, du möchtest eine neue Version von **LaunchOne** veröffentlichen:
+Alle Programme sind native Windows-Anwendungen und brauchen nur Windows-eigene DLLs.
+
+* **Kein Konsolenfenster:** Die Nim-Programme werden mit `--app:gui` gebaut.
+* **Klein:** `-d:release`, `--opt:size`, Stripping und Linker-Optimierung; die Exen bleiben im Bereich von unter einem bis wenigen Megabyte.
+* **Icon und Versionsangaben:** Windows zeigt ein Icon im Explorer nur, wenn es in der Exe steckt. Jedes Programm hat eine `.rc`-Datei mit Icon, Produktname und Beschreibung. Sie bindet die gemeinsame Vorlage `core/versioninfo.rc` ein. `windres` macht daraus eine `.res`, die der Linker einbindet. Die Version wird dabei aus der `.nimble`-Datei eingesetzt (`core/winres.nims`).
+* **LaunchGate (C++):** Es wird mit `build.bat` und `g++` gebaut, statisch gelinkt (`-static`), damit keine Laufzeit-DLLs nötig sind.
+
+## 5. Installer und portable Exe
+
+Beides gibt es für jedes Programm:
+
+| | Installer | Portabel |
+|---|---|---|
+| Datei | `<name>-setup.exe` | `<name>.exe` |
+| Rechte | keine Administratorrechte | keine |
+| Ziel | `%LOCALAPPDATA%\Programs\<Programm>` | beliebiger Ordner |
+| Zusätze | Startmenü, Eintrag unter „Apps & Features“, optional „Mit Windows starten“ | nichts, kein Eintrag in Registry oder Startmenü |
+
+Der Installer wird mit **Inno Setup** aus der gemeinsamen Vorlage `installer.iss` gebaut. Läuft das Programm bei der Installation noch, bittet der Installer darum, es zu beenden. Einstellungen unter `%APPDATA%` bleiben bei einer Deinstallation erhalten.
+
+**Nicht signiert:** Die Dateien tragen keine Code-Signatur. Windows SmartScreen kann beim ersten Start warnen. Eine Signierung ist bisher nicht eingerichtet.
+
+## 6. Was passiert, wenn `core/` geändert wird?
+
+Ein Fehler in `core/` betrifft potenziell alle Programme, ein Release entsteht aber nur, wenn man es anstößt:
+
+* Man testet alle betroffenen Programme lokal (`core_smoke.nim` und die Tests je Programm).
+* Dann veröffentlicht man nur die Programme, bei denen die Änderung nötig ist, oder alle fünf nacheinander:
+
+```powershell
+foreach ($p in 'LaunchOne','LaunchGrid','LaunchDaisy','LaunchWheel','LaunchGate') { .\release.ps1 $p }
+```
+
+Vorher sollte die Version des jeweiligen Programms erhöht werden. Sonst trägt die neue Exe dieselbe Nummer wie die alte.
+
+## 7. Der Ablauf im Alltag
 
 ```text
-Entwickler-PC                             GitHub Cloud                            Anwender
-─────────────                             ────────────                            ────────
-1. Code anpassen (src/ + core/)
-2. Tests ausführen: nim r tests/...
-3. Version in launchone.nimble erhöhen
-4. Commit: "LaunchOne: Blur-Effekt hinzugefügt"
-5. Tag setzen:
-   git tag launchone-v1.2.0
-   git push origin launchone-v1.2.0
-                     ───────────────► 6. GitHub erkennt Tag "launchone-v*"
-                                      7. Windows-Runner startet
-                                      8. Nim kompiliert LaunchOne.exe
-                                      9. ZIP wird gepackt
-                                      10. "Release LaunchOne v1.2.0"
-                                          wird auf GitHub veröffentlicht
-                                                               ──────────────► 11. Lädt ZIP herunter,
-                                                                                   entpackt & startet.
+Entwickler-PC                                               GitHub
+─────────────                                               ──────
+1. Code anpassen (Programm und/oder core/)
+2. Version in <Programm>.nimble erhöhen
+3. Commit, git push origin main            ─────────────►   main aktualisiert
+4. .\release.ps1 LaunchOne
+   · Tests, Build, Installer lokal
+   · Tag "launchone" auf HEAD verschieben  ─────────────►   Tag zeigt auf den neuen Stand
+   · Exe und Setup hochladen               ─────────────►   Release "launchone" ersetzt die Dateien
+                                                            Link auf der Webseite lädt sofort die neue Version
 ```
 
----
+## 8. Warum es keine CI und keine Versions-Tags gibt
 
-## Zusammenfassung
+Üblich sind Tags wie `launchone-v1.2.0` und eine Pipeline, die bei jedem Tag baut. Hier ist es bewusst einfacher:
 
-Das Monorepo ist für dein Projekt das beste beider Welten:
-* **Entwicklungskomfort:** Ein einziger `git clone`, keine zerstreuten Repositories, sofortiges Testen von `core/`-Änderungen an echten Frontends.
-* **Nutzerkomfort:** Vollkommen isolierte Releases. Wer nur `LaunchOne` möchte, bekommt eine schlanke, unabhängige ZIP-Datei ohne Altlasten der anderen vier Launcher.
+* **Feste Links** sind wichtiger als eine Release-Liste je Version. Die Webseite verweist immer auf die aktuelle Fassung.
+* **Lokal bauen** reicht für einen Entwickler, braucht keine Runner-Konfiguration, und die Tests laufen auf der Maschine, auf der auch die Fenster und Hotkeys echt funktionieren.
+* **Nachteil:** Ältere Versionen sind als Download nicht mehr verfügbar. Wer sie braucht, baut sie aus dem Commit, der in den Release-Notizen steht.
 
-Gesteuert wird diese Brücke ausschließlich über **präfixte Git-Tags** und eine **darauf abgestimmte CI-Konfiguration**.
+Zusammengefasst: **ein fester Tag je Programm, ein lokales Skript und zwei Dateien je Release.**
