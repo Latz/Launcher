@@ -66,6 +66,7 @@ type
     caseSens, atCursor: bool
     outroMs: int
     error: string
+    snapshot: string        # renderConfig beim Laden; Abweichung = ungespeicherte Änderungen
     cfgPath: string
     onSaved: proc()
     onCapture: proc(active: bool)
@@ -151,19 +152,35 @@ proc loadModel() =
   ui.atCursor = c.openAtCursor
   ui.outroMs = c.outroMs
 
-proc save() =
-  var c = Config(hotkey: ui.hotkey, caseSensitive: ui.caseSens,
-                 openAtCursor: ui.atCursor, outroMs: ui.outroMs)
+proc model(): Config =
+  result = Config(hotkey: ui.hotkey, caseSensitive: ui.caseSens,
+                  openAtCursor: ui.atCursor, outroMs: ui.outroMs)
   for b in ui.binds:
     let target = toStr(b.f[2].s).strip
     let lbl = toStr(b.f[1].s).strip
     var nb = b.orig
     (nb.key, nb.label, nb.target, nb.args) = (toStr(b.f[0].s), lbl, target, toStr(b.f[3].s))
     nb.focusOrLaunch = b.focus
-    c.bindings.add nb
+    result.bindings.add nb
+
+proc baseText(): string = (try: readFile(ui.cfgPath) except IOError: "")
+
+proc rendered(): string =
+  ## Stand des Fensters als Text, unabhängig von der Datei (Tray-Hell/Dunkel ändert sie nebenher);
+  ## "" wenn ungültig (z. B. Taste doppelt).
+  try: renderConfig("", model()) except CatchableError: ""
+
+proc tryClose() =
+  ## Schließen; bei ungespeicherten Änderungen erst nachfragen.
+  let cur = rendered()
+  if (cur.len == 0 or cur != ui.snapshot) and
+     not glassConfirm(ui.hwnd, "LaunchOne", tr(mConfirmDiscard), tr(mDiscard), tr(mCancel), danger = true): return
+  DestroyWindow(ui.hwnd)
+
+proc save() =
+  let c = model()
   try:
-    let base = try: readFile(ui.cfgPath) except IOError: ""
-    let text = renderConfig(base, c)
+    let text = renderConfig(baseText(), c)
     saveText(ui.cfgPath, text)
   except CatchableError as e:   # Validierung (deutsche Meldung) oder Schreibfehler: Fenster bleibt offen
     ui.error = e.msg
@@ -436,7 +453,7 @@ proc onMouseDown(p: D2D1_POINT_2F) =
   if z.kind != zHotkey: stopCapture()
   if z.kind != zField: ui.focus = -1
   case z.kind
-  of zClose, zCancel: DestroyWindow(ui.hwnd); return
+  of zClose, zCancel: tryClose(); return
   of zTab: ui.tab = z.idx
   of zSave: save(); return
   of zAdd:
@@ -485,7 +502,7 @@ proc onKey(vk: int): bool =
   let shift = GetKeyState(VK_SHIFT) < 0
   if ctrl and vk == ord('S'): (save(); return true)
   if vk == VK_ESCAPE:
-    if ui.focus >= 0: ui.focus = -1 else: DestroyWindow(ui.hwnd)
+    if ui.focus >= 0: ui.focus = -1 else: tryClose()
     invalidate()
     return true
   if ui.tab != 0 or ui.sel < 0: return false
@@ -529,6 +546,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     BitBlt(dc, 0, 0, ui.pw, ui.ph, ui.memDc, 0, 0, SRCCOPY)   # 32-bit mit Alpha → Acrylic scheint durch
     EndPaint(h, ps.addr)
   of WM_ERASEBKGND: return 1
+  of WM_CLOSE: tryClose()   # Alt+F4, Taskleiste
   of WM_LBUTTONDOWN: onMouseDown(toDip(lp))
   of WM_LBUTTONDBLCLK:
     let z = zoneAt(toDip(lp))
@@ -627,6 +645,7 @@ proc openSettings*(cfgPath: string, onSaved: proc(), onCapture: proc(active: boo
     return
   ui = Ui(cfgPath: cfgPath, onSaved: onSaved, onCapture: onCapture, sel: -1, focus: -1)
   loadModel()
+  ui.snapshot = rendered()
   let inst = GetModuleHandleW(nil)
   var wc: WNDCLASSEXW
   if GetClassInfoExW(inst, "LaunchOneSettings", wc.addr) == 0:

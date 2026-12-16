@@ -1,10 +1,11 @@
 ## LaunchOne – Single-Tile Kinetic Key-Launcher.
 ## M1: Overlay, Per-Monitor-DPI, Tray, Renderloop. M2: config.json, Tastenstart, Trigger-/Shake-Animation, Ghost-Peek.
 ## M3: Icon-Cache, zufällige Animationsmodi, Zuweisen per Drag-and-Drop.
-import std/[os, sequtils, strutils, unicode], winim/lean, winim/inc/[shellapi, objbase]
+import std/[os, sequtils, strutils, times, unicode], winim/lean, winim/inc/[shellapi, objbase]
 import ../../core/dpi_window
 import ../../core/tray
 import ../../core/hooks
+import ../../core/autostart
 from ../../core/theme import isThemeChangeMsg
 from ../../core/hotkey import Hotkey
 from ../../core/state_machine import trimWorkingSet
@@ -28,6 +29,7 @@ const
   IdmExit = 104
   IdmSettings = 105
   IdmLight = 106
+  IdmAutostart = 107
   WM_COPYGLOBALDATA = 0x0049
   DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = HANDLE(-4)
   MDT_EFFECTIVE_DPI = 0'i32
@@ -38,6 +40,7 @@ var
   st: Stage
   cfg: Config
   cfgPath: string
+  cfgTime: Time                 # Änderungszeit beim letzten Laden; weicht sie ab, lädt safeShow neu
   hwnd: HWND
   trayIcon: Tray
   visible: bool
@@ -67,6 +70,7 @@ proc hideOverlay()
 proc reloadConfig(initial: bool, quiet = false) =
   ## Bei Fehlern bleibt die bisherige Konfiguration aktiv (beim Start: eingebaute Defaults).
   if st.busy: hideOverlay()   # Rest des Makros noch mit der alten Belegung starten; die Kachel zeichnet gleich freigegebene Icons
+  cfgTime = (try: getLastModificationTime(cfgPath) except OSError: Time())   # auch bei Fehler: sonst meldet jeder Hotkey erneut
   try:
     cfg = loadConfig(cfgPath)
     if not initial and not quiet: balloon(AppName, tr(mConfigLoaded, cfg.bindings.len), warn = false)
@@ -153,6 +157,8 @@ proc showOverlay() =
   visible = true
 
 proc safeShow() =
+  # Von Hand bearbeitete config.json übernehmen, ohne Dateiwächter (Leerlauf bleibt bei 0 % CPU).
+  if (try: getLastModificationTime(cfgPath) != cfgTime except OSError: false): reloadConfig(initial = false, quiet = true)
   try: showOverlay()
   except CatchableError as e: balloon(AppName, tr(mShowFailed, e.msg))
 
@@ -284,6 +290,7 @@ proc showTrayMenu() =
   AppendMenuW(m, MF_STRING, IdmOpen, +$tr(mMenuOpenConfig))
   AppendMenuW(m, MF_STRING, IdmReload, +$tr(mMenuReload))
   AppendMenuW(m, UINT(MF_STRING or (if dark: 0 else: MF_CHECKED)), IdmLight, +$tr(mMenuLight))
+  AppendMenuW(m, UINT(MF_STRING or (if isAutostart(AppName): MF_CHECKED else: 0)), IdmAutostart, +$tr(mMenuAutostart))
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmExit, +$tr(mMenuExit))
   var pt: POINT
@@ -297,6 +304,8 @@ proc showTrayMenu() =
   of IdmOpen: launch(hwnd, cfgPath, "", false, TagConfig)
   of IdmReload: reloadConfig(initial = false)
   of IdmLight: discard saveAndReload(proc(old: string): string = withTheme(old, if dark: tmLight else: tmDark))
+  of IdmAutostart:
+    if not setAutostart(AppName, not isAutostart(AppName)): balloon(AppName, tr(mAutostartFailed))
   of IdmExit: DestroyWindow(hwnd)
   else: discard
 

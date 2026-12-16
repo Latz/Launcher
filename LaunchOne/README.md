@@ -31,8 +31,8 @@ nichts zu tippen.
 2. Starten. Ein Symbol erscheint im Infobereich der Taskleiste.
 3. `Alt + Leertaste` drücken, dann `?` für die Belegung.
 
-Voraussetzung: Windows 10 oder 11. Für den Start mit Windows legst du eine Verknüpfung in
-`shell:startup` an.
+Voraussetzung: Windows 10 oder 11. Für den Start mit Windows: Rechtsklick aufs Tray-Icon →
+„Mit Windows starten“.
 
 ## Bedienung
 

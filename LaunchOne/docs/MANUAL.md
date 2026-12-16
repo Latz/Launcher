@@ -106,8 +106,9 @@ Hier kannst du alles bearbeiten, auch Argumente, Ordner und Web-Adressen.
 
 ### c) Direkt in der Datei
 
-Wähle im Tray-Menü „Konfiguration öffnen“, bearbeite die Datei und speichere sie. Wähle danach im
-Tray-Menü „Konfiguration neu laden“. Das Format ist unter
+Wähle im Tray-Menü „Konfiguration öffnen“, bearbeite die Datei und speichere sie. Beim nächsten
+Öffnen der Kachel lädt LaunchOne die Änderung von selbst; „Konfiguration neu laden“ im Tray-Menü
+geht auch. Das Format ist unter
 [Die Konfigurationsdatei](#8-die-konfigurationsdatei) beschrieben.
 
 ### Was kann eine Taste starten?
@@ -162,8 +163,8 @@ Du öffnest es mit einem Doppelklick auf das Tray-Icon oder über Rechtsklick �
 
 <p align="center"><img src="images/settings-general-light.png" width="600" alt="Tab Allgemein im Einstellungsfenster, heller Modus"></p>
 
-**Speichern** übernimmt alles sofort. **Abbrechen** oder das Schließen des Fensters verwirft die
-Änderungen ohne Rückfrage. Ist eine Eingabe ungültig, etwa eine doppelt belegte Taste oder ein
+**Speichern** übernimmt alles sofort. **Abbrechen**, `Esc` oder das Schließen des Fensters verwirft die
+Änderungen; gibt es ungespeicherte, fragt LaunchOne vorher nach. Ist eine Eingabe ungültig, etwa eine doppelt belegte Taste oder ein
 fehlendes Ziel, zeigt das Fenster eine Meldung und bleibt offen.
 
 ## 6. Das Tray-Icon
@@ -306,11 +307,10 @@ Die Animationen kosten kaum Leistung. Solange die Kachel geschlossen ist, brauch
 
 ## 10. Mit Windows starten
 
-LaunchOne trägt sich nicht selbst in den Autostart ein. So geht es von Hand:
-
-1. Drücke `Win + R`, gib `shell:startup` ein und drücke Enter.
-2. Ziehe `launchone.exe` mit **gedrückter Alt-Taste** in den geöffneten Ordner. Das legt eine
-   Verknüpfung an.
+Rechtsklick auf das Tray-Icon → „Mit Windows starten“. Ein Häkchen zeigt, dass der Autostart aktiv
+ist; ein zweiter Klick schaltet ihn ab. LaunchOne trägt dazu den Pfad der Exe unter
+`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` ein. Hast du die Exe
+verschoben, ist das Häkchen weg: einmal klicken trägt den neuen Pfad ein.
 
 LaunchOne läuft immer nur einmal. Ein zweiter Start beendet sich sofort.
 
@@ -327,7 +327,7 @@ Programme ohne vollen Pfad müssen im Windows-Suchpfad liegen.
 
 **„config.json fehlerhaft“**
 Die Sprechblase nennt die Ursache, etwa eine doppelte Taste, ein fehlendes `target` oder einen
-JSON-Syntaxfehler. Korrigiere die Datei und wähle „Konfiguration neu laden“. Speichern im
+JSON-Syntaxfehler. Korrigiere die Datei; beim nächsten Öffnen der Kachel wird sie neu geladen. Speichern im
 Einstellungsfenster überschreibt eine fehlerhafte Datei mit einer gültigen.
 
 **`focus_or_launch` startet trotzdem immer neu.**
@@ -351,9 +351,9 @@ Ab etwa 48 Belegungen werden die Zeilen klein.
 
 ## 12. Deinstallieren
 
-1. Rechtsklick auf das Tray-Icon → „Beenden“.
-2. `launchone.exe` löschen, außerdem die Verknüpfung im Autostart, falls angelegt.
+1. Rechtsklick auf das Tray-Icon → „Mit Windows starten“ abschalten, falls aktiv, dann „Beenden“.
+2. `launchone.exe` löschen.
 3. Optional die Einstellungen löschen: den Ordner `%APPDATA%\KineticLauncher` bzw. die
    `config.json` neben der Exe.
 
-LaunchOne schreibt nichts in die Registry.
+In die Registry schreibt LaunchOne nur den Autostart-Eintrag, und nur wenn du ihn einschaltest.

@@ -9,7 +9,7 @@ type
     mHint, mPromptKey, mEscCancel, mNoBindings
     # Tray & Meldungen
     mKeyTaken, mKeyReserved, mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
-    mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuLight, mMenuExit
+    mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuLight, mMenuAutostart, mMenuExit, mAutostartFailed
     # config.json-Prüfung
     mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrNotObject, mErrTheme, mErrBindingsObj,
     mErrKeyLen, mErrKeyDup, mErrNoTarget, mErrType, mErrNoSteps, mErrStepTarget
@@ -20,7 +20,7 @@ type
     mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs
     mUnnamed, mMacroInfo, mFocusOrLaunch, mNewKey, mNoSelection, mBrowse, mDeleteKey, mConfirmDelete, mDelete
     mHotkeyLabel, mPressCombo, mClickToChange
-    mCaseSens, mAtCursor, mOutro, mCancel, mSave, mFilterPrograms, mFilterAll
+    mCaseSens, mAtCursor, mOutro, mCancel, mSave, mConfirmDiscard, mDiscard, mFilterPrograms, mFilterAll
     mConfigBroken, mBadHotkeyKey, mNeedModifier, mKeySpace, mKeyCtrl, mKeyShift
 
 const T: array[Txt, array[Lang, string]] = [
@@ -46,7 +46,9 @@ const T: array[Txt, array[Lang, string]] = [
   mMenuOpenConfig: ["Open configuration file", "Konfiguration öffnen"],
   mMenuReload: ["Reload configuration", "Konfiguration neu laden"],
   mMenuLight: ["Light mode", "Heller Modus"],
+  mMenuAutostart: ["Start with Windows", "Mit Windows starten"],
   mMenuExit: ["Exit", "Beenden"],
+  mAutostartFailed: ["Could not change the autostart entry.", "Autostart-Eintrag konnte nicht geändert werden."],
 
   mErrModifier: ["Unknown modifier in hotkey: $1", "Unbekannter Modifier im Hotkey: $1"],
   mErrHotkeyKey: ["Unknown key in hotkey: $1", "Unbekannte Taste im Hotkey: $1"],
@@ -90,6 +92,8 @@ const T: array[Txt, array[Lang, string]] = [
   mOutro: ["Fade-out after launch: $1 ms", "Ausklingdauer nach dem Start: $1 ms"],
   mCancel: ["Cancel", "Abbrechen"],
   mSave: ["Save", "Speichern"],
+  mConfirmDiscard: ["Discard unsaved changes?", "Ungespeicherte Änderungen verwerfen?"],
+  mDiscard: ["Discard", "Verwerfen"],
   mFilterPrograms: ["Programs and shortcuts", "Programme und Verknüpfungen"],
   mFilterAll: ["All files", "Alle Dateien"],
   mConfigBroken: ["config.json is invalid ($1). Saving will overwrite it.", "config.json fehlerhaft ($1). Speichern überschreibt sie."],
