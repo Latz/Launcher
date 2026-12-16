@@ -11,7 +11,6 @@ from ../../core/hotkey import Hotkey
 from ../../core/state_machine import trimWorkingSet
 import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
 
-{.link: currentSourcePath().parentDir() / ".." / "res" / "launchone.res".}   # App-Icon (ID 1), neu bauen: nimble icon
 
 const
   AppName = "LaunchOne"

@@ -47,6 +47,8 @@ try {
   }
   if (-not $version) { throw 'Keine Version gefunden.' }
   Set-Location $PSScriptRoot
+  $inExe = (Get-Item $exe).VersionInfo.ProductVersion
+  if ($inExe -ne $version) { throw "Version in der Exe ($inExe) passt nicht zu $version" }
   git grep -qF ($mutex -replace '^Local\\') -- "$Program/src"; Assert-Ok "Mutex $mutex im Quellcode"
   & $iscc /Q "/DProgram=$Program" "/DVersion=$version" "/DMutex=$mutex" "/DAutostart=$(if ($Program -eq 'LaunchGrid') { 0 } else { 1 })" installer.iss; Assert-Ok 'Inno Setup'
 

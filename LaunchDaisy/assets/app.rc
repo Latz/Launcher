@@ -3,3 +3,8 @@
 #define IDI_APP_ICON 1
 
 IDI_APP_ICON ICON "app.ico"
+
+#define PRODUCT "LaunchDaisy"
+#define EXE_NAME "launchdaisy.exe"
+#define DESC "LaunchDaisy - Mouse Wheel Ring Launcher"
+#include "versioninfo.rc"

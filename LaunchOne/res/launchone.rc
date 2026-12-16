@@ -1,1 +1,6 @@
 1 ICON "launchone.ico"
+
+#define PRODUCT "LaunchOne"
+#define EXE_NAME "launchone.exe"
+#define DESC "LaunchOne - Single-Tile Key Launcher"
+#include "versioninfo.rc"

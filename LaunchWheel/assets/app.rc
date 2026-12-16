@@ -3,3 +3,8 @@
 #define IDI_APP_ICON 1
 
 IDI_APP_ICON ICON "app.ico"
+
+#define PRODUCT "LaunchWheel"
+#define EXE_NAME "launchwheel.exe"
+#define DESC "LaunchWheel - Vertical Side Wheel Launcher"
+#include "versioninfo.rc"

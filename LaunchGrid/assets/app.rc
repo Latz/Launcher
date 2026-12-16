@@ -3,3 +3,8 @@
 #define IDI_APP_ICON 1
 
 IDI_APP_ICON ICON "app.ico"
+
+#define PRODUCT "LaunchGrid"
+#define EXE_NAME "launchgrid.exe"
+#define DESC "LaunchGrid - Spatial App Launcher"
+#include "versioninfo.rc"

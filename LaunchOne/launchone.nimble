@@ -16,6 +16,5 @@ task test, "Tests ausführen":
   exec "nim r --hints:off tests/test_focus.nim"
   exec "nim r --hints:off tests/test_render.nim"
 
-task icon, "App-Icon neu erzeugen (braucht Python + Pillow, windres)":
+task icon, "App-Icon neu erzeugen (braucht Python + Pillow; die .res entsteht beim Bauen)":
   exec "python tools/make_icon.py"
-  exec "windres res/launchone.rc -O coff -o res/launchone.res"

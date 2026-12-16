@@ -3,3 +3,8 @@
 #define IDI_APP_ICON 1
 
 IDI_APP_ICON ICON "app.ico"
+
+#define PRODUCT "LaunchGate"
+#define EXE_NAME "LaunchGate.exe"
+#define DESC "LaunchGate - Four-Way Cross Launcher"
+#include "versioninfo.rc"
