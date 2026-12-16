@@ -1,9 +1,10 @@
-# Builds assets/app.ico from the SVGs:
+# Builds assets/app.ico from the SVGs (other launcher: build-icons.ps1 -Assets LaunchGrid\assets):
 #   tray-icon.svg -> 16, 24 px   (simplified shape for the notification area)
 #   app-icon.svg  -> 32, 48, 64, 256 px
 # Uses ImageMagick (magick), else Inkscape + icotool, else headless Microsoft Edge.
+param([string]$Assets = (Join-Path $PSScriptRoot "..\assets"))
 $ErrorActionPreference = "Stop"
-$assets = Join-Path $PSScriptRoot "..\assets" | Resolve-Path
+$assets = (Resolve-Path $Assets).Path
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("ld-icons-" + [guid]::NewGuid())
 New-Item -ItemType Directory $tmp | Out-Null
 

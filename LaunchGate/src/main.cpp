@@ -611,20 +611,6 @@ static void onKey(WPARAM vk) {
 static const UINT WM_TRAY = WM_APP + 1;
 static UINT wmTaskbar;
 static HICON trayIcon;
-static HICON makeTrayIcon() {  // 32x32: dunkle Scheibe, blauer Ring, weisses Kreuz
-  const int S = 32; uint32_t px[S * S];
-  for (int y = 0; y < S; y++) for (int x = 0; x < S; x++) {
-    const float dx = x + .5f - S / 2, dy = y + .5f - S / 2, r = std::sqrt(dx * dx + dy * dy);
-    uint32_t c = 0;
-    if (r <= 15) c = r > 12.5f ? 0xFF6FA8FF : 0xFF0B1220;
-    if (r <= 12.5f && ((std::fabs(dx) < 2 && std::fabs(dy) < 9) || (std::fabs(dy) < 2 && std::fabs(dx) < 9))) c = 0xFFFFFFFF;
-    px[y * S + x] = c;
-  }
-  ICONINFO ii{TRUE, 0, 0, CreateBitmap(S, S, 1, 1, nullptr), CreateBitmap(S, S, 1, 32, px)};
-  HICON h = CreateIconIndirect(&ii);
-  DeleteObject(ii.hbmMask); DeleteObject(ii.hbmColor);
-  return h;
-}
 static void addTray() {
   NOTIFYICONDATAW n{sizeof n}; n.hWnd = hwnd; n.uID = 1; n.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
   n.uCallbackMessage = WM_TRAY; n.hIcon = trayIcon; wcscpy(n.szTip, L"LaunchGate");
@@ -707,7 +693,8 @@ int WINAPI WinMain(HINSTANCE hi, HINSTANCE, LPSTR, int) {
   RegisterClassW(&wc);
   hwnd = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED, wc.lpszClassName, L"LaunchGate",
                          WS_POPUP, 0, 0, (int)(W * K), (int)(H * K), nullptr, nullptr, hi, nullptr);
-  trayIcon = makeTrayIcon(); wmTaskbar = RegisterWindowMessageW(L"TaskbarCreated"); addTray();
+  trayIcon = (HICON)LoadImageW(hi, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0);
+  wmTaskbar = RegisterWindowMessageW(L"TaskbarCreated"); addTray();
   if (!regHotkey()) {
     MessageBoxW(nullptr, L"Hotkey konnte nicht registriert werden (belegt?). Siehe config.json.", L"LaunchGate", MB_ICONERROR);
     return 1;

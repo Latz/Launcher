@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- LaunchGrid: tray, 3x3 tiles. Dark outline for light taskbars. -->
+  <rect x="2" y="2" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+  <rect x="12" y="2" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+  <rect x="22" y="2" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+  <rect x="2" y="12" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+  <rect x="12" y="12" width="8" height="8" rx="2" fill="#3DD6F5" stroke="#181C24" stroke-width="1"/>
+  <rect x="22" y="12" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+  <rect x="2" y="22" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+  <rect x="12" y="22" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+  <rect x="22" y="22" width="8" height="8" rx="2" fill="#D8DEE9" stroke="#181C24" stroke-width="1"/>
+</svg>

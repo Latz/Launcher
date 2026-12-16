@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- LaunchWheel: tiles on a vertical arc bulging right, centre tile in focus. -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232834"/>
+      <stop offset="1" stop-color="#14171F"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#base)" stroke="#323949" stroke-width="2"/>
+  <rect x="71" y="19" width="26" height="26" rx="7" fill="#7C879C"/>
+  <rect x="94" y="50" width="40" height="40" rx="10" fill="#D8DEE9"/>
+  <rect x="109" y="95" width="66" height="66" rx="17" fill="#FF8A4C"/>
+  <rect x="94" y="166" width="40" height="40" rx="10" fill="#D8DEE9"/>
+  <rect x="71" y="211" width="26" height="26" rx="7" fill="#7C879C"/>
+</svg>

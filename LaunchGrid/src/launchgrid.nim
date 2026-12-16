@@ -693,20 +693,6 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   else: return DefWindowProcW(h, msg, wp, lp)
   0
 
-proc makeAppIcon(): HICON =
-  ## 32x32-Icon zur Laufzeit: 3x3-Kachelraster, Mitte in Cyan (spart eine Resource-Datei).
-  const N = 32
-  var px: array[N * N, uint32]
-  for y in 0 ..< N:
-    for x in 0 ..< N:
-      let (cx, cy, ix, iy) = (x div 11, y div 11, x mod 11, y mod 11)
-      if cx > 2 or cy > 2 or ix > 8 or iy > 8: continue
-      if ix in [0, 8] and iy in [0, 8]: continue   # Ecken abrunden
-      px[y * N + x] = if cx == 1 and cy == 1: 0xFF3DD6F5'u32 else: 0xFFB8C4D9'u32
-  var ii = ICONINFO(fIcon: TRUE, hbmColor: CreateBitmap(N, N, 1, 32, addr px[0]), hbmMask: CreateBitmap(N, N, 1, 1, nil))
-  result = CreateIconIndirect(addr ii)
-  DeleteObject(ii.hbmColor); DeleteObject(ii.hbmMask)
-
 proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   if trayIcon.onTaskbarCreated(msg): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
   try: wndProcImpl(h, msg, wp, lp)
@@ -740,7 +726,7 @@ proc main() =
   discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: auch von höher privilegierten Prozessen (Explorer als Admin)
   discard msgFilter(hwnd, 0x49, 1, nil)              # WM_COPYGLOBALDATA
   applyConfig()
-  trayIcon = initTray(hwnd, WmTray, "LaunchGrid", makeAppIcon())
+  trayIcon = initTray(hwnd, WmTray, "LaunchGrid", appIcon())
   trayIcon.add()
   SetTimer(hwnd, 5, 300_000, nil)
   reportMissing()

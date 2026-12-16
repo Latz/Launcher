@@ -154,21 +154,6 @@ proc reload() =
   applyConfig(c)
   if not registerHotkey(): warn("Hotkey " & cfg.hotkey & " ist bereits belegt.")
 
-proc makeTrayIcon(): HICON =
-  ## 32×32-Gänseblümchen (weiße Blätter, gelbe Mitte), zur Laufzeit erzeugt – keine Ressourcendatei nötig.
-  var bits: array[32 * 32, uint32]
-  for y in 0 ..< 32:
-    for x in 0 ..< 32:
-      let (dx, dy) = (x.float - 15.5, y.float - 15.5)
-      let r = sqrt(dx * dx + dy * dy)
-      if r < 5.5: bits[y * 32 + x] = 0xFFF2BF40'u32
-      elif r < 15 and cos(8 * arctan2(dy, dx)) > -0.1 + (r - 6) * 0.04: bits[y * 32 + x] = 0xFFFFFFFF'u32
-  var ii = ICONINFO(fIcon: TRUE, hbmColor: CreateBitmap(32, 32, 1, 32, bits[0].addr),
-                    hbmMask: CreateBitmap(32, 32, 1, 1, nil))
-  result = CreateIconIndirect(ii.addr)
-  DeleteObject(ii.hbmColor)
-  DeleteObject(ii.hbmMask)
-
 proc trayMenu() =
   case showMenu(hwnd, [(CmdReload, "Konfiguration neu laden"), (CmdOpen, "Konfiguration öffnen"),
                        (0, ""), (CmdExit, "Beenden")])
@@ -245,7 +230,7 @@ proc main() =
   if not registerHotkey():
     MessageBoxW(0, +$("Hotkey " & cfg.hotkey & " ist bereits belegt (läuft LaunchWheel schon?)."), +$"LaunchWheel", MB_ICONERROR)
     return
-  trayIcon = initTray(hwnd, WmTray, "LaunchWheel", makeTrayIcon())
+  trayIcon = initTray(hwnd, WmTray, "LaunchWheel", appIcon())
   trayIcon.add()
   trimWorkingSet()
   var m: MSG

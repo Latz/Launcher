@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- LaunchGate: dark disc, blue ring, white cross (four directions). -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232834"/>
+      <stop offset="1" stop-color="#14171F"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#base)" stroke="#323949" stroke-width="2"/>
+  <circle cx="128" cy="128" r="82" fill="#0B1220" stroke="#6FA8FF" stroke-width="16"/>
+  <path d="M128 86V170M86 128H170" stroke="#FFFFFF" stroke-width="20" stroke-linecap="round"/>
+</svg>
