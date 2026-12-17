@@ -183,6 +183,12 @@ suite "config":
     c.theme = tmSystem                     # Einstellungsfenster kennt das Feld nicht
     check parseConfig(renderConfig(base, c)).theme == tmDark
 
+  test "skin: Standard, withSkin schreibt, renderConfig behält ihn":
+    check parseConfig("{}").skin == "2044" and parseConfig(defaultJson()).skin == "2044"
+    let base = withSkin(defaultJson(), "Mein Skin")
+    check parseConfig(base).skin == "Mein Skin"
+    check parseConfig(renderConfig(base, parseConfig("{}"))).skin == "Mein Skin"
+
   test "altes \"animation\" wird ignoriert und beim Speichern entfernt":
     let base = """{"animation": "lissajous"}"""
     let c = parseConfig(base)

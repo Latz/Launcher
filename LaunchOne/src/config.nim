@@ -1,6 +1,7 @@
 ## config.json: Laden, Defaults, Hotkey-Parser und Tastensuche. Ohne Win32 → testbar.
 import std/[json, os, strutils, unicode]
 import i18n
+from skin import DefaultSkin
 import ../../core/config_util
 import ../../core/hotkey as hkcore
 
@@ -20,6 +21,7 @@ type
     hotkey*: string
     hotMods*, hotVk*: uint32
     theme*: ThemeMode     # nur über withTheme geschrieben, renderConfig lässt den Wert in Ruhe
+    skin*: string         # ebenso, über withSkin
     caseSensitive*, openAtCursor*: bool
     outroMs*: int
     bindings*: seq[Binding]
@@ -35,6 +37,7 @@ proc defaultJson*(): string =
   """{
   "hotkey": "Alt+Space",
   "theme": "system",
+  "skin": "2044",
   "case_sensitive": false,
   "open_at_cursor": false,
   "outro_duration_ms": 180,
@@ -87,6 +90,7 @@ proc parseConfig*(text: string): Config =
   let th = j{"theme"}.getStr("system")
   try: result.theme = parseEnum[ThemeMode](th)
   except ValueError: raise newException(ValueError, tr(mErrTheme, th))
+  result.skin = j{"skin"}.getStr(DefaultSkin)
   result.caseSensitive = j{"case_sensitive"}.getBool(false)
   result.openAtCursor = j{"open_at_cursor"}.getBool(false)
   result.outroMs = clamp(j{"outro_duration_ms"}.getInt(180), 60, 2000)
@@ -153,6 +157,12 @@ proc withTheme*(text: string, m: ThemeMode): string =
   ## config.json-Text mit neuem "theme" (übrige Einträge bleiben erhalten).
   let j = parseJson(text)
   j["theme"] = %($m)
+  result = j.pretty & "\n"
+  discard parseConfig(result)
+
+proc withSkin*(text, name: string): string =
+  let j = parseJson(text)
+  j["skin"] = %name
   result = j.pretty & "\n"
   discard parseConfig(result)
 

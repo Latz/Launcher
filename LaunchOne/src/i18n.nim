@@ -6,10 +6,11 @@ type
   Lang* = enum en, de
   Txt* = enum
     # Kachel
-    mHint, mPromptKey, mEscCancel, mNoBindings
+    mHint, mPromptKey, mEscCancel, mNoBindings, mFooter, mAllKeys, mMoreKeys
     # Tray & Meldungen
     mKeyTaken, mKeyReserved, mHotkeyTaken, mConfigLoaded, mConfigInvalid, mShowFailed, mConfigNotSaved, mDropOnlyExe, mLaunchFailed, mFailed
     mMenuSettings, mMenuOpenConfig, mMenuReload, mMenuLight, mMenuAutostart, mMenuExit, mAutostartFailed
+    mMenuSkin, mMenuSkinDir, mSkinInvalid, mErrSkinField, mErrSkinMissing, mNewSkin
     # config.json-Prüfung
     mErrModifier, mErrHotkeyKey, mErrNoModifier, mErrNotObject, mErrTheme, mErrBindingsObj,
     mErrKeyLen, mErrKeyDup, mErrNoTarget, mErrType, mErrNoSteps, mErrStepTarget
@@ -28,6 +29,9 @@ const T: array[Txt, array[Lang, string]] = [
   mPromptKey: ["Press the desired key …", "Gewünschte Taste drücken …"],
   mEscCancel: ["Esc = cancel", "Esc = Abbrechen"],
   mNoBindings: ["No keys assigned", "Keine Tasten belegt"],
+  mFooter: ["SHIFT + KEY = KEEP OPEN  //  CTRL + KEY = ADMIN", "UMSCHALT + TASTE = OFFEN HALTEN  //  STRG + TASTE = ADMIN"],
+  mAllKeys: ["Overview", "Belegung"],
+  mMoreKeys: ["+$1 more", "+$1 weitere"],
 
   mKeyTaken: ["Key \"$1\" is already assigned to \"$2\".\nPress a different key or Esc to cancel.",
               "Die Taste „$1“ ist bereits mit „$2“ belegt.\nBitte eine andere Taste drücken oder mit Esc abbrechen."],
@@ -49,6 +53,12 @@ const T: array[Txt, array[Lang, string]] = [
   mMenuAutostart: ["Start with Windows", "Mit Windows starten"],
   mMenuExit: ["Exit", "Beenden"],
   mAutostartFailed: ["Could not change the autostart entry.", "Autostart-Eintrag konnte nicht geändert werden."],
+  mMenuSkin: ["Skin", "Skin"],
+  mMenuSkinDir: ["Open skin folder", "Skin-Ordner öffnen"],
+  mSkinInvalid: ["Skin \"$1\" could not be loaded", "Skin „$1“ konnte nicht geladen werden"],
+  mErrSkinField: ["Invalid value for \"$1\"", "Ungültiger Wert für \"$1\""],
+  mErrSkinMissing: ["There is no skin with this name.", "Es gibt keinen Skin mit diesem Namen."],
+  mNewSkin: ["My Skin", "Mein Skin"],
 
   mErrModifier: ["Unknown modifier in hotkey: $1", "Unbekannter Modifier im Hotkey: $1"],
   mErrHotkeyKey: ["Unknown key in hotkey: $1", "Unbekannte Taste im Hotkey: $1"],

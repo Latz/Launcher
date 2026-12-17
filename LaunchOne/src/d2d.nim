@@ -41,6 +41,15 @@ type
     vtbl: Vtbl
   ID2D1SolidColorBrush* = object
     vtbl: Vtbl
+  ID2D1GradientBrush* = object
+    vtbl: Vtbl
+  ID2D1PathGeometry* = object
+    vtbl: Vtbl
+  ID2D1Unknown = object      # Hilfsobjekte, die nur beim Anlegen gebraucht werden (Sink, Farbstopps)
+    vtbl: Vtbl
+  GradientStop* = object
+    pos*: float32
+    color*: D2D1_COLOR_F
   ID2D1Bitmap* = object
     vtbl: Vtbl
   IDWriteTextLayout* = object
@@ -118,12 +127,53 @@ proc createTextFormat*(f: ptr IDWriteFactory, family: string, sizeDip: float32, 
     var trim = DWRITE_TRIMMING(granularity: DWRITE_TRIMMING_GRANULARITY_CHARACTER)
     discard vt(result, 9, proc(this: pointer, t: ptr DWRITE_TRIMMING, sign: pointer): HRESULT {.stdcall.})(result, trim.addr, nil)
 
+proc alignRight*(fmt: ptr IDWriteTextFormat) =
+  discard vt(fmt, 3, proc(this: pointer, a: uint32): HRESULT {.stdcall.})(fmt, 1)   # DWRITE_TEXT_ALIGNMENT_TRAILING
+
+proc createPolygon*(f: ptr ID2D1Factory, pts: openArray[D2D1_POINT_2F]): ptr ID2D1PathGeometry =
+  ## Geschlossener, gefüllter Linienzug.
+  check vt(f, 10, proc(this: pointer, o: ptr ptr ID2D1PathGeometry): HRESULT {.stdcall.})(f, result.addr), "CreatePathGeometry"
+  var sink: ptr ID2D1Unknown
+  check vt(result, 17, proc(this: pointer, o: ptr ptr ID2D1Unknown): HRESULT {.stdcall.})(result, sink.addr), "PathGeometry.Open"
+  defer: release(sink)
+  vt(sink, 5, proc(this: pointer, p: D2D1_POINT_2F, begin: uint32) {.stdcall.})(sink, pts[0], 0)
+  vt(sink, 6, proc(this: pointer, p: ptr D2D1_POINT_2F, n: uint32) {.stdcall.})(sink, pts[1].unsafeAddr, uint32(pts.len - 1))
+  vt(sink, 8, proc(this: pointer, how: uint32) {.stdcall.})(sink, 1)   # geschlossen
+  check vt(sink, 9, proc(this: pointer): HRESULT {.stdcall.})(sink), "GeometrySink.Close"
+
 # --- Render Target ------------------------------------------------------------
 
 proc createSolidBrush*(rt: ptr ID2D1DCRenderTarget): ptr ID2D1SolidColorBrush =
   var c = D2D1_COLOR_F(a: 1)
   check vt(rt, 8, proc(this: pointer, c: ptr D2D1_COLOR_F, props: pointer, o: ptr ptr ID2D1SolidColorBrush): HRESULT {.stdcall.})(
     rt, c.addr, nil, result.addr), "CreateSolidColorBrush"
+
+proc createStops(rt: ptr ID2D1DCRenderTarget, stops: openArray[GradientStop]): ptr ID2D1Unknown =
+  check vt(rt, 9, proc(this: pointer, s: ptr GradientStop, n, gamma, extend: uint32, o: ptr ptr ID2D1Unknown): HRESULT {.stdcall.})(
+    rt, stops[0].unsafeAddr, stops.len.uint32, 0, 0, result.addr), "CreateGradientStopCollection"
+
+proc createLinearGradient*(rt: ptr ID2D1DCRenderTarget, a, b: D2D1_POINT_2F, stops: openArray[GradientStop]): ptr ID2D1GradientBrush =
+  var sc = createStops(rt, stops)
+  defer: release(sc)
+  var props = [a, b]
+  check vt(rt, 10, proc(this, props, bp, stops: pointer, o: ptr ptr ID2D1GradientBrush): HRESULT {.stdcall.})(
+    rt, props.addr, nil, sc, result.addr), "CreateLinearGradientBrush"
+
+proc createRadialGradient*(rt: ptr ID2D1DCRenderTarget, center: D2D1_POINT_2F, r: float32, stops: openArray[GradientStop]): ptr ID2D1GradientBrush =
+  var sc = createStops(rt, stops)
+  defer: release(sc)
+  var props = [center.x, center.y, 0'f32, 0'f32, r, r]   # Mitte, Versatz, Radien
+  check vt(rt, 11, proc(this, props, bp, stops: pointer, o: ptr ptr ID2D1GradientBrush): HRESULT {.stdcall.})(
+    rt, props.addr, nil, sc, result.addr), "CreateRadialGradientBrush"
+
+proc setOpacity*(b: ptr ID2D1GradientBrush, o: float32) =
+  vt(b, 4, proc(this: pointer, o: float32) {.stdcall.})(b, o)
+
+proc drawGeometry*(rt: ptr ID2D1DCRenderTarget, g: ptr ID2D1PathGeometry, b: pointer, w: float32) =
+  vt(rt, 22, proc(this, g, b: pointer, w: float32, s: pointer) {.stdcall.})(rt, g, b, w, nil)
+
+proc fillGeometry*(rt: ptr ID2D1DCRenderTarget, g: ptr ID2D1PathGeometry, b: pointer) =
+  vt(rt, 23, proc(this, g, b, o: pointer) {.stdcall.})(rt, g, b, nil)
 
 proc bindDC*(rt: ptr ID2D1DCRenderTarget, dc: HDC, w, h: int32) =
   var r = RECT(left: 0, top: 0, right: w, bottom: h)
@@ -154,7 +204,7 @@ proc drawRoundedRect*(rt: ptr ID2D1DCRenderTarget, r: D2D1_ROUNDED_RECT, b: ptr 
   var r = r
   vt(rt, 18, proc(this: pointer, r: ptr D2D1_ROUNDED_RECT, b: pointer, w: float32, s: pointer) {.stdcall.})(rt, r.addr, b, w, nil)
 
-proc fillEllipse*(rt: ptr ID2D1DCRenderTarget, e: D2D1_ELLIPSE, b: ptr ID2D1SolidColorBrush) =
+proc fillEllipse*(rt: ptr ID2D1DCRenderTarget, e: D2D1_ELLIPSE, b: pointer) =
   var e = e
   vt(rt, 21, proc(this: pointer, e: ptr D2D1_ELLIPSE, b: pointer) {.stdcall.})(rt, e.addr, b)
 

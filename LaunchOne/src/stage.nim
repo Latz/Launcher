@@ -1,16 +1,15 @@
-## Kinetic Stage: Animations-Zustand + Zeichnen der Kachel.
+## Kinetic Stage: Animations-Zustand + Zeichnen des HUD: Kachel, Karten der Belegungen auf zwei Lichtbögen.
 ## Rendert per ID2D1DCRenderTarget in eine 32-bit-DIB und gibt sie mit UpdateLayeredWindow aus
 ## (HwndRenderTarget kann kein Per-Pixel-Alpha für runde Ecken / Fade).
 import std/[math, random, sequtils], winim/lean
-import d2d, anim, config, i18n, theme
+import d2d, anim, i18n, skin, theme
 
 const
-  TileDip* = 240        # Zeichenraster: alle Maße unten beziehen sich auf eine 240er-Kachel
-  TilePx = 200          # tatsächliche Kachelgröße bei 96 dpi; das Raster wird darauf skaliert
+  TileDip* = 240        # Zeichenraster der Kachel: alle Maße in Kachelkoordinaten beziehen sich darauf
+  MaxCards = 10         # einschließlich „?“; was nicht passt, zeigt die Übersicht
   IconDip* = 48
-  RadiusDip = 20'f32
-  BorderDip = 1.5'f32
   FadeInSec = 0.09
+  DismissSec = 0.2
   InvalidSec = 0.18
   KeepOpenHoldSec = 0.35   # nach Umschalt+Taste: Feedback kurz stehen lassen, dann zurück zu idle
   Center = TileDip / 2
@@ -19,22 +18,25 @@ const
   BurstDots = 30
 
 type
-  StageState* = enum idle, triggerLaunch, triggerInvalid, peek, closing, assign, macroSeq
+  StageState* = enum idle, triggerLaunch, triggerInvalid, peek, closing, assign, macroSeq, dismissing
   AnimMode* = enum   # bei jedem Öffnen zufällig
     ripple, lissajous, particles, orbit, vortex, bars, polygon,
     waves, grid, sunflower, radar, pulse, helix, rays, rose, arcs, tunnel,
     stars, clock, pendulums, snow, spiro, honeycomb, bounce, infinity, cube, blob
-  PeekItem* = tuple[key, label: string]
+  PeekItem* = tuple[key, label: string, icon: ptr ID2D1Bitmap]   # Icon gehört dem Aufrufer
   Stage* = object
     state*: StageState
     mode*: AnimMode
     dpi*: int
-    px*: int32              # Kachelgröße in physischen Pixeln
+    pxW*, pxH*: int32       # Fenstergröße in physischen Pixeln
+    hudW, hudH, hudX, hudY: float   # Fenstergröße und Kachelmitte in DIP, folgt aus dem Skin
+    hotkey*: string         # Anzeige auf der Kachel
     outroSec*: float
     peekItems*: seq[PeekItem]
     t: float                # Sekunden seit dem Öffnen
     t0: float               # Beginn des aktuellen Zustands
     dt: float
+    fade: float             # 0..1: Ausblenden, Kachel schrumpft und Karten gleiten darunter
     back: StageState        # Rückkehrzustand nach dem Invalid-Shake
     last, freq: int64
     trigKey, trigLabel: wstring
@@ -57,7 +59,11 @@ type
     dwf: ptr IDWriteFactory
     rt: ptr ID2D1DCRenderTarget
     brush: ptr ID2D1SolidColorBrush
-    hintFmt, keyFmt, labelFmt, peekFmt: ptr IDWriteTextFormat
+    hintFmt, keyFmt, labelFmt, peekFmt, chipFmt, microFmt, wordFmt, wordLeftFmt, lineLeftFmt: ptr IDWriteTextFormat
+    cardKeyFmt, cardFmt: array[2, ptr IDWriteTextFormat]   # 0 = linke Karten (rechtsbündig), 1 = rechte
+    outline: ptr ID2D1PathGeometry
+    edgeBrush, glassBrush, coreBrush: ptr ID2D1GradientBrush
+    skinDark: bool                 # Design, für das die Verläufe angelegt sind
 
 proc rgb(hex: uint32, a = 1.0): D2D1_COLOR_F =
   D2D1_COLOR_F(r: float32((hex shr 16) and 0xFF) / 255, g: float32((hex shr 8) and 0xFF) / 255,
@@ -79,9 +85,69 @@ proc pt(x, y: float): D2D1_POINT_2F = D2D1_POINT_2F(x: x, y: y)
 proc circle(cx, cy, r: float): D2D1_ELLIPSE =
   D2D1_ELLIPSE(point: pt(cx, cy), radiusX: r, radiusY: r)
 
-proc transform(scale, dx: float): D2D1_MATRIX_3X2_F =
-  ## Skalierung um die Kachelmitte plus horizontale Verschiebung.
-  D2D1_MATRIX_3X2_F(m11: scale, m22: scale, dx: Center * (1 - scale) + dx, dy: Center * (1 - scale))
+proc transform(s: Stage, scale, dx: float): D2D1_MATRIX_3X2_F =
+  ## Kachel- → Fensterkoordinaten: Skalierung um die Kachelmitte plus horizontale Verschiebung.
+  let k = look.scale * scale * (1 - 0.3 * s.fade)
+  D2D1_MATRIX_3X2_F(m11: k, m22: k, dx: s.hudX + (dx - Center) * k, dy: s.hudY - Center * k)
+
+const HudTransform = D2D1_MATRIX_3X2_F(m11: 1, m22: 1)
+
+proc stop(pos: float, c: D2D1_COLOR_F): GradientStop = GradientStop(pos: pos, color: c)
+
+proc buildSkin(s: var Stage) =
+  ## Verläufe passend zum Design; Farbstopps lassen sich nachträglich nicht ändern.
+  if s.edgeBrush != nil and s.skinDark == dark: return
+  release(s.edgeBrush); release(s.glassBrush); release(s.coreBrush)
+  s.edgeBrush = createLinearGradient(s.rt, pt(0, 90), pt(TileDip, 150),
+    [stop(0, rgb(Edge1)), stop(0.5, rgb(Edge1)), stop(0.75, rgb(Edge2)), stop(1, rgb(Edge3))])
+  s.glassBrush = createLinearGradient(s.rt, pt(20, 0), pt(220, TileDip),
+    [stop(0, rgb(Glass1, 0.93)), stop(0.5, rgb(Bg, 0.95)), stop(1, rgb(Glass2, 0.93))])
+  s.coreBrush = createRadialGradient(s.rt, pt(Center, CoreY), 105,
+    [stop(0, rgb(Accent, 0.85)), stop(0.3, rgb(Accent, 0.4)), stop(0.6, rgb(Edge2, 0.2)), stop(1, rgb(Edge2, 0))])
+  s.skinDark = dark
+
+proc resize*(s: var Stage, dpi: int)
+
+proc applySkin*(s: var Stage) =
+  ## Schriften, Umriss und Fenstergröße nach `look` neu anlegen; die Verläufe folgen mit dem nächsten Frame.
+  for f in [s.hintFmt.addr, s.keyFmt.addr, s.labelFmt.addr, s.peekFmt.addr, s.chipFmt.addr, s.microFmt.addr, s.wordFmt.addr,
+            s.wordLeftFmt.addr, s.lineLeftFmt.addr, s.cardKeyFmt[0].addr, s.cardKeyFmt[1].addr, s.cardFmt[0].addr, s.cardFmt[1].addr]:
+    release(f[])
+  release(s.outline)
+  release(s.edgeBrush)   # buildSkin legt alle drei Verläufe neu an
+  let font = look.font   # unbekannte Schrift: DirectWrite wählt einen Ersatz
+  s.hintFmt = createTextFormat(s.dwf, font, 11)
+  s.keyFmt = createTextFormat(s.dwf, font, 60, weight = 700)
+  s.labelFmt = createTextFormat(s.dwf, font, 17)
+  s.peekFmt = createTextFormat(s.dwf, font, 11.5, leading = true)
+  s.chipFmt = createTextFormat(s.dwf, font, 10.5, weight = 600)
+  s.microFmt = createTextFormat(s.dwf, font, 7.5)
+  s.wordFmt = createTextFormat(s.dwf, font, 21, weight = 700)
+  s.wordLeftFmt = createTextFormat(s.dwf, font, 21, weight = 700, leading = true)
+  s.lineLeftFmt = createTextFormat(s.dwf, font, 12, leading = true)
+  for side in 0 .. 1:
+    s.cardKeyFmt[side] = createTextFormat(s.dwf, font, 22, weight = 700, leading = true)
+    s.cardFmt[side] = createTextFormat(s.dwf, font, 12, leading = true)
+  alignRight(s.cardKeyFmt[0])
+  alignRight(s.cardFmt[0])
+  var pts: seq[D2D1_POINT_2F]
+  for (x, y) in look.outline: pts.add pt(x, y)
+  s.outline = createPolygon(s.d2f, pts)
+
+  let tile = Center * look.scale + 12   # mit Platz für das Leuchten
+  var (halfW, halfH) = (tile, tile)
+  if look.arcs:
+    halfW = max(halfW, look.distance + 20)
+    halfH = max(halfH, look.distance * 0.8 + 6)
+  if look.cards:
+    halfW = max(halfW, max(look.distance - 30, tile + 14) + look.cardW + 20)
+    halfH = max(halfH, 2 * (look.cardH + 20) + look.cardH / 2 + 26)
+  if look.footer: halfW = max(halfW, 200)
+  (s.hudX, s.hudY) = (halfW, halfH)
+  (s.hudW, s.hudH) = (2 * halfW, 2 * halfH + (if look.footer: 38 else: 0))
+  let dpi = if s.dpi == 0: 96 else: s.dpi
+  s.dpi = 0              # neue Bildgröße erzwingen
+  s.resize(dpi)
 
 proc init*(s: var Stage) =
   ## Alles vorab anlegen, damit das Öffnen nur noch zeichnet (Latenz).
@@ -89,10 +155,6 @@ proc init*(s: var Stage) =
   s.dwf = createDWriteFactory()
   s.rt = createDCRenderTarget(s.d2f)
   s.brush = createSolidBrush(s.rt)
-  s.hintFmt = createTextFormat(s.dwf, "Segoe UI", 12)               # 9 pt
-  s.keyFmt = createTextFormat(s.dwf, "Segoe UI", 56, weight = 600)  # 42 pt
-  s.labelFmt = createTextFormat(s.dwf, "Segoe UI", 18.67)           # 14 pt
-  s.peekFmt = createTextFormat(s.dwf, "Segoe UI", 12, leading = true)
   s.memDc = CreateCompatibleDC(0)
   s.outroSec = 0.18
   var f: LARGE_INTEGER
@@ -100,6 +162,7 @@ proc init*(s: var Stage) =
   s.freq = f.QuadPart
   QueryPerformanceCounter(f.addr)
   s.rng = initRand(f.QuadPart)
+  s.applySkin()
 
 proc makeIcon*(s: Stage, size: int, px: seq[uint32]): ptr ID2D1Bitmap =
   ## Icon-Pixel → ID2D1Bitmap (Cache des Aufrufers). nil, wenn keine Pixel.
@@ -111,22 +174,23 @@ proc resize*(s: var Stage, dpi: int) =
   ## DIB passend zur Monitor-DPI neu anlegen; gezeichnet wird danach in DIPs.
   if dpi == s.dpi: return
   s.dpi = dpi
-  s.px = scale(TilePx, dpi).int32
+  s.pxW = scale(s.hudW.int, dpi).int32
+  s.pxH = scale(s.hudH.int, dpi).int32
   if s.dib != 0:
     SelectObject(s.memDc, s.oldBmp)
     DeleteObject(s.dib)
   var bi = BITMAPINFO()
   bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER).DWORD
-  bi.bmiHeader.biWidth = s.px
-  bi.bmiHeader.biHeight = -s.px      # top-down
+  bi.bmiHeader.biWidth = s.pxW
+  bi.bmiHeader.biHeight = -s.pxH      # top-down
   bi.bmiHeader.biPlanes = 1
   bi.bmiHeader.biBitCount = 32
   var bits: pointer
   s.dib = CreateDIBSection(s.memDc, bi.addr, DIB_RGB_COLORS, bits.addr, 0, 0)
   if s.dib == 0: raise newException(OSError, tr(mFailed, "CreateDIBSection"))
   s.oldBmp = SelectObject(s.memDc, s.dib)
-  bindDC(s.rt, s.memDc, s.px, s.px)
-  setDpi(s.rt, float32(dpi * TilePx / TileDip))   # 240er-Raster füllt genau TilePx
+  bindDC(s.rt, s.memDc, s.pxW, s.pxH)
+  setDpi(s.rt, dpi.float32)
 
 # --- Zustandswechsel ------------------------------------------------------------
 
@@ -152,8 +216,8 @@ proc start*(s: var Stage) =
   s.enter(idle)
 
 proc busy*(s: Stage): bool =
-  ## Während des Ausklingens und eines Makros werden keine Tasten angenommen, Fokusverlust schließt nicht.
-  s.state in {closing, macroSeq}
+  ## Während des Ausklingens, Ausblendens und eines Makros werden keine Tasten angenommen, Fokusverlust schließt nicht.
+  s.state in {closing, macroSeq, dismissing}
 
 proc macroProgress(s: Stage): float =
   ## 0 bis zum letzten Schritt, danach 0..1 über die Ausklingzeit.
@@ -210,6 +274,10 @@ proc invalid*(s: var Stage, key: string) =
   s.trigKey = +$key
   s.back = if s.state == assign: assign else: idle
   s.enter(triggerInvalid)
+
+proc dismiss*(s: var Stage) =
+  ## Ohne Start schließen (Esc, Hotkey, Fokusverlust): nur ausblenden.
+  if s.state != dismissing: s.enter(dismissing)
 
 proc setPeek*(s: var Stage, on: bool) =
   if on and s.state in {idle, triggerInvalid} and s.back != assign: s.enter(peek)
@@ -691,22 +759,63 @@ proc drawBurst(s: Stage, p, dt: float) =
 proc drawFocus(s: Stage, p: float) =
   ## Fokus statt Start: ein Rahmen zieht sich vom Kachelrand nach innen und rastet ein (Gegenstück zum Impuls nach außen).
   let e = easeOutCubic(min(1.0, p * 1.6))
-  let inset = 4 + 18 * e
+  setTransform(s.rt, s.transform(1 - 0.16 * e, 0))
   setColor(s.brush, glow(0.95 * (1 - p)))
-  drawRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: rect(inset, inset, TileDip - inset, TileDip - inset),
-                  radiusX: RadiusDip - inset / 3, radiusY: RadiusDip - inset / 3), s.brush, float32(1 + 2.5 * (1 - e)))
+  drawGeometry(s.rt, s.outline, s.brush, float32(1 + 2.5 * (1 - e)))
+  setTransform(s.rt, s.transform(1, 0))
 
-proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, top: float, opacity = 1.0) =
-  if icon != nil:
-    drawBitmap(s.rt, icon, rect(Center - IconDip / 2, top, Center + IconDip / 2, top + IconDip), opacity)
+proc drawCore(s: Stage, strength: float) =
+  ## Lichtkern hinter Taste und Animation, mit waagerechtem und senkrechtem Lichtreflex.
+  if not look.core: return
+  s.coreBrush.setOpacity(strength)
+  fillEllipse(s.rt, circle(Center, CoreY, 100), s.coreBrush)
+  s.coreBrush.setOpacity(min(1.0, strength * 1.6))
+  fillEllipse(s.rt, D2D1_ELLIPSE(point: pt(Center, CoreY), radiusX: 100, radiusY: 2), s.coreBrush)
+  fillEllipse(s.rt, D2D1_ELLIPSE(point: pt(Center, CoreY), radiusX: 2, radiusY: 85), s.coreBrush)
+
+proc drawSparks(s: Stage, p: float) =
+  ## Funkenexplosion beim Start, in den drei Rahmenfarben.
+  let e = easeOutCubic(p)
+  for i in 0 ..< 130:
+    let a = 2 * PI * noise(i, 7)
+    let r = 34 + (12 + 62 * noise(i, 8)) * e
+    let c = case i mod 6
+      of 0: Edge3
+      of 1, 2: Edge2
+      else: Edge1
+    setColor(s.brush, rgb(c, (0.35 + 0.65 * noise(i, 9)) * (1 - 0.6 * p)))
+    drawLine(s.rt, polar(r, a), polar(r + 3 + 16 * noise(i, 10) * (1 - 0.5 * e), a), s.brush, float32(0.6 + noise(i, 11)))
+
+proc drawIcon(s: Stage, icon: ptr ID2D1Bitmap, x, y, size: float) =
+  if icon != nil: drawBitmap(s.rt, icon, rect(x, y, x + size, y + size), 1)
+
+proc drawTitle(s: Stage, line: wstring, icon: ptr ID2D1Bitmap, c: D2D1_COLOR_F) =
+  ## Schriftzug und Statuszeile am unteren Kachelrand, mit Icon links daneben.
+  if not look.title: s.text(line, s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), c)
+  elif icon == nil:
+    s.text(+$"LAUNCHONE", s.wordFmt, rect(0, 174, TileDip, 198), mix(rgb(Accent), rgb(Fg), 0.6))
+    s.text(line, s.hintFmt, rect(14, 198, TileDip - 14, 216), c)
+  else:
+    s.drawIcon(icon, 28, 176, 38)
+    s.text(+$"LAUNCHONE", s.wordLeftFmt, rect(76, 174, TileDip - 12, 198), mix(rgb(Accent), rgb(Fg), 0.6))
+    s.text(line, s.lineLeftFmt, rect(76, 198, TileDip - 14, 216), c)
 
 proc drawLaunchInfo(s: Stage, zoom: float) =
-  ## Tasten-Badge, Icon und Programmname, um die Mitte skaliert.
-  setTransform(s.rt, transform(zoom, 0))
-  s.text(s.trigKey, s.keyFmt, rect(0, 28, TileDip, 100), mix(rgb(Accent), rgb(Fg), 0.35))
-  s.drawIcon(s.trigIcon, 104)
-  s.text(s.trigLabel, s.labelFmt, rect(8, 152, TileDip - 8, 182), rgb(Fg))
-  setTransform(s.rt, transform(1, 0))
+  ## „[T]“ mit Leuchtsaum, um die Mitte skaliert, dazu Icon und Programmname.
+  setTransform(s.rt, s.transform(zoom, 0))
+  if not look.title:       # ohne Schriftzug: Taste, Icon und Name untereinander
+    s.text(s.trigKey, s.keyFmt, rect(0, 28, TileDip, 100), mix(rgb(Accent), rgb(Fg), 0.35))
+    s.drawIcon(s.trigIcon, Center - IconDip / 2, 104, IconDip)
+    s.text(s.trigLabel, s.labelFmt, rect(8, 152, TileDip - 8, 182), rgb(Fg))
+    setTransform(s.rt, s.transform(1, 0))
+    return
+  let key = +$("[ " & $s.trigKey & " ]")
+  for i in 0 ..< 8:
+    let (dx, dy) = (2.4 * cos(i.float * PI / 4), 2.4 * sin(i.float * PI / 4))
+    s.text(key, s.keyFmt, rect(dx, CoreY - 44 + dy, TileDip + dx, CoreY + 44 + dy), glow(0.1))
+  s.text(key, s.keyFmt, rect(0, CoreY - 44, TileDip, CoreY + 44), mix(rgb(Accent), rgb(Fg), 0.75))
+  setTransform(s.rt, s.transform(1, 0))
+  s.drawTitle(s.trigLabel, s.trigIcon, rgb(Fg))
 
 proc drawMacro(s: Stage) =
   ## Jeder Schritt zündet eine eigene Welle, die sich mit den vorigen überlagert; rot = Schritt fehlgeschlagen.
@@ -720,84 +829,196 @@ proc drawMacro(s: Stage) =
     s.drawLaunchInfo(0.9 + 0.1 * easeOutCubic((s.t - s.stepT) * 6))   # bei jedem Schritt kurz einzoomen
 
 proc drawPrompt(s: Stage) =
-  s.drawIcon(s.assignIcon, 34)
-  s.text(s.assignName, s.labelFmt, rect(10, 88, TileDip - 10, 118), rgb(Fg))
-  s.text(+$tr(mPromptKey), s.hintFmt, rect(0, 136, TileDip, 160),
+  s.drawIcon(s.assignIcon, Center - IconDip / 2, 48, IconDip)
+  s.text(s.assignName, s.labelFmt, rect(14, 100, TileDip - 14, 130), rgb(Fg))
+  s.text(+$tr(mPromptKey), s.hintFmt, rect(0, 140, TileDip, 164),
          rgb(Accent, 0.6 + 0.4 * breath(s.t, 1.6)))
   s.text(+$tr(mEscCancel), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.4))
 
 proc drawPeek(s: Stage) =
   ## Ghost-Peek: kompakte Belegungsübersicht über der Animation.
-  setColor(s.brush, rgb(Bg, 0.88))
-  fillRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: rect(6, 6, TileDip - 6, TileDip - 6), radiusX: 16, radiusY: 16), s.brush)
+  setColor(s.brush, rgb(Bg, 0.92))
+  fillGeometry(s.rt, s.outline, s.brush)
   let n = s.peekItems.len
   if n == 0:
     s.text(+$tr(mNoBindings), s.hintFmt, rect(0, 0, TileDip, TileDip), rgb(Sub, 0.6))
     return
   let cols = if n <= 9: 1 elif n <= 22: 2 else: 3
   let rows = (n + cols - 1) div cols
-  let top = 16.0
+  let top = 20.0
   let rowH = min(20.0, (TileDip - 2 * top) / rows.float)
-  let colW = (TileDip - 24.0) / cols.float
+  let colW = (TileDip - 36.0) / cols.float
   # shortcut: ab ~48 Belegungen werden die Zeilen unleserlich eng; dann Peek auf ein eigenes Panel umstellen.
   for i, it in s.peekItems:
-    let x = 12 + (i div rows).float * colW
+    let x = 18 + (i div rows).float * colW
     let y = top + (i mod rows).float * rowH
     s.text(+$("[" & it.key & "]"), s.peekFmt, rect(x, y, x + 26, y + rowH), rgb(Accent))
     s.text(+$it.label, s.peekFmt, rect(x + 26, y, x + colW - 4, y + rowH), rgb(Fg, 0.9))
+
+proc drawSideArcs(s: Stage) =
+  ## Lichtbögen links und rechts der Kachel, zu den Enden hin auslaufend.
+  for side in [-1.0, 1.0]:
+    for (r0, w, al) in [(look.distance, 7.0, 0.10), (look.distance, 2.0, 0.75), (look.distance + 9, 1.0, 0.3)]:
+      let r = r0 * (1 - 0.4 * s.fade)
+      var prev: D2D1_POINT_2F
+      for i in 0 .. 40:
+        let a = (i - 20) / 20 * 0.9
+        let cur = pt(s.hudX + side * r * cos(a), s.hudY + r * sin(a))
+        if i > 0:
+          setColor(s.brush, rgb(Edge1, al * cos(a / 0.95 * PI / 2)))
+          drawLine(s.rt, prev, cur, s.brush, w.float32)
+        prev = cur
+
+proc drawCard(s: Stage, side: int, x, y: float, key, label: string, icon: ptr ID2D1Bitmap, active: bool) =
+  let box = D2D1_ROUNDED_RECT(rect: rect(x, y, x + look.cardW, y + look.cardH), radiusX: 8, radiusY: 8)
+  setColor(s.brush, mix(rgb(Bg, 0.82), rgb(Accent, 0.9), if active: 0.25 else: 0.04))
+  fillRoundedRect(s.rt, box, s.brush)
+  if active:
+    for (w, al) in [(12.0, 0.12), (7.0, 0.2), (2.0, 1.0)]:
+      setColor(s.brush, rgb(Accent, al))
+      drawRoundedRect(s.rt, box, s.brush, w.float32)
+  else:
+    setColor(s.brush, rgb(Sub, 0.35))
+    drawRoundedRect(s.rt, box, s.brush, 1)
+  const IconW = 32.0
+  let ix = if side == 0: x + look.cardW - 12 - IconW else: x + 12   # Icon immer auf der Kachelseite
+  let tx = if side == 0: x + 10 else: ix + IconW + 10
+  let tr = if side == 0: ix - 10 else: x + look.cardW - 10
+  if key == "?":
+    let c = pt(ix + IconW / 2, y + look.cardH / 2)
+    setColor(s.brush, rgb(Sub, 0.9))
+    drawEllipse(s.rt, circle(c.x, c.y, 14), s.brush, 1.8)
+    s.text(+$"?", s.labelFmt, rect(ix, y, ix + IconW, y + look.cardH), rgb(Sub))
+  elif icon != nil: s.drawIcon(icon, ix, y + (look.cardH - IconW) / 2, IconW)
+  else:                    # Adressen, ms-settings: und Netzlaufwerke haben kein Icon
+    let c = circle(ix + IconW / 2, y + look.cardH / 2, 13)
+    setColor(s.brush, rgb(Accent, 0.7))
+    drawEllipse(s.rt, c, s.brush, 1.8)
+    fillEllipse(s.rt, circle(c.point.x, c.point.y, 4), s.brush)
+  let mid = y + look.cardH / 2
+  s.text(+$("[ " & key & " ]"), s.cardKeyFmt[side], rect(tx, mid - 23, tr, mid + 4), rgb(Fg))
+  s.text(+$label, s.cardFmt[side], rect(tx, mid + 3, tr, mid + 22), rgb(Sub))
+
+proc drawCards(s: Stage) =
+  ## Belegungen, erst die linke, dann die rechte Spalte; die letzte Karte ist immer „?“.
+  let shown = min(s.peekItems.len, MaxCards - 1)
+  let rows = (shown + 2) div 2
+  let pitch = look.cardH + (if rows <= 4: 32.0 else: 20.0)
+  let slide = 26 * (1 - easeOutCubic(s.t / 0.22)) + 150 * s.fade   # beim Öffnen aus der Kachel heraus, beim Ausblenden darunter
+  let trig = if s.state in {triggerLaunch, closing, macroSeq}: $s.trigKey else: ""
+  for i in 0 .. shown:
+    let side = i div rows
+    let dy = ((i mod rows).float - (rows - 1) / 2) * pitch
+    let inner = max(look.distance * cos(arcsin(clamp(dy / look.distance, -1.0, 1.0))) - 30, Center * look.scale + 26) - slide
+    let x = if side == 0: s.hudX - inner - look.cardW else: s.hudX + inner
+    let y = s.hudY + dy - look.cardH / 2
+    if i < shown:
+      let it = s.peekItems[i]
+      s.drawCard(side, x, y, it.key, it.label, it.icon, it.key == trig)
+    else:
+      let more = s.peekItems.len - shown
+      s.drawCard(side, x, y, "?", if more > 0: tr(mMoreKeys, more) else: tr(mAllKeys), nil, s.state == peek)
+
+proc drawFooter(s: Stage) =
+  let r = rect(s.hudX - 190, s.hudH - 36, s.hudX + 190, s.hudH - 10)
+  setColor(s.brush, rgb(Bg, 0.8))
+  fillRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: r, radiusX: 8, radiusY: 8), s.brush)
+  s.text(+$tr(mFooter), s.hintFmt, r, rgb(Sub, 0.9))
+
+proc drawFrame(s: Stage, border: D2D1_COLOR_F) =
+  ## Neonrahmen: breite, blasse Striche als Leuchten, dann die Kontur und eine feine Innenlinie. `border` färbt je Zustand ein.
+  for (w, al) in [(16.0, 0.07), (10.0, 0.11), (5.0, 0.25), (1.8, 1.0)]:
+    if al < 1 and not look.glow: continue
+    s.edgeBrush.setOpacity(al * (0.8 + 0.2 * breath(s.t, 2.4)))
+    drawGeometry(s.rt, s.outline, s.edgeBrush, w)
+  if border.a > 0:
+    setColor(s.brush, border)
+    drawGeometry(s.rt, s.outline, s.brush, 2.2)
+  if not look.glow: return
+  setTransform(s.rt, s.transform(0.955, 0))
+  s.edgeBrush.setOpacity(0.55)
+  drawGeometry(s.rt, s.outline, s.edgeBrush, 0.8)
+  setTransform(s.rt, s.transform(1, 0))
+
+proc drawChip(s: Stage) =
+  ## Hotkey oben rechts und Schraffuren im Rahmen.
+  if not look.chip: return
+  let r = rect(146, 18, 222, 36)
+  setColor(s.brush, rgb(Fg, 0.12))
+  fillRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: r, radiusX: 4, radiusY: 4), s.brush)
+  s.text(+$s.hotkey, s.chipFmt, r, rgb(Fg))
+  s.text(+$"2044 // WIN32 · D2D", s.microFmt, rect(140, 37, 226, 48), rgb(Sub, 0.7))
+  setColor(s.brush, rgb(Sub, 0.35))
+  for i in 0 .. 9:
+    let d = i.float * 4
+    drawLine(s.rt, pt(30 + d, 18), pt(33 + d, 13), s.brush, 1)
+    drawLine(s.rt, pt(170 + d, 227), pt(173 + d, 222), s.brush, 1)
 
 proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
   ## Ein Frame zeichnen und ausgeben. false = Ausklingen beendet, Overlay ausblenden.
   s.advance()
   let dt = s.t - s.t0
   let p = clamp(dt / s.outroSec, 0.0, 1.0)
+  s.fade = case s.state   # beim Start erst Feedback zeigen, dann ausblenden
+    of dismissing: easeInQuad(dt / DismissSec)
+    of closing: easeInQuad((p - 0.4) / 0.6)
+    of macroSeq: (if s.macroCloses: easeInQuad((s.macroProgress - 0.4) / 0.6) else: 0.0)
+    else: 0.0
   let rt = s.rt
+  s.buildSkin()
   beginDraw(rt)
   clear(rt, D2D1_COLOR_F())
-  setTransform(rt, transform(1, 0))
-  let inset = BorderDip / 2
-  let tile = D2D1_ROUNDED_RECT(rect: rect(inset, inset, TileDip - inset, TileDip - inset),
-                               radiusX: RadiusDip, radiusY: RadiusDip)
-  setColor(s.brush, rgb(Bg))
-  fillRoundedRect(rt, tile, s.brush)
+  setTransform(rt, HudTransform)
+  if look.arcs: drawSideArcs(s)
+  if look.cards: drawCards(s)
+  if look.footer: drawFooter(s)
+  setTransform(rt, s.transform(1, 0))
+  fillGeometry(rt, s.outline, s.glassBrush)
 
-  var border = mix(rgb(Edge1), rgb(Edge2), breath(s.t, 2.4))
+  var border = rgb(Accent, 0)   # durchsichtig = nur der Verlauf des Rahmens
   case s.state
-  of idle, peek:
+  of idle, peek, dismissing:
+    drawCore(s, 0.35 + 0.15 * breath(s.t, 2.4))
     drawIdle(s)
     if s.state == peek: drawPeek(s)
-    else: s.text(+$tr(mHint), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.45))
+    else:
+      drawChip(s)
+      drawTitle(s, +$tr(mHint), nil, rgb(Sub, 0.8))
   of assign:
     drawPrompt(s)          # ohne Idle-Animation: sie läge über Icon und Name
     border = rgb(Accent, 0.5 + 0.5 * breath(s.t, 1.6))
   of triggerLaunch, closing:
-    if s.focused: drawFocus(s, p) else: drawBurst(s, p, dt)
+    drawCore(s, 1 - 0.4 * p)
+    if s.focused: drawFocus(s, p)
+    else:
+      drawBurst(s, p, dt)
+      if look.sparks: drawSparks(s, p)
+    drawChip(s)
     drawLaunchInfo(s, 0.85 + 0.15 * easeOutCubic(p * 2.5))   # zoomt von 0.85× auf 1.0×
     border = mix(rgb(Accent), border, easeInQuad(p))
   of macroSeq:
+    drawCore(s, 0.7)
     drawMacro(s)
+    drawChip(s)
     border = mix(rgb(Accent), border, easeInQuad(s.macroProgress))
   of triggerInvalid:
     let k = 1 - clamp(dt / InvalidSec, 0.0, 1.0)
-    setTransform(rt, transform(1, shake(dt, InvalidSec, 6)))   # nur der Inhalt wackelt, nicht der Rahmen
+    setTransform(rt, s.transform(1, shake(dt, InvalidSec, 6)))   # nur der Inhalt wackelt, nicht der Rahmen
     drawIdle(s)
-    s.text(s.trigKey, s.keyFmt, rect(0, 28, TileDip, 100), rgb(Warn, 0.8 * k))
-    setTransform(rt, transform(1, 0))
+    s.text(s.trigKey, s.keyFmt, rect(0, CoreY - 44, TileDip, CoreY + 44), rgb(Warn, 0.8 * k))
+    setTransform(rt, s.transform(1, 0))
     setColor(s.brush, rgb(Warn, 0.16 * k))
-    fillRoundedRect(rt, tile, s.brush)
-    border = mix(border, rgb(Warn), k)
+    fillGeometry(rt, s.outline, s.brush)
+    border = rgb(Warn, k)
 
-  setColor(s.brush, border)
-  drawRoundedRect(rt, tile, s.brush, BorderDip)
+  drawFrame(s, border)
   # shortcut: EndDraw-Fehler werden ignoriert; Software-RT kennt keinen Device-Lost. Bei GPU-RT neu anlegen.
   discard endDraw(rt)
 
-  var alpha = fadeIn(s.t, FadeInSec, 0.35)
-  if s.state == closing: alpha *= 1 - easeInQuad((p - 0.4) / 0.6)   # erst Feedback zeigen, dann ausblenden
-  if s.state == macroSeq and s.macroCloses: alpha *= 1 - easeInQuad((s.macroProgress - 0.4) / 0.6)
+  let alpha = fadeIn(s.t, FadeInSec, 0.35) * (1 - s.fade)
   var dst = POINT(x: x, y: y)
   var src = POINT()
-  var sz = SIZE(cx: s.px, cy: s.px)
+  var sz = SIZE(cx: s.pxW, cy: s.pxH)
   var bf = BLENDFUNCTION(BlendOp: AC_SRC_OVER, AlphaFormat: AC_SRC_ALPHA, SourceConstantAlpha: byte(round(255 * alpha)))
   UpdateLayeredWindow(hwnd, 0, dst.addr, sz.addr, s.memDc, src.addr, 0, bf.addr, ULW_ALPHA)
-  not (s.state == closing and p >= 1) and not (s.state == macroSeq and s.macroCloses and s.macroProgress >= 1)
+  s.fade < 1

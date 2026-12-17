@@ -8,17 +8,19 @@ einzelne Kachel, ein Tastendruck startet das Programm, das du dieser Taste zugew
 nichts zu tippen.
 
 <p align="center">
-  <img src="docs/images/tile-sunflower-dark.png" width="200" alt="Kachel im Ruhezustand, dunkel">
-  <img src="docs/images/tile-launch-dark.png" width="200" alt="Start-Bestätigung mit Taste, Icon und Programmname">
-  <img src="docs/images/tile-overview-light.png" width="200" alt="Übersicht aller belegten Tasten, hell">
-  <img src="docs/images/tile-cube-light.png" width="200" alt="Kachel mit Würfel-Animation, hell">
+  <img src="docs/images/tile-sunflower-dark.png" width="400" alt="Kachel im Ruhezustand, dunkel">
+  <img src="docs/images/tile-launch-dark.png" width="400" alt="Start-Bestätigung mit Taste, Icon und Programmname">
+  <img src="docs/images/tile-overview-light.png" width="400" alt="Übersicht aller belegten Tasten, hell">
+  <img src="docs/images/tile-cube-light.png" width="400" alt="Kachel mit Würfel-Animation, hell">
 </p>
 
 - ⚡ **Sofort:** Das Programm startet beim Tastendruck, eine kurze Animation bestätigt den Start.
 - 🎯 **Fokus statt Doppelstart:** Läuft das Programm schon, holt die Taste sein Fenster nach vorn (optional).
-- 🪶 **Leicht:** etwa 480 KB, ohne Installation und ohne Laufzeitumgebung. Im Hintergrund 0 % CPU
+- 🪶 **Leicht:** etwa 550 KB, ohne Installation und ohne Laufzeitumgebung. Im Hintergrund 0 % CPU
   und rund 2 MB Arbeitsspeicher.
 - 🖱️ **Einfach belegen:** eine `.exe` oder Verknüpfung auf die Kachel ziehen und die Taste drücken.
+- 🛸 **HUD-Look:** Glaskachel mit Neonrahmen, daneben die ersten neun Belegungen als Karten.
+- 🧩 **Skins:** Aussehen und Layout als JSON-Datei, im Tray-Menü umschaltbar ([Anleitung](docs/MANUAL.md#skins)).
 - 🎨 **Hell und dunkel:** folgt dem Windows-App-Modus, umschaltbar im Tray-Menü.
 - ✨ **27 Animationen:** bei jedem Öffnen zufällig eine andere.
 - 🖥️ **Per-Monitor-DPI:** scharf auf jedem Bildschirm, öffnet auf dem Monitor mit dem Mauszeiger.
@@ -80,7 +82,7 @@ Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW und das Paket
 ```sh
 nimble install winim
 nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 82 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
+nimble test         # 93 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
 nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow)
 ```
 
@@ -101,7 +103,8 @@ src/
   config.nim      config.json lesen, prüfen und sicher schreiben, Hotkey-Parser
   shell.nim       Programmstart, Pfad- und .lnk-Auflösung, Icons
   d2d.nim         Direct2D-/DirectWrite-Anbindung
-  theme.nim       Hell/Dunkel-Farben
+  skin.nim        Skins laden und prüfen (eingebaute liegen in res/skins/)
+  theme.nim       Aktiver Skin, Hell/Dunkel-Farben
   i18n.nim        Übersetzungen (eine neue Sprache = eine zusätzliche Spalte)
   textedit.nim    Logik der Textfelder
   anim.nim        Animations- und Layout-Mathematik

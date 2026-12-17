@@ -1,7 +1,7 @@
 ## Direct2D-Bindings (handgeschriebene vtable-Indizes) über echte Pixel prüfen + Stage-Zustandsmaschine.
 import std/[unittest, os, times]
 import winim/lean
-import ../src/[d2d, stage, config]
+import ../src/[d2d, stage, skin, theme]
 
 const N = 100
 
@@ -90,6 +90,30 @@ suite "Direct2D-Bindings":
     check px(50, 50) == Red
     check px(25, 25) == 0
 
+  test "Polygon und Verläufe":
+    var tri = createPolygon(f, [D2D1_POINT_2F(x: 0, y: 0), D2D1_POINT_2F(x: 100, y: 0), D2D1_POINT_2F(x: 0, y: 100)])
+    var lin = createLinearGradient(rt, D2D1_POINT_2F(x: 0, y: 0), D2D1_POINT_2F(x: 100, y: 0),
+                                   [GradientStop(pos: 0, color: col(Red)), GradientStop(pos: 1, color: col(Blue))])
+    var rad = createRadialGradient(rt, D2D1_POINT_2F(x: 80, y: 80), 10,
+                                   [GradientStop(pos: 0, color: col(Green)), GradientStop(pos: 1, color: col(Green))])
+    defer:
+      release(tri)
+      release(lin)
+      release(rad)
+    draw(96):
+      fillGeometry(rt, tri, lin)
+      fillEllipse(rt, circ(80, 80, 5), rad)
+    check (px(5, 5) and 0xFF) < 40 and ((px(5, 5) shr 16) and 0xFF) > 200     # links rot
+    check (px(90, 2) and 0xFF) > 200                                          # rechts blau
+    check px(80, 80) == Green
+    check px(60, 60) == 0                                                     # außerhalb des Dreiecks
+    draw(96):
+      lin.setOpacity(0)
+      fillGeometry(rt, tri, lin)
+      paint(Green); drawGeometry(rt, tri, brush, 4)
+    check px(20, 20) == 0
+    check px(30, 0) == Green
+
   test "createBitmap / drawBitmap":
     var pix = [Green, Green, Green, Green]
     var bmp = createBitmap(rt, 2, 2, pix[0].addr)
@@ -167,6 +191,19 @@ suite "Stage-Zustände":
       if not s.frame(0, 0, 0): (ended = true; break)
     check ended
 
+  test "Schließen ohne Start blendet animiert aus; erneutes Öffnen bricht das ab":
+    s.start()
+    s.dismiss()
+    check s.busy and s.frame(0, 0, 0)     # nicht sofort weg
+    s.start()
+    check s.state == idle and not s.busy
+    s.dismiss()
+    var ended = false
+    for _ in 1 .. 40:
+      sleep(16)
+      if not s.frame(0, 0, 0): (ended = true; break)
+    check ended
+
   test "Zuweisen: Shake kehrt zum Prompt zurück, Peek gesperrt, Abbrechen":
     s.start()
     s.prompt("mspaint", nil)
@@ -225,6 +262,37 @@ suite "Stage-Zustände":
       s.invalid("B")
       s.run(0.05)
       check s.state in {triggerInvalid, idle}
+
+  test "Karten: jede Anzahl von Belegungen zeichnet, gestartete Taste ist markiert":
+    for n in [0, 1, 7, 9, 10, 40]:
+      s.peekItems.setLen(0)
+      for i in 1 .. n: s.peekItems.add(($i, "Programm " & $i, noIcon))
+      s.start()
+      check s.frame(0, 0, 0)
+      s.launch("1", "Programm 1", nil, close = false)
+      check s.frame(0, 0, 0)
+
+  test "Skin im Betrieb wechseln: Fenster passt sich an, alle Zustände zeichnen":
+    let (w, h) = (s.pxW, s.pxH)
+    check (w, h) == (840'i32, 450'i32)
+    for sk in [parseSkin(builtinText("Klassisch"), defaultSkin()), parseSkin("""{"tile": {"scale": 2}, "cards": {"height": 100, "distance": 150}}""", defaultSkin()), defaultSkin()]:
+      look = sk
+      s.applySkin()
+      for d in [true, false]:
+        dark = d
+        s.start()
+        check s.frame(0, 0, 0)
+        s.setPeek(true)
+        check s.frame(0, 0, 0)
+        s.launch("1", "Programm 1", nil, close = false)
+        check s.frame(0, 0, 0)
+        s.invalid("X")
+        check s.frame(0, 0, 0)
+        s.start()
+        s.prompt("x", nil)
+        check s.frame(0, 0, 0)
+      dark = true
+    check (s.pxW, s.pxH) == (w, h)
 
   test "shuffle wählt nie zweimal denselben Modus, erreicht aber alle":
     var seen: set[AnimMode]

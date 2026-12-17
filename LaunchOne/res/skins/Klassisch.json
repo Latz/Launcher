@@ -1,0 +1,14 @@
+{
+  "font": "Segoe UI",
+  "dark": {
+    "bg": "#16181D", "fg": "#ECEFF4", "sub": "#D8DEE9", "accent": "#88C0D0", "on_accent": "#16181D",
+    "edge1": "#3B4252", "edge2": "#4C566A", "edge3": "#4C566A", "glass1": "#16181D", "glass2": "#16181D"
+  },
+  "light": {
+    "bg": "#F3F4F7", "fg": "#2E3440", "sub": "#4C566A", "accent": "#5E81AC", "on_accent": "#FFFFFF",
+    "edge1": "#D8DEE9", "edge2": "#C2C9D6", "edge3": "#C2C9D6", "glass1": "#F3F4F7", "glass2": "#F3F4F7"
+  },
+  "tile": { "scale": 0.85, "radius": 20 },
+  "cards": { "show": false },
+  "effects": { "arcs": false, "sparks": false, "core": false, "glow": false, "chip": false, "title": false, "footer": false }
+}

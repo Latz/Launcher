@@ -41,6 +41,7 @@ Uhr. Ist es nicht zu sehen, liegt es eventuell hinter dem kleinen Pfeil `^`.
 
 1. Drücke **`Alt + Leertaste`**. In der Bildschirmmitte erscheint die Kachel.
 2. Drücke **`?`**. Die Kachel zeigt, welche Tasten belegt sind.
+   Links und rechts daneben stehen die ersten neun Belegungen als Karten; weitere zeigt nur die Übersicht.
 3. Drücke **`n`**. Der Editor (Notepad) startet, und die Kachel blendet sich aus.
 
 Beim ersten Start sind diese Tasten vorbelegt:
@@ -58,9 +59,9 @@ Beim ersten Start sind diese Tasten vorbelegt:
 Alle Belegungen kannst du ändern, löschen oder ergänzen, siehe [Tasten belegen](#4-tasten-belegen).
 
 <p align="center">
-  <img src="images/tile-sunflower-dark.png" width="200" alt="Die Kachel wartet auf eine Taste">
-  <img src="images/tile-overview-dark.png" width="200" alt="Übersicht nach Druck auf ?">
-  <img src="images/tile-launch-dark.png" width="200" alt="Bestätigung nach dem Start">
+  <img src="images/tile-sunflower-dark.png" width="400" alt="Die Kachel wartet auf eine Taste">
+  <img src="images/tile-overview-dark.png" width="400" alt="Übersicht nach Druck auf ?">
+  <img src="images/tile-launch-dark.png" width="400" alt="Bestätigung nach dem Start">
 </p>
 
 ## 3. Programme starten
@@ -195,9 +196,48 @@ fehlgeschlagen“ oder „config.json fehlerhaft“.
 - **Sprache:** Deutsch, wenn die Windows-Anzeigesprache Deutsch ist, sonst Englisch.
 
 <p align="center">
-  <img src="images/tile-cube-dark.png" width="200" alt="Dunkler Modus">
-  <img src="images/tile-cube-light.png" width="200" alt="Heller Modus">
+  <img src="images/tile-cube-dark.png" width="400" alt="Dunkler Modus">
+  <img src="images/tile-cube-light.png" width="400" alt="Heller Modus">
 </p>
+
+### Skins
+
+Ein Skin bestimmt Farben, Schrift, Form und Anordnung. Du wechselst ihn im Tray-Menü unter **Skin**.
+Eingebaut sind `2044` (Standard) und `Klassisch`, das nur eine schlichte Kachel ohne Karten zeigt.
+
+<p align="center"><img src="images/skin-klassisch-dark.png" width="228" alt="Skin Klassisch"></p>
+
+**Eigenen Skin anlegen:**
+
+1. Wähle im Tray-Menü **Skin → Skin-Ordner öffnen**. Ist der Ordner leer, legt LaunchOne dort
+   `Mein Skin.json` als Vorlage ab. Der Ordner `skins` liegt neben der `config.json`.
+2. Bearbeite die Datei oder kopiere sie unter anderem Namen. Der Dateiname ist der Name des Skins.
+3. Wähle den Skin im Tray-Menü aus. Spätere Änderungen gelten beim nächsten Öffnen der Kachel.
+
+Du musst nur angeben, was anders sein soll. Alles andere kommt aus `2044`:
+
+```json
+{
+  "dark": { "accent": "#FF4D6D", "edge1": "#FF4D6D" },
+  "tile": { "radius": 30 },
+  "effects": { "arcs": false }
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `font` | Schriftart |
+| `dark`, `light` | Farben je Modus als `#RRGGBB`: `bg` (Fläche), `fg` (Text), `sub` (Nebentext), `accent`, `on_accent` (Text auf Akzent), `edge1`–`edge3` (Verlauf des Rahmens), `glass1`, `glass2` (Verlauf der Kachel) |
+| `tile.scale` | Größe der Kachel, 0.6–2 (1 = 240 Pixel bei 100 %) |
+| `tile.radius` | abgerundetes Quadrat mit diesem Eckenradius, 0–118 |
+| `tile.outline` | eigener Umriss: 3–64 Punkte `[x, y]` auf einem Raster von 0 bis 240; hat Vorrang vor `radius` |
+| `cards.show` | Karten neben der Kachel |
+| `cards.width`, `cards.height` | Kartengröße, 120–320 und 50–100 |
+| `cards.distance` | Abstand der Karten und Bögen von der Mitte, 150–500 |
+| `effects` | `true`/`false` für `arcs` (Lichtbögen), `sparks` (Funken), `core` (Lichtkern), `glow` (Leuchten des Rahmens), `chip` (Hotkey oben rechts), `title` (Schriftzug), `footer` (Fußzeile) |
+
+Farben gelten auch für das Einstellungsfenster. Ist ein Skin fehlerhaft oder fehlt er, meldet LaunchOne
+das am Tray-Icon und zeigt `2044`. Deine Datei bleibt dabei unverändert.
 
 ## 8. Die Konfigurationsdatei
 
@@ -207,6 +247,7 @@ Ablageort: `config.json` neben der Exe (portabel), sonst `%APPDATA%\KineticLaunc
 {
   "hotkey": "Alt+Space",
   "theme": "system",
+  "skin": "2044",
   "case_sensitive": false,
   "open_at_cursor": false,
   "outro_duration_ms": 180,
@@ -222,6 +263,7 @@ Ablageort: `config.json` neben der Exe (portabel), sonst `%APPDATA%\KineticLaunc
 |---|---|---|
 | `hotkey` | Modifier (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) + Taste (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`), mit `+` verbunden, z. B. `Ctrl+Alt+Space` | `Alt+Space` |
 | `theme` | `system`, `dark` oder `light` | `system` |
+| `skin` | Name des Skins, siehe [Skins](#skins) | `2044` |
 | `case_sensitive` | `t` und `T` getrennt belegbar | `false` |
 | `open_at_cursor` | Kachel am Mauszeiger statt in der Mitte | `false` |
 | `outro_duration_ms` | Dauer der Start-Animation in ms (60–2000) | `180` |
@@ -269,10 +311,10 @@ klingt die Kachel `close_after_ms` lang aus (Standard: `outro_duration_ms`) und 
 restlichen Schritte sofort. Ein Makro hat höchstens 255 Schritte.
 
 <p align="center">
-  <img src="images/macro-step1.png" width="190" alt="Schritt 1 von 3: laufendes Paint nach vorn geholt (◎)">
-  <img src="images/macro-step2.png" width="190" alt="Schritt 2 von 3: Eingabeaufforderung startet">
-  <img src="images/macro-step3.png" width="190" alt="Schritt 3 von 3: PowerShell startet">
-  <img src="images/macro-failed.png" width="190" alt="Fehlgeschlagener Schritt: roter Ring">
+  <img src="images/macro-step1.png" width="400" alt="Schritt 1 von 3: laufendes Paint nach vorn geholt (◎)">
+  <img src="images/macro-step2.png" width="400" alt="Schritt 2 von 3: Eingabeaufforderung startet">
+  <img src="images/macro-step3.png" width="400" alt="Schritt 3 von 3: PowerShell startet">
+  <img src="images/macro-failed.png" width="400" alt="Fehlgeschlagener Schritt: roter Ring">
 </p>
 
 *Ein Makro mit drei Schritten: Paint lief schon und wird nur nach vorn geholt (◎), dann starten

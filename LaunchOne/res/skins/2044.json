@@ -1,0 +1,22 @@
+{
+  "font": "Bahnschrift",
+  "dark": {
+    "bg": "#05070D", "fg": "#E6FCFF", "sub": "#A9D8EA", "accent": "#5CDCFF", "on_accent": "#05070D",
+    "edge1": "#4FD8FF", "edge2": "#9B6BFF", "edge3": "#FF9A4D", "glass1": "#1B3A4E", "glass2": "#2A1C1E"
+  },
+  "light": {
+    "bg": "#EEF3FA", "fg": "#0B1530", "sub": "#3A4A7A", "accent": "#0077FF", "on_accent": "#FFFFFF",
+    "edge1": "#2F8CFF", "edge2": "#8A5BFF", "edge3": "#FF7A2E", "glass1": "#FFFFFF", "glass2": "#FCEBDD"
+  },
+  "tile": {
+    "scale": 1.25,
+    "outline": [
+      [24, 2], [76, 2], [83, 8], [157, 8], [164, 2], [216, 2],
+      [238, 24], [238, 76], [232, 83], [232, 157], [238, 164], [238, 216],
+      [216, 238], [164, 238], [157, 232], [83, 232], [76, 238], [24, 238],
+      [2, 216], [2, 164], [8, 157], [8, 83], [2, 76], [2, 24]
+    ]
+  },
+  "cards": { "show": true, "width": 180, "height": 56, "distance": 250 },
+  "effects": { "arcs": true, "sparks": true, "core": true, "glow": true, "chip": true, "title": true, "footer": true }
+}

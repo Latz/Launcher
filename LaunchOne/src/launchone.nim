@@ -9,7 +9,7 @@ import ../../core/autostart
 from ../../core/theme import isThemeChangeMsg
 from ../../core/hotkey import Hotkey
 from ../../core/state_machine import trimWorkingSet
-import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
+import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus, skin
 
 
 const
@@ -29,6 +29,8 @@ const
   IdmSettings = 105
   IdmLight = 106
   IdmAutostart = 107
+  IdmSkinDir = 108
+  IdmSkin = 1000            # + Index in der Skin-Liste
   WM_COPYGLOBALDATA = 0x0049
   DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 = HANDLE(-4)
   MDT_EFFECTIVE_DPI = 0'i32
@@ -40,6 +42,7 @@ var
   cfg: Config
   cfgPath: string
   cfgTime: Time                 # Änderungszeit beim letzten Laden; weicht sie ab, lädt safeShow neu
+  skinTime: Time                # ebenso für die Datei des aktiven Skins
   hwnd: HWND
   trayIcon: Tray
   visible: bool
@@ -66,6 +69,22 @@ proc iconFor(target: string): ptr ID2D1Bitmap =
 
 proc hideOverlay()
 
+proc skinDir(): string = parentDir(cfgPath) / "skins"
+
+proc fileTime(path: string): Time =
+  ## Änderungszeit; Time() = Datei fehlt oder eingebauter Skin.
+  try: getLastModificationTime(path) except OSError: Time()
+
+proc reloadSkin() =
+  skinTime = fileTime(skinFile(skinDir(), cfg.skin))   # auch bei Fehler merken: sonst meldet jeder Hotkey erneut
+  var sk = defaultSkin()
+  try: sk = loadSkin(skinDir(), cfg.skin)
+  except CatchableError as e: balloon(tr(mSkinInvalid, cfg.skin), e.msg)
+  if sk == look: return
+  hideOverlay()          # die Fenstergröße ändert sich
+  look = sk
+  st.applySkin()
+
 proc reloadConfig(initial: bool, quiet = false) =
   ## Bei Fehlern bleibt die bisherige Konfiguration aktiv (beim Start: eingebaute Defaults).
   if st.busy: hideOverlay()   # Rest des Makros noch mit der alten Belegung starten; die Kachel zeichnet gleich freigegebene Icons
@@ -79,7 +98,9 @@ proc reloadConfig(initial: bool, quiet = false) =
     cfg = parseConfig(defaultJson())
   st.outroSec = cfg.outroMs / 1000
   applyTheme(cfg.theme)
+  reloadSkin()
   refreshSettings()
+  st.peekItems.setLen(0)       # die Karten zeigen die Icons, die gleich freigegeben werden
   for ics in icons.mitems:
     for ic in ics.mitems: release(ic)
   icons.setLen(0)
@@ -92,8 +113,8 @@ proc reloadConfig(initial: bool, quiet = false) =
     else:
       icons.add @[iconFor(b.target)]
       if b.focusOrLaunch and b.matchProcess.len == 0: b.matchProcess = processName(b.target)
-  st.peekItems.setLen(0)
-  for b in cfg.bindings: st.peekItems.add((cfg.displayKey(b), b.label))
+  for i, b in cfg.bindings: st.peekItems.add((cfg.displayKey(b), b.label, icons[i][0]))
+  st.hotkey = cfg.hotkey.toUpperAscii.replace("+", " + ")
   registerHotkey()
 
 proc mouseDown(): bool =
@@ -137,14 +158,23 @@ proc hideOverlay() =
   # Arbeitsspeicher an das System zurückgeben, solange wir im Hintergrund warten.
   trimWorkingSet()
 
+proc dismissOverlay() =
+  ## Animiert schließen; hideOverlay folgt, sobald frame das Ende meldet.
+  if not visible or st.state == dismissing: return
+  fireDueSteps(all = true)
+  dragTicks = 0
+  clearDrop()
+  keepFocusUntil = 0
+  st.dismiss()
+
 proc showOverlay() =
   let mm = queryMonitorForCursor()
   let pt = mm.cursor
   st.resize(mm.dpi.int)
   let w = mm.workPx
   let (x, y) =
-    if cfg.openAtCursor: clampInto(pt.x - st.px div 2, pt.y - st.px div 2, st.px, st.px, w.left, w.top, w.right, w.bottom)
-    else: centerIn(st.px, st.px, w.left, w.top, w.right, w.bottom)
+    if cfg.openAtCursor: clampInto(pt.x - st.pxW div 2, pt.y - st.pxH div 2, st.pxW, st.pxH, w.left, w.top, w.right, w.bottom)
+    else: centerIn(st.pxW, st.pxH, w.left, w.top, w.right, w.bottom)
   posX = x.int32
   posY = y.int32
   st.shuffle()
@@ -157,7 +187,8 @@ proc showOverlay() =
 
 proc safeShow() =
   # Von Hand bearbeitete config.json übernehmen, ohne Dateiwächter (Leerlauf bleibt bei 0 % CPU).
-  if (try: getLastModificationTime(cfgPath) != cfgTime except OSError: false): reloadConfig(initial = false, quiet = true)
+  if (try: getLastModificationTime(cfgPath) != cfgTime except OSError: false) or
+      fileTime(skinFile(skinDir(), cfg.skin)) != skinTime: reloadConfig(initial = false, quiet = true)
   try: showOverlay()
   except CatchableError as e: balloon(AppName, tr(mShowFailed, e.msg))
 
@@ -215,11 +246,11 @@ proc onDrop(path: string) =
 
 proc onKey(vk: int, scan: UINT) =
   if st.busy:
-    if vk == VK_ESCAPE: hideOverlay()   # vorzeitig schließen: restliche Makro-Schritte starten sofort
+    if vk == VK_ESCAPE: dismissOverlay()   # vorzeitig schließen: restliche Makro-Schritte starten sofort
     return
   case vk
   of VK_ESCAPE:
-    if dropPath.len > 0: clearDrop() else: hideOverlay()
+    if dropPath.len > 0: clearDrop() else: dismissOverlay()
     return
   of VK_F1, VK_TAB: st.setPeek(true); return
   of VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN, VK_CAPITAL: return
@@ -281,14 +312,32 @@ proc showSettings() =
     onCapture = proc(active: bool) =
       if active: removeHotkey(hwnd, HotkeyId) else: registerHotkey())
 
+proc openSkinDir() =
+  ## Ordner anlegen; ist er leer, eine Kopie des Standard-Skins als Vorlage hineinlegen.
+  let dir = skinDir()
+  try:
+    createDir(dir)
+    if toSeq(walkDir(dir)).len == 0: writeFile(dir / tr(mNewSkin) & ".json", builtinText())
+  except CatchableError as e:
+    balloon(AppName, e.msg)
+    return
+  launch(hwnd, dir, "", false, TagConfig - 1)
+
 proc showTrayMenu() =
   let m = CreatePopupMenu()
+  let skins = listSkins(skinDir())
+  let sub = CreatePopupMenu()   # gehört dem Hauptmenü und wird mit ihm zerstört
+  for i, n in skins:
+    AppendMenuW(sub, UINT(MF_STRING or (if cmpIgnoreCase(n, cfg.skin) == 0: MF_CHECKED else: 0)), UINT_PTR(IdmSkin + i), +$n.replace("&", "&&"))
+  AppendMenuW(sub, MF_SEPARATOR, 0, nil)
+  AppendMenuW(sub, MF_STRING, IdmSkinDir, +$tr(mMenuSkinDir))
   AppendMenuW(m, MF_STRING, IdmSettings, +$tr(mMenuSettings))
   SetMenuDefaultItem(m, IdmSettings, FALSE)
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmOpen, +$tr(mMenuOpenConfig))
   AppendMenuW(m, MF_STRING, IdmReload, +$tr(mMenuReload))
   AppendMenuW(m, UINT(MF_STRING or (if dark: 0 else: MF_CHECKED)), IdmLight, +$tr(mMenuLight))
+  AppendMenuW(m, MF_POPUP, cast[UINT_PTR](sub), +$tr(mMenuSkin))
   AppendMenuW(m, UINT(MF_STRING or (if isAutostart(AppName): MF_CHECKED else: 0)), IdmAutostart, +$tr(mMenuAutostart))
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
   AppendMenuW(m, MF_STRING, IdmExit, +$tr(mMenuExit))
@@ -306,13 +355,16 @@ proc showTrayMenu() =
   of IdmAutostart:
     if not setAutostart(AppName, not isAutostart(AppName)): balloon(AppName, tr(mAutostartFailed))
   of IdmExit: DestroyWindow(hwnd)
-  else: discard
+  of IdmSkinDir: openSkinDir()
+  else:
+    if cmd >= IdmSkin and cmd < IdmSkin + skins.len:
+      discard saveAndReload(proc(old: string): string = withSkin(old, skins[cmd - IdmSkin]))
 
 proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
   if trayIcon.onTaskbarCreated(msg): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
   case msg
   of WM_HOTKEY:
-    if visible: hideOverlay() else: safeShow()
+    if visible and st.state != dismissing: dismissOverlay() else: safeShow()
   of WM_TIMER:
     let wasMacro = st.state == macroSeq
     if visible and not st.frame(h, posX, posY): hideOverlay()
@@ -323,7 +375,7 @@ proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
       inc dragTicks                      # Drop-Nachricht kommt kurz nach dem Loslassen, ~130 ms abwarten
       if dragTicks > 8:
         dragTicks = 0
-        if dropPath.len == 0 and GetForegroundWindow() != h: hideOverlay()
+        if dropPath.len == 0 and GetForegroundWindow() != h: dismissOverlay()
   of WM_KEYDOWN:
     if (lp and (1 shl 30)) == 0:         # Autorepeat ignorieren: eine Taste = ein Start
       onKey(wp.int, UINT((lp shr 16) and 0xFF))
@@ -338,9 +390,9 @@ proc handle(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
       if st.busy: discard              # Ausklingen läuft weiter, das Overlay blendet sich selbst aus
       elif GetTickCount64() < keepFocusUntil: PostMessageW(h, WM_REFOCUS, 0, 0)
       elif mouseDown(): dragTicks = 1     # evtl. wird gerade eine Datei hergezogen
-      else: hideOverlay()
+      else: dismissOverlay()
   of WM_REFOCUS:
-    if visible and not activate(h): hideOverlay()   # nach Makros gehört der Vordergrund einem anderen Prozess
+    if visible and st.state != dismissing and not activate(h): dismissOverlay()   # nach Makros gehört der Vordergrund einem anderen Prozess
   of WM_SETTINGCHANGE:
     if isThemeChangeMsg(lp) and cfg.theme == tmSystem:   # Windows-App-Modus gewechselt
       applyTheme(tmSystem)
