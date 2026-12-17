@@ -106,7 +106,7 @@ Der Hotkey-Aufnehmer erkennt Leertaste, Buchstaben, Ziffern und F1–F12. Kombin
 
 Ort: `%APPDATA%\LaunchGrid\config.json` (Tray → *Konfigurationsdatei öffnen*).
 
-Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu laden* liest sie ein, ohne Neustart.
+*Neu laden* im Tray-Menü liest sie ein, ohne Neustart.
 
 ```json
 {
@@ -121,6 +121,7 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
   "glow": true,
   "autostart": false,
   "quick_launch": true,
+  "skin": "Klassisch",
   "accent": "blue",
   "tile_w": 112, "tile_h": 104, "gap": 10,
   "pages": [
@@ -137,19 +138,68 @@ Liegt neben der exe. Tray → *Konfigurationsdatei öffnen* öffnet sie, *Neu la
 - **mouse_trigger:** `true` aktiviert die Maus-Daumentaste (XButton1) zum Öffnen/Schließen.
 - **open_at_cursor:** Overlay erscheint am Mauszeiger statt in der Bildschirmmitte.
 - **translucent:** Glas-Effekt: Overlay und Menüs halbtransparent. **glow:** Schein um die fokussierte Kachel. **autostart:** Start mit Windows (Eintrag unter `HKCU\…\Run`; ausgeschaltet wird er nur über den Einstellungsdialog entfernt).
+- **skin:** Name des Skins, siehe Abschnitt 9.
 - **keys:** `qwertz` oder `numpad`.
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
 - **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
 - **Kachel:** `name` (Anzeigename), `path` (exe, `.lnk`, `.msc`, Programmname im PATH oder URI wie `ms-settings:`), optional `args`, `dir`, `admin`, `locked` (geschützt). Eine leere Kachel ist `{}`.
 - Ist die Datei fehlerhaft, startet LaunchGrid mit Standardwerten und überschreibt die kaputte Datei **nicht**, damit du sie reparieren kannst.
 
-## 9. Tray-Menü
+## 9. Skins
 
-Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *Neu laden*, *Dunkles Design*, *Beenden*.
+Ein Skin bestimmt Farben, Schrift, Rahmen und Effekte. Du wechselst ihn im Tray-Menü unter *Skin*. Eingebaut sind `Klassisch` (Standard) und `2044` mit Neonrahmen und Funken beim Start:
+
+![Skin 2044](../docs/screenshots/launchgrid-2044.png)
+
+Raster, Kachelgröße, Abstand, Glas-Effekt, Fokus-Glow und Beschriftungen stellst du weiterhin in den Einstellungen ein. Auch die Akzentfarbe bleibt wählbar, der Skin legt nur die Farbtöne dazu fest.
+
+**Eigenen Skin anlegen:**
+
+1. Tray → *Skin* → *Skin-Ordner öffnen* (`%APPDATA%\LaunchGrid\skins`). Ist der Ordner leer, legt LaunchGrid `Mein Skin.json` als Vorlage hinein.
+2. Datei bearbeiten oder unter anderem Namen kopieren. Der Dateiname ist der Name des Skins.
+3. Den Skin im Tray-Menü wählen. Spätere Änderungen gelten beim nächsten Öffnen.
+
+Du gibst nur an, was anders sein soll. Alles andere kommt aus `Klassisch`:
+
+```json
+{
+  "dark": { "blue": "#FF4D6D", "edge1": "#FF4D6D" },
+  "frame": { "margin": 12, "corner": 20, "cut": true, "shadow": false },
+  "effects": { "neon": true }
+}
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `font` | Schriftart |
+| `dark`, `light` | Farben je Modus als `#RRGGBB` (nächste Tabelle) |
+| `frame.margin` | Platz für das Leuchten außerhalb des Rahmens, 0–24 |
+| `frame.corner` | Eckenradius bzw. Länge der Abschrägung, 0–40 |
+| `frame.cut`, `frame.notch` | abgeschrägte statt runder Ecken; Einrückung der Seitenmitten dabei, 0–10 |
+| `frame.shadow` | weicher Schatten hinter dem Overlay |
+| `tiles.radius`, `tiles.opacity`, `tiles.border` | Eckenradius 0–40, Deckkraft 0–1 und feiner Rand der Kacheln |
+| `effects` | `true`/`false` für `neon` (leuchtender Rahmen), `lines` (Hintergrundraster), `core` (Lichtkern), `title` (Schriftzug), `brackets` (Starttaste als `[Q]`), `sparks` (Funken beim Start) |
+
+| Farbe | Verwendung |
+|---|---|
+| `bg`, `glass1`, `glass2` | Fläche des Overlays; mit `glass1`/`glass2` als Verlauf |
+| `tile`, `hover` | Kachel, hervorgehobene Kachel |
+| `text`, `muted` | Text, Nebentext |
+| `edge1`, `edge2`, `edge3` | Verlauf des Neonrahmens |
+| `blue`, `cyan`, `amber`, `slate` | Farbtöne der Einstellung „Akzentfarbe“ |
+| `menu`, `dialog`, `row` | Fläche von Menüs und Dialogen, Zeilen und Textfelder |
+| `raised`, `high` | Knöpfe in Dialogen, normal und unter der Maus |
+| `control`, `control_hover`, `on_control` | Schalter und Hauptknopf, unter der Maus, Text darauf |
+
+Ist ein Skin fehlerhaft oder fehlt er, meldet LaunchGrid das am Tray-Icon und zeigt `Klassisch`. Deine Datei bleibt unverändert.
+
+## 10. Tray-Menü
+
+Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *Neu laden*, *Dunkles Design*, *Skin*, *Beenden*.
 
 Die Oberfläche folgt dem Windows-Farbmodus für Apps (*Einstellungen → Personalisierung → Farben*): hell oder dunkel, auch beim Umschalten im laufenden Betrieb. *Dunkles Design* schaltet zum Testen manuell um; das wird nicht gespeichert und beim nächsten Wechsel des Windows-Modus überschrieben.
 
-## 10. Fehlersuche
+## 11. Fehlersuche
 
 | Problem | Lösung |
 |---|---|
@@ -159,7 +209,7 @@ Die Oberfläche folgt dem Windows-Farbmodus für Apps (*Einstellungen → Person
 | Admin-Start ohne Wirkung | UAC-Abfrage abgelehnt oder hinter einem anderen Fenster. |
 | Änderungen in `config.json` fehlen | Tray → *Neu laden*. |
 
-## 11. Bekannte Grenzen
+## 12. Bekannte Grenzen
 
 - Kachel-Editor und Dialog sind nicht DPI-nachgeführt, wenn du sie auf einen Monitor mit anderer Skalierung ziehst.
 - Der Glas-Effekt verwischt den Hintergrund nicht (kein Blur): Der Windows-10-Blur ignoriert die abgerundete Fensterform und würde die Ecken eckig füllen.

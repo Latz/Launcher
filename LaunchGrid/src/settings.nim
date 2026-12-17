@@ -5,15 +5,6 @@ import std/[strutils, unicode]
 import config, d2d, theme, shadow
 import ../../core/dpi_window
 
-template Cyan: int = (if dark: 0x3DD6F5 else: 0x0891B2)
-template CCyanHov: int = (if dark: 0x6FE3F8 else: 0x0E7490)
-template COnAccent: int = (if dark: 0x15171C else: 0xFFFFFF)   # Text/Knopf auf Cyan-Flächen
-template CBg: int = (if dark: 0x15171C else: 0xF7F8FA)
-template CRow: int = (if dark: 0x20242C else: 0xFFFFFF)
-template CHov: int = (if dark: 0x2E3440 else: 0xE5E8EE)
-template CHi: int = (if dark: 0x3B4252 else: 0xD5DAE3)
-template CText: int = (if dark: 0xECEFF4 else: 0x1F2328)
-template CMuted: int = (if dark: 0x8F98A8 else: 0x6B7280)
 
 const
   ClsName = "LaunchGridSettings"
@@ -168,12 +159,12 @@ proc paint() =
     var cc = col(c)
     setColor(sbrush, cc)
   proc rrect(r: RectF, rad: float32): RRect = RRect(rc: r, rx: rad * scale, ry: rad * scale)
-  var bg = col(CBg, 0)
+  var bg = col(CDialog, 0)
   beginDraw(srt)
   clear(srt, bg)
   block:
     var panel = RRect(rc: RectF(l: 0, t: 0, r: float32 rc.right, b: float32 rc.bottom), rx: Radius * scale, ry: Radius * scale)
-    fill(CBg); fillRR(srt, panel, sbrush)
+    fill(CDialog); fillRR(srt, panel, sbrush)
   let (ws, _) = build()
   for w in ws:
     var r = sr(w.r)
@@ -182,9 +173,9 @@ proc paint() =
     of kRow:
       var rr = rrect(r, 8); fill(CRow); fillRR(srt, rr, sbrush)
     of kLine:
-      var rr = rrect(r, 0); fill(CHov); fillRR(srt, rr, sbrush)
+      var rr = rrect(r, 0); fill(CRaised); fillRR(srt, rr, sbrush)
     of kDot:
-      fill(Cyan); fillEllipse(srt, (r.l + r.r) / 2, (r.t + r.b) / 2, 4 * scale, sbrush)
+      fill(CControl); fillEllipse(srt, (r.l + r.r) / 2, (r.t + r.b) / 2, 4 * scale, sbrush)
     of kTitle:
       fill(CText); drawText(srt, w.text, fTitle, r, sbrush)
     of kLabel:
@@ -192,35 +183,35 @@ proc paint() =
     of kSection:
       fill(CMuted); drawText(srt, w.text, fSection, r, sbrush)
     of kSegBg:
-      var rr = rrect(r, 8); fill(CBg); fillRR(srt, rr, sbrush)
+      var rr = rrect(r, 8); fill(CDialog); fillRR(srt, rr, sbrush)
     of kSeg:
       if w.on:
-        var rr = rrect(r, 6); fill(Cyan); fillRR(srt, rr, sbrush)
-        fill(COnAccent)
+        var rr = rrect(r, 6); fill(CControl); fillRR(srt, rr, sbrush)
+        fill(COnControl)
       else:
-        if hov: (var rr = rrect(r, 6); fill(CHov); fillRR(srt, rr, sbrush))
+        if hov: (var rr = rrect(r, 6); fill(CRaised); fillRR(srt, rr, sbrush))
         fill(CText)
       drawText(srt, w.text, fCtr, r, sbrush)
     of kToggle:
-      var rr = rrect(r, 11); fill(if w.on: Cyan else: CHi); fillRR(srt, rr, sbrush)
-      fill(if w.on: COnAccent else: CText)
+      var rr = rrect(r, 11); fill(if w.on: CControl else: CHi); fillRR(srt, rr, sbrush)
+      fill(if w.on: COnControl else: CText)
       fillEllipse(srt, (if w.on: r.r - 11 * scale else: r.l + 11 * scale), (r.t + r.b) / 2, 8 * scale, sbrush)
     of kStep, kClose, kChip:
-      var rr = rrect(r, 6); fill(if hov: CHi else: CHov); fillRR(srt, rr, sbrush)
-      if w.on:   # Hotkey-Aufnahme aktiv: Cyan-Rahmen
-        fill(Cyan); drawRR(srt, rr, sbrush, 1.5 * scale)
-      fill(if w.kind == kChip: Cyan elif w.kind == kClose: CMuted else: CText)
+      var rr = rrect(r, 6); fill(if hov: CHi else: CRaised); fillRR(srt, rr, sbrush)
+      if w.on:   # Hotkey-Aufnahme aktiv: farbiger Rahmen
+        fill(CControl); drawRR(srt, rr, sbrush, 1.5 * scale)
+      fill(if w.kind == kChip: CControl elif w.kind == kClose: CMuted else: CText)
       drawText(srt, w.text, fCtr, r, sbrush)
     of kValue:
       fill(CText); drawText(srt, w.text, fCtr, r, sbrush)
     of kBtn:
       var rr = rrect(r, 6)
-      fill(if w.primary: (if hov: CCyanHov else: Cyan) else: (if hov: CHi else: CHov)); fillRR(srt, rr, sbrush)
-      fill(if w.primary: COnAccent else: CText)
+      fill(if w.primary: (if hov: CControlHov else: CControl) else: (if hov: CHi else: CRaised)); fillRR(srt, rr, sbrush)
+      fill(if w.primary: COnControl else: CText)
       drawText(srt, w.text, fCtr, r, sbrush)
   var border = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(rc.right) - 0.5, b: float32(rc.bottom) - 0.5),
                      rx: Radius * scale, ry: Radius * scale)
-  fill(CHov); drawRR(srt, border, sbrush, 1)
+  fill(CRaised); drawRR(srt, border, sbrush, 1)
   if endDraw(srt) == RecreateTarget: (release sbrush; release srt)
 
 proc closeDlg() =
@@ -365,7 +356,7 @@ proc captureHotkey*(hk: string): bool =
   true
 
 proc invalidateSettings*() =
-  if hw != 0 and IsWindowVisible(hw) != 0: (InvalidateRect(hw, nil, FALSE); placeShadow())
+  if hw != 0 and IsWindowVisible(hw) != 0: (makeFonts(); InvalidateRect(hw, nil, FALSE); placeShadow())
 
 proc openSettings*(cur: Config, onSave: proc(c: Config, origin: seq[int]) {.nimcall.}) =
   draft = cur; saveCb = onSave; origin = @[]

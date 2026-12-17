@@ -19,6 +19,17 @@ doAssert hitTest(g43, 16 + 3 * 122 + 5, 16 + 2 * 114 + 5, 96) == 11
 let g62 = Grid(cols: 6, rows: 2, tw: 88, th: 88, gap: 12)
 doAssert winSize(g62, 96) == (2 * 16 + 6 * 88 + 5 * 12, 16 + 2 * 88 + 12 + 28 + 8)
 doAssert hitTest(g62, 16 + 5 * 100 + 1, 16 + 100 + 1, 96) == 11
+# Rand (Skin): Fenster wächst ringsum, Kacheln und Treffertest wandern mit
+var gm = g; gm.margin = 12
+doAssert winSize(gm, 96) == (388 + 24, 384 + 24)
+doAssert tileRect(gm, 0, 96) == (28, 28, 140, 132) and hitTest(gm, 20, 20, 96) == -1 and hitTest(gm, 30, 30, 96) == 0
+doAssert dotsY(g, 96) == 384 - 8 - 14 and dotsY(gm, 96) == dotsY(g, 96) + 12
+# Umriss: geschlossen im Rechteck, Kacheln liegen frei von Ecken und Einrückung
+let o = cutOutline(12, 12, 400, 396, 22, 6)
+doAssert o.len == 24
+for (x, y) in o: doAssert x >= 12 and x <= 400 and y >= 12 and y <= 396
+doAssert o[0] == (34'f32, 12'f32) and o[2][1] == 18'f32
+for (x, y) in cutOutline(0, 0, 30, 30, 40, 0): doAssert x in 0'f32 .. 30'f32 and y in 0'f32 .. 30'f32   # Ecke größer als die Fläche
 # Tasten
 doAssert keyChars(g, false) == "QWEASDYXC" and keyChars(g, true) == "789456123"
 doAssert keyChars(g43, false) == "QWERASDFYXCV"

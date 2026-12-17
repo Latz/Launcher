@@ -19,17 +19,6 @@ const
   IdBrowse = 30
   IdAdmin = 20
 
-# Farben wie im Einstellungsdialog (settings.nim)
-template CBg: int = (if dark: 0x15171C else: 0xF7F8FA)
-template CField: int = (if dark: 0x20242C else: 0xFFFFFF)
-template CHov: int = (if dark: 0x2E3440 else: 0xE5E8EE)
-template CHi: int = (if dark: 0x3B4252 else: 0xD5DAE3)
-template CText: int = (if dark: 0xECEFF4 else: 0x1F2328)
-template CMuted: int = (if dark: 0x8F98A8 else: 0x6B7280)
-template Cyan: int = (if dark: 0x3DD6F5 else: 0x0891B2)
-template CCyanHov: int = (if dark: 0x6FE3F8 else: 0x0E7490)
-template COnAccent: int = (if dark: 0x15171C else: 0xFFFFFF)
-
 var
   hw, shadowWnd: HWND
   edits: array[4, HWND]
@@ -101,7 +90,7 @@ proc paint() =
   clear(rt, z)
   var panel = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(rc.right) - 0.5, b: float32(rc.bottom) - 0.5),
                     rx: Radius * scale, ry: Radius * scale)
-  fill(CBg); fillRR(rt, panel, brush)
+  fill(CDialog); fillRR(rt, panel, brush)
   var tr = sr(RectF(l: Pad, t: 16, r: W - Pad, b: 48))
   fill(CText); drawText(rt, "Kachel bearbeiten", fTitle, tr, brush)
   for i in 0 .. 3:
@@ -109,24 +98,24 @@ proc paint() =
     var lr = sr(RectF(l: Pad, t: y, r: W - Pad, b: y + 18))
     fill(CMuted); drawText(rt, Labels[i], fLabel, lr, brush)
     var f = rr(fieldRect(i), 8)
-    fill(CField); fillRR(rt, f, brush)
-    if GetFocus() == edits[i]: (fill(Cyan); drawRR(rt, f, brush, 1.5 * scale))   # aktives Feld
+    fill(CRow); fillRR(rt, f, brush)
+    if GetFocus() == edits[i]: (fill(CControl); drawRR(rt, f, brush, 1.5 * scale))   # aktives Feld
   block:   # Admin-Schalter wie im Einstellungsdialog
     let a = adminRect()
     var lr = sr(RectF(l: Pad, t: a.t, r: a.l - 8, b: a.b))
     fill(CText); drawText(rt, "Als Administrator starten", fLabel, lr, brush)
     var t = rr(a, 11)
-    fill(if admin: Cyan else: CHi); fillRR(rt, t, brush)
-    fill(if admin: COnAccent else: CText)
+    fill(if admin: CControl else: CHi); fillRR(rt, t, brush)
+    fill(if admin: COnControl else: CText)
     fillEllipse(rt, (if admin: a.r - 11 else: a.l + 11) * scale, (a.t + a.b) / 2 * scale, 8 * scale, brush)
   for (id, r) in btnRects():
     let hov = id == hoverId
     var b = rr(r, 6)
-    if id == IDOK: fill(if hov: CCyanHov else: Cyan) else: fill(if hov: CHi else: CHov)
+    if id == IDOK: fill(if hov: CControlHov else: CControl) else: fill(if hov: CHi else: CRaised)
     fillRR(rt, b, brush)
-    fill(if id == IDOK: COnAccent else: CText)
+    fill(if id == IDOK: COnControl else: CText)
     drawText(rt, (if id == IDOK: "OK" elif id == IDCANCEL: "Abbrechen" else: "Durchsuchen …"), fBtn, b.rc, brush)
-  fill(CHov); drawRR(rt, panel, brush, 1)
+  fill(CRaised); drawRR(rt, panel, brush, 1)
   if endDraw(rt) == RecreateTarget: (release brush; release rt)
 
 proc close() = DestroyWindow(hw)
@@ -145,7 +134,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     BeginPaint(h, addr ps); paint(); EndPaint(h, addr ps)
   of WM_ERASEBKGND: return 1
   of WM_CTLCOLOREDIT:   # Textfelder in Kartenfarben
-    SetTextColor(HDC wp, rgb(CText)); SetBkColor(HDC wp, rgb(CField))
+    SetTextColor(HDC wp, rgb(CText)); SetBkColor(HDC wp, rgb(CRow))
     return LRESULT fieldBrush
   of WM_COMMAND:
     case int LOWORD(wp)
@@ -171,7 +160,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   of WM_SETTINGCHANGE:
     if isThemeMsg(lp):
       refreshTheme()
-      DeleteObject(fieldBrush); fieldBrush = CreateSolidBrush(rgb(CField))
+      DeleteObject(fieldBrush); fieldBrush = CreateSolidBrush(rgb(CRow))
       InvalidateRect(h, nil, TRUE)
   of WM_CLOSE: close()
   of WM_DESTROY:
@@ -209,7 +198,7 @@ proc openTileEdit*(t: Tile, onOk: proc(t: Tile) {.nimcall.}) =
   fLabel = makeFmt(13 * scale, 400, true, 0)
   fBtn = makeFmt(13 * scale, 600, true, 2)
   font = CreateFontW(-s(15), 0, 0, 0, 400, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, "Segoe UI")
-  fieldBrush = CreateSolidBrush(rgb(CField))
+  fieldBrush = CreateSolidBrush(rgb(CRow))
   let vals = [t.name, t.path, t.args, t.dir]
   for i in 0 .. 3:
     let f = fieldRect(i)

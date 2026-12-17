@@ -1,5 +1,6 @@
 ## Minimale Direct2D/DirectWrite-Bindings per vtable-Aufruf (winim hat keine) plus kleine Zeichenhelfer.
 import winim/lean
+import theme
 
 const RecreateTarget* = 0x8899000C'i32   # D2DERR_RECREATE_TARGET
 
@@ -11,6 +12,11 @@ type
   RRect* = object
     rc*: RectF
     rx*, ry*: float32
+  Pt* {.bycopy.} = object   # wird per Wert übergeben
+    x*, y*: float32
+  GradStop* = object
+    pos*: float32
+    color*: Col
   SizeU* = object
     w*, h*: uint32
   RTProps = object
@@ -94,7 +100,7 @@ proc guid*(a: int32, b, c: uint16, d: array[8, byte]): GUID =
 
 proc makeFmt*(size: float32, weight: int32, vAlignCenter: bool, align = 2'i32): pointer =
   ## align: 0 links, 1 rechts, 2 zentriert. Einzeilig, ohne Umbruch.
-  let name = newWideCString("Segoe UI")
+  let name = newWideCString(look.font)   # unbekannt: DirectWrite wählt einen Ersatz
   let loc = newWideCString("de-DE")
   let hr = cast[proc(t: pointer, n: pointer, c: pointer, w, s, st: int32, sz: float32,
                     l: pointer, o: ptr pointer): HRESULT {.stdcall.}](vt(dwF, 15))(
@@ -108,6 +114,46 @@ proc initGfx*(): bool =
   var g1 = guid(0x06152247, 0x6f50, 0x465a, [0x92'u8, 0x45, 0x11, 0x8b, 0xfd, 0x3b, 0x60, 0x07])
   var g2 = guid(0xb859ee5a'i32, 0xd838, 0x4b5b, [0xa2'u8, 0xe8, 0x1a, 0xdc, 0x7d, 0x93, 0xdb, 0x48])
   d2d1CreateFactory(0, addr g1, nil, addr d2dF) >= 0 and dwriteCreateFactory(0, addr g2, addr dwF) >= 0
+
+proc drawLine*(rt: pointer, x1, y1, x2, y2: float32, br: pointer, w: float32) =
+  cast[proc(t: pointer, a, b: Pt, br: pointer, w: float32, s: pointer) {.stdcall.}](vt(rt, 15))(
+    rt, Pt(x: x1, y: y1), Pt(x: x2, y: y2), br, w, nil)
+
+proc makePolygon*(pts: openArray[(float32, float32)]): pointer =
+  ## Geschlossener Linienzug (ID2D1PathGeometry); hängt nur an der Factory. nil bei Fehler.
+  if cast[proc(t: pointer, o: ptr pointer): HRESULT {.stdcall.}](vt(d2dF, 10))(d2dF, addr result) < 0: return nil
+  var sink: pointer
+  if cast[proc(t: pointer, o: ptr pointer): HRESULT {.stdcall.}](vt(result, 17))(result, addr sink) < 0: (release result; return)
+  var p: seq[Pt]
+  for (x, y) in pts: p.add Pt(x: x, y: y)
+  cast[proc(t: pointer, p: Pt, begin: uint32) {.stdcall.}](vt(sink, 5))(sink, p[0], 0)
+  cast[proc(t: pointer, p: ptr Pt, n: uint32) {.stdcall.}](vt(sink, 6))(sink, addr p[1], uint32(p.len - 1))
+  cast[proc(t: pointer, how: uint32) {.stdcall.}](vt(sink, 8))(sink, 1)   # geschlossen
+  let hr = cast[proc(t: pointer): HRESULT {.stdcall.}](vt(sink, 9))(sink)
+  release sink
+  if hr < 0: release result
+
+proc fillGeo*(rt, g, br: pointer) =
+  cast[proc(t, g, b, o: pointer) {.stdcall.}](vt(rt, 23))(rt, g, br, nil)
+proc drawGeo*(rt, g, br: pointer, w: float32) =
+  cast[proc(t, g, b: pointer, w: float32, s: pointer) {.stdcall.}](vt(rt, 22))(rt, g, br, w, nil)
+proc setOpacity*(br: pointer, o: float32) =
+  cast[proc(t: pointer, o: float32) {.stdcall.}](vt(br, 4))(br, o)
+
+proc makeGradient(rt: pointer, idx: int, props: pointer, stops: openArray[GradStop]): pointer =
+  var sc: pointer
+  if cast[proc(t, s: pointer, n, gamma, ext: uint32, o: ptr pointer): HRESULT {.stdcall.}](vt(rt, 9))(
+      rt, unsafeAddr stops[0], uint32 stops.len, 0, 0, addr sc) < 0: return nil
+  if cast[proc(t, p, bp, s: pointer, o: ptr pointer): HRESULT {.stdcall.}](vt(rt, idx))(rt, props, nil, sc, addr result) < 0: result = nil
+  release sc
+
+proc makeLinear*(rt: pointer, x1, y1, x2, y2: float32, stops: openArray[GradStop]): pointer =
+  var p = [x1, y1, x2, y2]
+  makeGradient(rt, 10, addr p, stops)
+
+proc makeRadial*(rt: pointer, x, y, r: float32, stops: openArray[GradStop]): pointer =
+  var p = [x, y, 0'f32, 0'f32, r, r]   # Mitte, Versatz, Radien
+  makeGradient(rt, 11, addr p, stops)
 
 proc makeHwndTarget*(hwnd: HWND, w, h: int, alpha = false): (pointer, pointer) =
   ## HwndRenderTarget (96 DPI, wir skalieren selbst in Pixeln) + eine wiederverwendbare Pinsel-Instanz.

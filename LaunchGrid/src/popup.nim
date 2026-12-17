@@ -24,10 +24,6 @@ const
   BackId = -2
   Cls = "LaunchGridMenu"
 
-template CBg: int = (if dark: 0x1E2128 else: 0xF7F8FA)
-template CHov: int = (if dark: 0x2E3440 else: 0xE5E8EE)
-template CText: int = (if dark: 0xECEFF4 else: 0x1F2328)
-template CMuted: int = (if dark: 0x8F98A8 else: 0x6B7280)
 
 proc rowH(it: MenuItem): int = (if it.id == 0: SepH else: ItemH)
 
@@ -85,17 +81,17 @@ proc paint() =
   var z = col(0, 0)
   clear(rt, z)
   var panel = RRect(rc: RectF(l: 0.5, t: 0.5, r: W - 0.5, b: float32(rc.bottom) - 0.5), rx: s(Radius), ry: s(Radius))
-  fill(CBg, if glassy: 0.88 else: 1); fillRR(rt, panel, brush)
+  fill(CMenu, if glassy: 0.88 else: 1); fillRR(rt, panel, brush)
   var t = Pad
   for i, it in shown:
     let h = rowH(it)
     if it.id == 0:
       var ln = RRect(rc: RectF(l: s(12), t: s(t + SepH div 2), r: W - s(12), b: s(t + SepH div 2) + 1))
-      fill(CHov); fillRR(rt, ln, brush)
+      fill(CRaised); fillRR(rt, ln, brush)
     else:
       if i == hover:
         var hr = RRect(rc: RectF(l: s(Pad), t: s(t), r: W - s(Pad), b: s(t + h)), rx: s(6), ry: s(6))
-        fill(CHov); fillRR(rt, hr, brush)
+        fill(CRaised); fillRR(rt, hr, brush)
       var mark = RectF(l: s(12), t: s(t), r: s(30), b: s(t + h))
       fill(CText)
       if it.checked: drawText(rt, "✓", fText, mark, brush)
@@ -106,7 +102,7 @@ proc paint() =
         var ar = RectF(l: W - s(40), t: s(t), r: W - s(16), b: s(t + h))
         fill(CMuted); drawText(rt, "›", fRight, ar, brush)
     t += h
-  fill(CHov); drawRR(rt, panel, brush, 1)
+  fill(CRaised); drawRR(rt, panel, brush, 1)
   if endDraw(rt) == RecreateTarget: (release brush; release rt)
 
 proc activate(i: int) =

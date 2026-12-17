@@ -46,6 +46,10 @@ var rs = ca; rs.cols = 5; rs.hotkey = "Ctrl+F1"; rs.pages[0].tiles[0] = Tile(nam
 resetSettings(rs)
 doAssert rs.cols == 3 and rs.hotkey == "Alt+Space" and rs.accent == "blue" and rs.pages[0].tiles[0].name == "A"
 
+# Skin: ohne Eintrag bleibt das bisherige Aussehen, die Wahl übersteht das Speichern
+doAssert d.skin == "Klassisch" and fromJson(parseJson("{}")).skin == "Klassisch"
+doAssert fromJson(fromJson(parseJson("""{"skin": "2044"}""")).toJson).skin == "2044"
+
 # Seitenverwaltung + "Zuletzt gestartet"
 var pc = defaultConfig()
 addPage(pc); doAssert pc.pages.len == 4 and pc.pages[3].name == "Seite 4"

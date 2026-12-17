@@ -4,6 +4,7 @@ import std/unicode
 type
   Grid* = object
     cols*, rows*, tw*, th*, gap*: int
+    margin*: int   # Platz für das Leuchten außerhalb des Rahmens (Skin)
   Rect* = tuple[l, t, r, b: int]
 
 const
@@ -18,13 +19,28 @@ proc sc*(v, dpi: int): int = (v * dpi + 48) div 96  # wie MulDiv(v, dpi, 96)
 proc slots*(g: Grid): int = g.cols * g.rows
 
 proc winSize*(g: Grid, dpi: int): (int, int) =
-  (2 * sc(Pad, dpi) + sc(g.cols * g.tw + (g.cols - 1) * g.gap, dpi),
-   sc(Pad, dpi) + sc(g.rows * g.th + (g.rows - 1) * g.gap, dpi) + sc(IndH, dpi) + sc(BotPad, dpi))
+  (2 * (sc(g.margin, dpi) + sc(Pad, dpi)) + sc(g.cols * g.tw + (g.cols - 1) * g.gap, dpi),
+   2 * sc(g.margin, dpi) + sc(Pad, dpi) + sc(g.rows * g.th + (g.rows - 1) * g.gap, dpi) + sc(IndH, dpi) + sc(BotPad, dpi))
 
 proc tileRect*(g: Grid, i, dpi: int): Rect =
-  let l = sc(Pad, dpi) + (i mod g.cols) * sc(g.tw + g.gap, dpi)
-  let t = sc(Pad, dpi) + (i div g.cols) * sc(g.th + g.gap, dpi)
+  let l = sc(g.margin, dpi) + sc(Pad, dpi) + (i mod g.cols) * sc(g.tw + g.gap, dpi)
+  let t = sc(g.margin, dpi) + sc(Pad, dpi) + (i div g.cols) * sc(g.th + g.gap, dpi)
   (l, t, l + sc(g.tw, dpi), t + sc(g.th, dpi))
+
+proc dotsY*(g: Grid, dpi: int): int =
+  ## Mitte der Zeile mit Seitenname und Seitenpunkten.
+  g.winSize(dpi)[1] - sc(g.margin, dpi) - sc(BotPad, dpi) - sc(IndH, dpi) div 2
+
+proc cutOutline*(l, t, r, b, corner, notch: float32): seq[(float32, float32)] =
+  ## Umriss mit abgeschrägten Ecken; die Mitte jeder Seite ist um `notch` eingerückt. Im Uhrzeigersinn ab oben links.
+  let (w, h) = (r - l, b - t)
+  let c = min(corner, min(w, h) / 3)
+  let (x1, x2, y1, y2) = (l + w * 0.34, r - w * 0.34, t + h * 0.34, b - h * 0.34)
+  let n = notch
+  @[(l + c, t), (x1, t), (x1 + n, t + n), (x2 - n, t + n), (x2, t), (r - c, t),
+    (r, t + c), (r, y1), (r - n, y1 + n), (r - n, y2 - n), (r, y2), (r, b - c),
+    (r - c, b), (x2, b), (x2 - n, b - n), (x1 + n, b - n), (x1, b), (l + c, b),
+    (l, b - c), (l, y2), (l + n, y2 - n), (l + n, y1 + n), (l, y1), (l, t + c)]
 
 proc hitTest*(g: Grid, x, y, dpi: int): int =
   ## Index der Kachel unter (x,y) oder -1 (auch in den Lücken).

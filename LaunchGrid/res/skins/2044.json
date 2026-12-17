@@ -1,0 +1,20 @@
+{
+  "font": "Bahnschrift",
+  "dark": {
+    "bg": "#05070D", "menu": "#0A121C", "dialog": "#070C14", "tile": "#0E1A26", "row": "#0E1824",
+    "hover": "#1B3A4E", "raised": "#16293A", "high": "#24465C", "text": "#E6FCFF", "muted": "#8FB9CC",
+    "control": "#5CDCFF", "control_hover": "#9BEAFF", "on_control": "#05070D",
+    "edge1": "#4FD8FF", "edge2": "#9B6BFF", "edge3": "#FF9A4D", "glass1": "#1B3A4E", "glass2": "#2A1C1E",
+    "blue": "#5CDCFF", "cyan": "#4DFFD8", "amber": "#FF9A4D", "slate": "#9B8CFF"
+  },
+  "light": {
+    "bg": "#EEF3FA", "menu": "#F6F9FD", "dialog": "#EEF3FA", "tile": "#FFFFFF", "row": "#FFFFFF",
+    "hover": "#CFE3FF", "raised": "#DCE7F6", "high": "#BDD2F0", "text": "#0B1530", "muted": "#4A5A85",
+    "control": "#0077FF", "control_hover": "#005FCC", "on_control": "#FFFFFF",
+    "edge1": "#2F8CFF", "edge2": "#8A5BFF", "edge3": "#FF7A2E", "glass1": "#FFFFFF", "glass2": "#FCEBDD",
+    "blue": "#0077FF", "cyan": "#0097A7", "amber": "#D9640F", "slate": "#6A4FD8"
+  },
+  "frame": { "margin": 12, "corner": 22, "cut": true, "notch": 6, "shadow": false },
+  "tiles": { "radius": 8, "border": true, "opacity": 0.6 },
+  "effects": { "neon": true, "lines": true, "core": true, "title": true, "brackets": true, "sparks": true }
+}
