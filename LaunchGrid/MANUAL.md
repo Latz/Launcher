@@ -147,9 +147,15 @@ Ort: `%APPDATA%\LaunchGrid\config.json` (Tray → *Konfigurationsdatei öffnen*)
 
 ## 9. Skins
 
-Ein Skin bestimmt Farben, Schrift, Rahmen und Effekte. Du wechselst ihn im Tray-Menü unter *Skin*. Eingebaut sind `Klassisch` (Standard) und `2044` mit Neonrahmen und Funken beim Start:
+Ein Skin bestimmt Farben, Schrift, Rahmen und Effekte. Du wechselst ihn im Tray-Menü unter *Skin*. Eingebaut sind `Klassisch` (Standard), `2044` mit Neonrahmen und Funken beim Start, `LCARS` im Stil der Star-Trek-Konsolen und `Blade Runner` mit bernsteinfarbenen Bildröhren in einer Metallkonsole:
 
 ![Skin 2044](../docs/screenshots/launchgrid-2044.png)
+
+![Skin LCARS](../docs/screenshots/launchgrid-lcars.png)
+
+![Skin Blade Runner](../docs/screenshots/launchgrid-blade-runner.png)
+
+Bei `LCARS` stehen die Seiten links in der Leiste; ein Klick darauf wechselt die Seite. `LCARS` und `Blade Runner` sehen im hellen und dunklen Modus gleich aus.
 
 Raster, Kachelgröße, Abstand, Glas-Effekt, Fokus-Glow und Beschriftungen stellst du weiterhin in den Einstellungen ein. Auch die Akzentfarbe bleibt wählbar, der Skin legt nur die Farbtöne dazu fest.
 
@@ -171,21 +177,25 @@ Du gibst nur an, was anders sein soll. Alles andere kommt aus `Klassisch`:
 
 | Feld | Bedeutung |
 |---|---|
-| `font` | Schriftart |
+| `font`, `condensed` | Schriftart; `true` wählt ihren schmalen Schnitt, falls vorhanden |
 | `dark`, `light` | Farben je Modus als `#RRGGBB` (nächste Tabelle) |
 | `frame.margin` | Platz für das Leuchten außerhalb des Rahmens, 0–24 |
 | `frame.corner` | Eckenradius bzw. Länge der Abschrägung, 0–40 |
 | `frame.cut`, `frame.notch` | abgeschrägte statt runder Ecken; Einrückung der Seitenmitten dabei, 0–10 |
 | `frame.shadow` | weicher Schatten hinter dem Overlay |
+| `frame.rail` | Seitenleiste mit den Seiten, dazu Kopf- und Fußbalken in `edge1` bis `edge3` |
+| `frame.console`, `frame.subtitle` | Metallplatten mit Kopf- und Fußzeile, Kacheln als Bildröhren (hervorgehoben in `hover`); Text der Kopfzeile vor dem Hotkey |
 | `tiles.radius`, `tiles.opacity`, `tiles.border` | Eckenradius 0–40, Deckkraft 0–1 und feiner Rand der Kacheln |
+| `tiles.colors`, `tiles.text` | Liste von Farben, die reihum für die Kacheln gelten (statt `tile`); Textfarbe darauf (mit `frame.console`: auf der hervorgehobenen Kachel) |
+| `tiles.icon_tint` | zeichnet alle Icons einfarbig in diesem Ton |
 | `effects` | `true`/`false` für `neon` (leuchtender Rahmen), `lines` (Hintergrundraster), `core` (Lichtkern), `title` (Schriftzug), `brackets` (Starttaste als `[Q]`), `sparks` (Funken beim Start) |
 
 | Farbe | Verwendung |
 |---|---|
-| `bg`, `glass1`, `glass2` | Fläche des Overlays; mit `glass1`/`glass2` als Verlauf |
+| `bg`, `glass1`, `glass2` | Fläche des Overlays; mit `glass1`/`glass2` als Verlauf (`frame.console`: Metall) |
 | `tile`, `hover` | Kachel, hervorgehobene Kachel |
 | `text`, `muted` | Text, Nebentext |
-| `edge1`, `edge2`, `edge3` | Verlauf des Neonrahmens |
+| `edge1`, `edge2`, `edge3` | Verlauf des Neonrahmens; mit `frame.rail` Balken und Farbfelder |
 | `blue`, `cyan`, `amber`, `slate` | Farbtöne der Einstellung „Akzentfarbe“ |
 | `menu`, `dialog`, `row` | Fläche von Menüs und Dialogen, Zeilen und Textfelder |
 | `raised`, `high` | Knöpfe in Dialogen, normal und unter der Maus |

@@ -1,5 +1,5 @@
-## Skins: Aussehen und Layout als JSON-Datei, kein Code. Ohne Win32 → testbar.
-## Eingebaute Skins liegen in res/skins, eigene im Ordner „skins“ neben der config.json (Dateiname = Skin-Name).
+## Skins: appearance and layout as a JSON file, no code. No Win32 -> testable.
+## Built-in skins live in res/skins, custom ones in the "skins" folder next to config.json (file name = skin name).
 import std/[json, math, strutils]
 import i18n
 import ../../core/skin_util
@@ -10,71 +10,86 @@ type
     bg*, fg*, sub*, accent*, onAccent*, edge1*, edge2*, edge3*, glass1*, glass2*: uint32
   Skin* = object
     font*: string
+    condensed*: bool                     # condensed cut of the font, if available
     colors*: array[bool, Palette]        # Index: dunkel?
-    scale*: float                        # 1.0 = Kachel mit 240 DIP Kantenlänge
-    outline*: seq[(float, float)]        # Umriss im 240er-Raster der Kachel
+    scale*: float                        # 1.0 = tile with an edge length of 240 DIP
+    outline*: seq[(float, float)]        # outline in the tile's 240 grid
+    rail*: bool                          # side rail with header and footer bars (colours: edge1..3)
+    console*: bool                       # metal plates (glass1/glass2) with picture tubes
+    subtitle*: string                    # second header line (only with console)
+    iconTint*: uint32                    # Icons einfarbig in diesem Ton; 0 = Originalfarben
     cards*: bool
-    cardW*, cardH*, distance*: float     # Abstand der Karten und Bögen von der Kachelmitte
+    cardColors*: seq[uint32]             # one per card in turn; empty = glass
+    onCard*: uint32                      # text on coloured cards
+    cardW*, cardH*, distance*: float     # distance of the cards and arcs from the tile centre
     arcs*, sparks*, core*, glow*, chip*, title*, footer*: bool
 
 const
   DefaultSkin* = "2044"
-  Builtin = [(DefaultSkin, staticRead("../res/skins/2044.json")), ("Klassisch", staticRead("../res/skins/Klassisch.json"))]
+  Builtin = [(DefaultSkin, staticRead("../res/skins/2044.json")), ("Klassisch", staticRead("../res/skins/Klassisch.json")),
+             ("LCARS", staticRead("../res/skins/LCARS.json")), ("Blade Runner", staticRead("../res/skins/Blade Runner.json"))]
 
 proc rounded(radius: float): seq[(float, float)] =
-  ## Abgerundetes Quadrat als Linienzug, damit beim Zeichnen jeder Umriss gleich behandelt wird.
+  ## Rounded square as a polyline, so every outline is treated the same when drawing.
   const (Lo, Hi, Steps) = (2.0, 238.0, 10)
-  for i, (cx, cy) in [(Hi - radius, Lo + radius), (Hi - radius, Hi - radius), (Lo + radius, Hi - radius), (Lo + radius, Lo + radius)]:
-    for k in 0 .. Steps:
-      let a = (i.float - 1 + k / Steps) * PI / 2
-      result.add (cx + radius * cos(a), cy + radius * sin(a))
+  for cornerIndex, (centerX, centerY) in [(Hi - radius, Lo + radius), (Hi - radius, Hi - radius), (Lo + radius, Hi - radius), (Lo + radius, Lo + radius)]:
+    for step in 0 .. Steps:
+      let angle = (cornerIndex.float - 1 + step / Steps) * PI / 2
+      result.add (centerX + radius * cos(angle), centerY + radius * sin(angle))
 
 proc parseSkin*(text: string, base = Skin()): Skin =
-  ## Fehlende Felder behalten den Wert aus `base`; Zahlen werden begrenzt, falsche Typen abgelehnt.
-  let j = parseJson(text)
-  if j.kind != JObject: badField("{}")
+  ## Missing fields keep the value from `base`; numbers are clamped, wrong types rejected.
+  let skinJson = parseJson(text)
+  if skinJson.kind != JObject: badField("{}")
   result = base
-  j.read("font", result.font)
+  skinJson.read("font", result.font)
+  skinJson.read("condensed", result.condensed)
   for (name, isDark) in [("dark", true), ("light", false)]:
-    let c = j.section(name)
-    for field, v in result.colors[isDark].fieldPairs:
-      c.readColor(when field == "onAccent": "on_accent" else: field, v)
-  let t = j.section("tile")
-  t.read("scale", result.scale, 0.6, 2.0)
-  if (let o = t{"outline"}; o != nil):
-    if o.kind != JArray or o.len notin 3 .. 64: badField("outline")
+    let colorSection = skinJson.section(name)
+    for field, colorValue in result.colors[isDark].fieldPairs:
+      colorSection.readColor(when field == "onAccent": "on_accent" else: field, colorValue)
+  let tileSection = skinJson.section("tile")
+  tileSection.read("scale", result.scale, 0.6, 2.0)
+  if (let outlineNode = tileSection{"outline"}; outlineNode != nil):
+    if outlineNode.kind != JArray or outlineNode.len notin 3 .. 64: badField("outline")
     result.outline.setLen(0)
-    for p in o:
-      if p.kind != JArray or p.len != 2 or p[0].kind notin {JInt, JFloat} or p[1].kind notin {JInt, JFloat}: badField("outline")
-      result.outline.add (clamp(p[0].getFloat, 0.0, 240.0), clamp(p[1].getFloat, 0.0, 240.0))
-  elif t{"radius"} != nil:
-    var r = 0.0
-    t.read("radius", r, 0.0, 118.0)
-    result.outline = rounded(r)
-  let c = j.section("cards")
-  c.read("show", result.cards)
-  c.read("width", result.cardW, 120.0, 320.0)
-  c.read("height", result.cardH, 50.0, 100.0)
-  c.read("distance", result.distance, 150.0, 500.0)
-  let e = j.section("effects")
-  for field, v in result.fieldPairs:
-    when field in ["arcs", "sparks", "core", "glow", "chip", "title", "footer"]: e.read(field, v)
+    for pointNode in outlineNode:
+      if pointNode.kind != JArray or pointNode.len != 2 or pointNode[0].kind notin {JInt, JFloat} or pointNode[1].kind notin {JInt, JFloat}: badField("outline")
+      result.outline.add (clamp(pointNode[0].getFloat, 0.0, 240.0), clamp(pointNode[1].getFloat, 0.0, 240.0))
+  elif tileSection{"radius"} != nil:
+    var radius = 0.0
+    tileSection.read("radius", radius, 0.0, 118.0)
+    result.outline = rounded(radius)
+  tileSection.read("rail", result.rail)
+  tileSection.read("console", result.console)
+  tileSection.read("subtitle", result.subtitle)
+  tileSection.readColor("icon_tint", result.iconTint)
+  let cardsSection = skinJson.section("cards")
+  cardsSection.read("show", result.cards)
+  cardsSection.read("width", result.cardW, 120.0, 320.0)
+  cardsSection.read("height", result.cardH, 50.0, 100.0)
+  cardsSection.read("distance", result.distance, 150.0, 500.0)
+  cardsSection.readColors("colors", result.cardColors)
+  cardsSection.readColor("text", result.onCard)
+  let effectsSection = skinJson.section("effects")
+  for field, effectEnabled in result.fieldPairs:
+    when field in ["arcs", "sparks", "core", "glow", "chip", "title", "footer"]: effectsSection.read(field, effectEnabled)
 
 proc builtinText*(name = DefaultSkin): string =
-  for (n, text) in Builtin:
-    if cmpIgnoreCase(n, name) == 0: return text
+  for (skinName, text) in Builtin:
+    if cmpIgnoreCase(skinName, name) == 0: return text
 
 proc defaultSkin*(): Skin = parseSkin(builtinText())
 
 proc listSkins*(dir: string): seq[string] =
   var names: seq[string]
-  for (n, _) in Builtin: names.add n
+  for (skinName, _) in Builtin: names.add skinName
   skin_util.listSkins(dir, names)
 
 proc loadSkin*(dir, name: string): Skin =
-  ## Wirft bei unbekanntem Namen oder ungültiger Datei.
+  ## Raises for an unknown name or an invalid file.
   let path = skinFile(dir, name)
   let text = if path.len > 0: readFile(path) else: builtinText(name)
   if text.len == 0: raise newException(ValueError, tr(mErrSkinMissing))
   try: parseSkin(text, defaultSkin())
-  except SkinFieldError as e: raise newException(ValueError, tr(mErrSkinField, e.msg))
+  except SkinFieldError as fieldError: raise newException(ValueError, tr(mErrSkinField, fieldError.msg))

@@ -1,0 +1,14 @@
+{
+  "font": "Consolas",
+  "dark": {
+    "bg": "#140B06", "fg": "#FFA94D", "sub": "#B98550", "accent": "#F09A38", "on_accent": "#1A0C04",
+    "edge1": "#FFC46B", "edge2": "#F08A2C", "edge3": "#FFE7B0", "glass1": "#4A4740", "glass2": "#24221F"
+  },
+  "light": {
+    "bg": "#140B06", "fg": "#FFA94D", "sub": "#B98550", "accent": "#F09A38", "on_accent": "#1A0C04",
+    "edge1": "#FFC46B", "edge2": "#F08A2C", "edge3": "#FFE7B0", "glass1": "#4A4740", "glass2": "#24221F"
+  },
+  "tile": { "scale": 1.25, "radius": 10, "console": true, "subtitle": "TYRELL CORP • DIRECT LINK", "icon_tint": "#FF9E3D" },
+  "cards": { "show": true, "width": 190, "height": 60, "distance": 150 },
+  "effects": { "arcs": false, "sparks": true, "core": true, "glow": false, "chip": false, "title": false, "footer": true }
+}

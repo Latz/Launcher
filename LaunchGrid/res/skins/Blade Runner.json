@@ -1,0 +1,20 @@
+{
+  "font": "Consolas",
+  "dark": {
+    "bg": "#14110E", "menu": "#1A1511", "dialog": "#14110E", "tile": "#120804", "row": "#211A14",
+    "hover": "#F09A38", "raised": "#352920", "high": "#50392A", "text": "#FFA94D", "muted": "#B98550",
+    "control": "#F09A38", "control_hover": "#FFBE6B", "on_control": "#1A0C04",
+    "edge1": "#FFC46B", "edge2": "#F08A2C", "edge3": "#FFE7B0", "glass1": "#4A4740", "glass2": "#24221F",
+    "blue": "#6FC3DF", "cyan": "#5FD6C0", "amber": "#FFB347", "slate": "#A9A0D8"
+  },
+  "light": {
+    "bg": "#14110E", "menu": "#1A1511", "dialog": "#14110E", "tile": "#120804", "row": "#211A14",
+    "hover": "#F09A38", "raised": "#352920", "high": "#50392A", "text": "#FFA94D", "muted": "#B98550",
+    "control": "#F09A38", "control_hover": "#FFBE6B", "on_control": "#1A0C04",
+    "edge1": "#FFC46B", "edge2": "#F08A2C", "edge3": "#FFE7B0", "glass1": "#4A4740", "glass2": "#24221F",
+    "blue": "#6FC3DF", "cyan": "#5FD6C0", "amber": "#FFB347", "slate": "#A9A0D8"
+  },
+  "frame": { "margin": 0, "corner": 10, "cut": false, "notch": 0, "shadow": true, "console": true, "subtitle": "TYRELL CORP • DIRECT LINK" },
+  "tiles": { "radius": 15, "border": false, "opacity": 1, "text": "#2A1204", "icon_tint": "#FF9E3D" },
+  "effects": { "neon": false, "lines": false, "core": false, "title": false, "brackets": true, "sparks": true }
+}

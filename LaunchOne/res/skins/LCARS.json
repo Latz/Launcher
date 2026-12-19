@@ -1,0 +1,16 @@
+{
+  "font": "Bahnschrift",
+  "condensed": true,
+  "dark": {
+    "bg": "#000000", "fg": "#FFD08A", "sub": "#D9A860", "accent": "#F0942E", "on_accent": "#000000",
+    "edge1": "#E8922F", "edge2": "#A9A9DB", "edge3": "#FFB080", "glass1": "#000000", "glass2": "#000000"
+  },
+  "light": {
+    "bg": "#000000", "fg": "#FFD08A", "sub": "#D9A860", "accent": "#F0942E", "on_accent": "#000000",
+    "edge1": "#E8922F", "edge2": "#A9A9DB", "edge3": "#FFB080", "glass1": "#000000", "glass2": "#000000"
+  },
+  "tile": { "scale": 1.25, "radius": 14, "rail": true },
+  "cards": { "show": true, "width": 180, "height": 56, "distance": 150, "text": "#000000",
+             "colors": ["#DDB05F", "#FFB080", "#A9A9DB", "#A9CDE9", "#FAD47A"] },
+  "effects": { "arcs": false, "sparks": false, "core": false, "glow": false, "chip": false, "title": false, "footer": true }
+}

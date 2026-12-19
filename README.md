@@ -19,7 +19,7 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 |---|---|
 | LaunchOne | Eine einzelne Kachel: ein Tastendruck startet das Programm, das du dieser Taste zugewiesen hast. [Handbuch](LaunchOne/docs/MANUAL.md) |
 | LaunchGrid | Raster aus Kacheln auf mehreren Seiten: per Taste oder Klick starten, Kacheln per Drag & Drop belegen. [Handbuch](LaunchGrid/MANUAL.md) |
-| LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. |
+| LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. Skins `Klassisch`, `2044`, `LCARS` und `Blade Runner` im Tray-Menü. |
 | LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. |
 | LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
 

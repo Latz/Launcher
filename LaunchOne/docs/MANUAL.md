@@ -203,7 +203,9 @@ fehlgeschlagen“ oder „config.json fehlerhaft“.
 ### Skins
 
 Ein Skin bestimmt Farben, Schrift, Form und Anordnung. Du wechselst ihn im Tray-Menü unter **Skin**.
-Eingebaut sind `2044` (Standard) und `Klassisch`, das nur eine schlichte Kachel ohne Karten zeigt.
+Eingebaut sind `2044` (Standard), `Klassisch` mit einer schlichten Kachel ohne Karten, `LCARS` im Stil der
+Star-Trek-Konsolen und `Blade Runner` mit bernsteinfarbener Bildröhre in einer Metallkonsole. `LCARS` und
+`Blade Runner` sehen im hellen und dunklen Modus gleich aus.
 
 <p align="center"><img src="images/skin-klassisch-dark.png" width="228" alt="Skin Klassisch"></p>
 
@@ -226,11 +228,15 @@ Du musst nur angeben, was anders sein soll. Alles andere kommt aus `2044`:
 
 | Feld | Bedeutung |
 |---|---|
-| `font` | Schriftart |
+| `font`, `condensed` | Schriftart; `true` wählt ihren schmalen Schnitt, falls vorhanden |
 | `dark`, `light` | Farben je Modus als `#RRGGBB`: `bg` (Fläche), `fg` (Text), `sub` (Nebentext), `accent`, `on_accent` (Text auf Akzent), `edge1`–`edge3` (Verlauf des Rahmens), `glass1`, `glass2` (Verlauf der Kachel) |
 | `tile.scale` | Größe der Kachel, 0.6–2 (1 = 240 Pixel bei 100 %) |
 | `tile.radius` | abgerundetes Quadrat mit diesem Eckenradius, 0–118 |
 | `tile.outline` | eigener Umriss: 3–64 Punkte `[x, y]` auf einem Raster von 0 bis 240; hat Vorrang vor `radius` |
+| `tile.rail` | Seitenleiste mit Kopf- und Fußbalken (Farben: `edge1`–`edge3`) |
+| `tile.console` | Metallplatten (`glass1`/`glass2`) mit Bildröhre; `tile.subtitle` ist die zweite Kopfzeile |
+| `tile.icon_tint` | Icons einfarbig in diesem Ton (`#RRGGBB`) |
+| `cards.colors`, `cards.text` | Karten reihum in diesen Farben statt Glas, mit dieser Textfarbe |
 | `cards.show` | Karten neben der Kachel |
 | `cards.width`, `cards.height` | Kartengröße, 120–320 und 50–100 |
 | `cards.distance` | Abstand der Karten und Bögen von der Mitte, 150–500 |

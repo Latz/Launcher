@@ -1,9 +1,10 @@
 ## Meilenstein 1: Overlay, Direct2D-Raster, Tray, Hotkey (Alt+Leertaste).
-## Direct2D/DirectWrite haben kein winim-Binding -> minimale vtable-Aufrufe.
+## Direct2D/DirectWrite have no winim binding -> minimal vtable calls.
 import winim/lean
 import winim/inc/shellapi
 import std/os
 import std/strutils
+from std/unicode import toUpper
 import std/[math, times]
 import layout, config, d2d, settings, tiledit, shell, icons, hooks, theme, shadow, popup, skin
 import ../../core/dpi_window
@@ -15,309 +16,467 @@ const
   WmTray = WM_APP + 1
   IdHotkey = 1
   IdQuit = 100
-proc msgFilter(h: HWND, m: UINT, a: DWORD, p: pointer): WINBOOL
+proc msgFilter(windowHandle: HWND, message: UINT, action: DWORD, filterStruct: pointer): WINBOOL
   {.stdcall, dynlib: "user32", importc: "ChangeWindowMessageFilterEx".}
 
 
 const
   FadeMs = 140   # Dauer Ein-/Ausblenden
-  SparkMs = 300  # Ausblenden mit Starteffekt
+  SparkMs = 300  # fade-out with the launch effect
   Palette = [0x5E81AC, 0x88C0D0, 0xA3BE8C, 0xEBCB8B, 0xD08770, 0xB48EAD, 0xBF616A, 0x81A1C1, 0x8FBCBB]
 
 
 var
   hwnd: HWND
-  rt, brush, fmtName, fmtBadge, fmtInit, fmtLeft, fmtTitle: pointer
-  edgeBrush, glassBrush, coreBrush: pointer   # Verläufe des Skins, gehören zum Render-Target
-  outline, innerLine: pointer                 # Umriss bei abgeschrägten Ecken (nil = abgerundetes Rechteck)
-  decoKey: (int, int, int, bool)              # Größe, DPI und Design, für die Verläufe und Umriss gelten
-  showHelp: bool     # Tastenübersicht über den Kacheln
-  lastPage, lastSlot = -1   # zuletzt gestartete Kachel (nur im Speicher)
-  dragFrom = -1      # Kachel, auf der die linke Maustaste gedrückt wurde (Klick oder Umsortieren)
-  moving: bool       # langer Klick erkannt: Kachel wird verschoben (Cursor = Kreuz)
-  dragX, dragY, grabDx, grabDy: int   # Zeiger beim Verschieben, Griffpunkt relativ zur Kachel
-  dragPage: int      # Seite der verschobenen Kachel (Ziel kann eine andere Seite sein)
-  dotHover = -1      # Seitenpunkt, über dem beim Verschieben verweilt wird
-  dropSlot = -1      # Kachel unter einem Datei-Drag aus einem anderen Fenster (Rückmeldung)
-  hl: array[MaxSlots, float32]   # Hervorhebung je Kachel 0..1, läuft dem Fokus weich hinterher (Timer 9)
-  fadeDir: int       # Ein-/Ausblenden (Timer 10): 1 = ein, -1 = aus, 0 = ruht
+  renderTarget, brush, nameFormat, badgeFormat, initialFormat, leftFormat, titleFormat, headFormat, labelFormat, smallFormat: pointer
+  edgeBrush, glassBrush, coreBrush: pointer   # gradients of the skin, bound to the render target
+  outline, innerLine: pointer                 # outline for cut corners (nil = rounded rectangle)
+  plateBrush, screenBrush, litBrush: pointer  # console: metal plates, dark and bright picture tube (nil = other skin)
+  elbowTop, elbowBottom: pointer                 # elbows of the side rail (nil = skin without a rail)
+  decoKey: (int, int, int, bool, int)         # size, DPI, theme and page count the gradients and outline were built for
+  showHelp: bool     # key overview on top of the tiles
+  lastPage, lastSlot = -1   # tile launched last (in memory only)
+  dragFrom = -1      # tile the left mouse button was pressed on (click or reorder)
+  moving: bool       # long click recognised: the tile is being moved (cursor = cross)
+  dragX, dragY, grabDx, grabDy: int   # pointer while moving, grab point relative to the tile
+  dragPage: int      # page of the tile being moved (the target may be on another page)
+  dotHover = -1      # page dot the pointer is lingering over while moving
+  dropSlot = -1      # tile under a file drag from another window (feedback)
+  highlight: array[MaxSlots, float32]   # highlight per tile 0..1, follows the focus smoothly (timer 9)
+  fadeDir: int       # fade in/out (timer 10): 1 = in, -1 = out, 0 = idle
   fadeStart: DWORD
   fadeMs = FadeMs
-  sparkSlot = -1     # gestartete Kachel, die beim Ausblenden Funken sprüht
-  tipHover, tipSlot = -1   # Kachel unter der Maus / Kachel, deren Tooltip gerade sichtbar ist
-  tipX, tipY: int    # Mausposition beim Einblenden des Tooltips (Client)
+  sparkSlot = -1     # tile that was launched and sprays sparks while fading out
+  tipHover, tipSlot = -1   # tile under the mouse / tile whose tooltip is currently visible
+  tipX, tipY: int    # mouse position (client) when the tooltip appeared
   curDpi = 96
   page = 0
   focus = 0
   cfg: Config
-  grid = DefaultGrid   # aus cfg abgeleitet (applyConfig)
+  grid = DefaultGrid   # derived from cfg (applyConfig)
   cfgPath: string
-  skinTime: Time     # Änderungszeit der aktiven Skin-Datei; weicht sie ab, lädt showOverlay neu
+  skinTime: Time     # modification time of the active skin file; if it differs, showOverlay reloads
   skinError: string
   hotkeyOk = true
-  panelA = 1'f32     # Deckkraft der Fläche (Glas-Effekt: < 1, Hintergrund scheint durch)
-  shadowWnd: HWND
+  panelAlpha = 1'f32     # opacity of the panel (glass effect: < 1, background shows through)
+  shadowWindow: HWND
 
 template cAccent: int = accentColor(cfg.accent)
 
 proc keys(): string = keyChars(grid, cfg.numpad)
 
 proc isMissing(path: string): bool =
-  ## Ziel nicht auffindbar. URIs wie "ms-settings:" haben nie ein Icon und gelten nicht als fehlend.
-  path.len > 0 and path.find(':') <= 1 and getIcon(rt, path) == nil
+  ## Target not found. URIs such as "ms-settings:" never have an icon and do not count as missing.
+  path.len > 0 and path.find(':') <= 1 and getIcon(renderTarget, path) == nil
 
 proc makeTarget() =
-  if rt != nil: return
-  let (w, h) = winSize(grid, curDpi)
-  (rt, brush) = makeHwndTarget(hwnd, w, h, true)   # mit Alpha: weiche Ecken, durchscheinende Fläche
+  if renderTarget != nil: return
+  let (width, height) = winSize(grid, curDpi)
+  (renderTarget, brush) = makeHwndTarget(hwnd, width, height, true)   # with alpha: soft corners, translucent panel
 
 proc dropDeco() =
   release edgeBrush; release glassBrush; release coreBrush
-  release outline; release innerLine
+  release plateBrush; release screenBrush; release litBrush
+  release outline; release innerLine; release elbowTop; release elbowBottom
 
 proc dropTarget() =
-  dropDeco(); release brush; release rt
+  dropDeco(); release brush; release renderTarget
 
-proc makeDeco(w, h: int) =
-  ## Verläufe und Umriss des Skins für die aktuelle Größe anlegen.
-  let key = (w, h, curDpi, dark)
-  if edgeBrush != nil and key == decoKey: return
+proc makeDeco(width, height: int) =
+  ## Build the skin's gradients and outline for the current size.
+  let designKey = (width, height, curDpi, dark, cfg.pages.len)
+  if edgeBrush != nil and designKey == decoKey: return
   dropDeco()
-  decoKey = key
-  let (fw, fh) = (float32 w, float32 h)
-  edgeBrush = makeLinear(rt, 0, fh * 0.4, fw, fh * 0.6, [GradStop(pos: 0, color: col(CEdge1)), GradStop(pos: 0.5, color: col(CEdge1)),
+  decoKey = designKey
+  let (floatWidth, floatHeight) = (float32 width, float32 height)
+  edgeBrush = makeLinear(renderTarget, 0, floatHeight * 0.4, floatWidth, floatHeight * 0.6, [GradStop(pos: 0, color: col(CEdge1)), GradStop(pos: 0.5, color: col(CEdge1)),
                                                         GradStop(pos: 0.75, color: col(CEdge2)), GradStop(pos: 1, color: col(CEdge3))])
-  glassBrush = makeLinear(rt, 0, 0, fw, fh, [GradStop(pos: 0, color: col(CGlass1)), GradStop(pos: 0.5, color: col(CBg)), GradStop(pos: 1, color: col(CGlass2))])
-  coreBrush = makeRadial(rt, fw / 2, fh / 2, min(fw, fh) * 0.5, [GradStop(pos: 0, color: col(CEdge1, 0.5)), GradStop(pos: 0.45, color: col(CEdge2, 0.2)),
+  glassBrush = makeLinear(renderTarget, 0, 0, floatWidth, floatHeight, [GradStop(pos: 0, color: col(CGlass1)), GradStop(pos: 0.5, color: col(CBg)), GradStop(pos: 1, color: col(CGlass2))])
+  coreBrush = makeRadial(renderTarget, floatWidth / 2, floatHeight / 2, min(floatWidth, floatHeight) * 0.5, [GradStop(pos: 0, color: col(CEdge1, 0.5)), GradStop(pos: 0.45, color: col(CEdge2, 0.2)),
                                                               GradStop(pos: 1, color: col(CEdge2, 0))])
   if look.cut:
-    let k = float32(curDpi) / 96
-    let (m, c, n) = (float32(look.margin) * k + 0.5, float32(look.corner) * k, float32(look.notch) * k)
-    outline = makePolygon(cutOutline(m, m, fw - m, fh - m, c, n))
-    let i = m + 5 * k
-    innerLine = makePolygon(cutOutline(i, i, fw - i, fh - i, max(0, c - 3 * k), n))
+    let dpiScale = float32(curDpi) / 96
+    let (margin, cornerSize, notchSize) = (float32(look.margin) * dpiScale + 0.5, float32(look.corner) * dpiScale, float32(look.notch) * dpiScale)
+    outline = makePolygon(cutOutline(margin, margin, floatWidth - margin, floatHeight - margin, cornerSize, notchSize))
+    let innerInset = margin + 5 * dpiScale
+    innerLine = makePolygon(cutOutline(innerInset, innerInset, floatWidth - innerInset, floatHeight - innerInset, max(0, cornerSize - 3 * dpiScale), notchSize))
+  if look.console:   # in the unit square, placeBrush maps them onto the plates and tiles
+    plateBrush = makeLinear(renderTarget, 0, 0, 0, 1, [GradStop(pos: 0, color: col(CGlass1)), GradStop(pos: 1, color: col(CGlass2))])
+    screenBrush = makeRadial(renderTarget, 0.5, 0.5, 0.72, [GradStop(pos: 0, color: col(mixColor(CTile, CHover, 0.16))), GradStop(pos: 1, color: col(CTile))])
+    litBrush = makeRadial(renderTarget, 0.5, 0.5, 0.72, [GradStop(pos: 0, color: col(mixColor(CHover, 0xFFF0C8, 0.55))), GradStop(pos: 0.6, color: col(CHover)),
+                                              GradStop(pos: 1, color: col(mixColor(CHover, CTile, 0.6)))])
+  if look.rail:
+    let dpiScale = float32(curDpi) / 96
+    let railInset = float32(sc(grid.margin + BotPad, curDpi))
+    let (tileLeftX, railGap) = (float32(tileRect(grid, 0, curDpi).l), float32(sc(RailGap, curDpi)))
+    let (first, last) = (railSeg(grid, 0, curDpi), railSeg(grid, cfg.pages.len, curDpi))
+    let corner = max(0, float32(look.corner) * dpiScale - 4 * dpiScale)
+    elbowTop = makePolygon(elbow(railInset, railInset, tileLeftX - 6 * dpiScale, float32(first.t) - railGap, RailW * dpiScale, HeadH * dpiScale, corner, 12 * dpiScale))
+    elbowBottom = makePolygon(elbow(railInset, floatHeight - railInset, tileLeftX - 6 * dpiScale, float32(last.b) + railGap, RailW * dpiScale, FootH * dpiScale, corner, 12 * dpiScale))
 
 proc makeFormats() =
-  release fmtName; release fmtBadge; release fmtInit; release fmtLeft; release fmtTitle
-  fmtName = makeFmt(float32 sc(12, curDpi), 400, true)
-  fmtBadge = makeFmt(float32 sc(10, curDpi), 600, true)
-  fmtInit = makeFmt(float32 sc(22, curDpi), 600, true)
-  fmtLeft = makeFmt(float32 sc(12, curDpi), 400, true, 0)
-  fmtTitle = makeFmt(float32 sc(12, curDpi), 700, true, 1)
+  release nameFormat; release badgeFormat; release initialFormat; release leftFormat; release titleFormat
+  release headFormat; release labelFormat; release smallFormat
+  nameFormat = makeFmt(float32 sc(12, curDpi), 400, true)
+  badgeFormat = makeFmt(float32 sc(10, curDpi), 600, true)
+  initialFormat = makeFmt(float32 sc(22, curDpi), 600, true)
+  leftFormat = makeFmt(float32 sc(12, curDpi), 400, true, 0)
+  titleFormat = makeFmt(float32 sc(12, curDpi), 700, true, 1)
+  let alignment = if look.console: 2'i32 else: 0'i32
+  headFormat = makeFmt(float32 sc(17, curDpi), 700, true, alignment)
+  labelFormat = makeFmt(float32 sc(13, curDpi), 700, true, alignment)
+  smallFormat = makeFmt(float32 sc(10, curDpi), 400, true, alignment)
 
 proc fadeP(): float32 = float32(GetTickCount() - fadeStart) / float32(fadeMs)
 
-proc noise(i: int, k: float32): float32 =
-  ## Fester Pseudozufall 0..1 je Index: Funken ohne gespeicherten Zustand.
-  let v = sin(float32(i) * 12.9898 + k * 78.233) * 43758.547
-  v - floor(v)
+proc noise(index: int, salt: float32): float32 =
+  ## Fixed pseudo-random 0..1 per index: sparks without stored state.
+  let raw = sin(float32(index) * 12.9898 + salt * 78.233) * 43758.547
+  raw - floor(raw)
 
 proc fade(): float32 =
-  ## Aktuelle Deckkraft des Overlays (1 = ruhend sichtbar).
+  ## Current opacity of the overlay (1 = fully visible at rest).
   if fadeDir == 0: 1'f32 else: fadeCurve(fadeP(), fadeDir == 1)
 
 proc paint() =
   makeTarget()
-  if fmtName == nil: makeFormats()
-  if rt == nil or fmtName == nil or fmtBadge == nil or fmtInit == nil or fmtLeft == nil or fmtTitle == nil: return
+  if nameFormat == nil: makeFormats()
+  if renderTarget == nil or nameFormat == nil or badgeFormat == nil or initialFormat == nil or leftFormat == nil or titleFormat == nil or
+    headFormat == nil or labelFormat == nil or smallFormat == nil: return
   let dpi = curDpi
-  template s(v: int): float32 = float32 sc(v, dpi)
-  let tr8 = float32(look.tileRadius) * float32(dpi) / 96
-  let fa = fade()   # Ein-/Ausblenden: wirkt auf alles Gezeichnete
-  proc fill(c: int, a = 1'f32) =
-    var cc = col(c, a * fa)
-    setColor(brush, cc)
-  var bg = col(CBg, 0)   # durchsichtig; die abgerundete Fläche deckt
-  let ta = (if panelA < 1: 0.85'f32 else: 1'f32) * float32(look.tileOpacity)
-  proc content(pg, i: int, L, T, R, B: float32, a = 1'f32) =
-    ## Icon und Name einer Kachel; a = Deckkraft (schwebende Kachel beim Verschieben).
-    let tile = cfg.pages[pg].tiles[i]
+  template scaled(value: int): float32 = float32 sc(value, dpi)
+  let tileCornerRadius = float32(look.tileRadius) * float32(dpi) / 96
+  let fadeAlpha = fade()   # fade in/out: affects everything drawn
+  proc fill(colorValue: int, alpha = 1'f32) =
+    var fillColor = col(colorValue, alpha * fadeAlpha)
+    setColor(brush, fillColor)
+  var clearColor = col(CBg, 0)   # transparent; the rounded panel provides the coverage
+  let tileAlpha = (if panelAlpha < 1: 0.85'f32 else: 1'f32) * float32(look.tileOpacity)
+  proc tileColor(tileIndex: int): int = (if look.tileColors.len > 0: int look.tileColors[tileIndex mod look.tileColors.len] else: CTile)
+  let onTile = if look.tileColors.len > 0: int look.onTile else: CText
+  let onTileMuted = if look.tileColors.len > 0: onTile else: CMuted
+  proc content(pageIndex, tileIndex: int, tileLeft, tileTop, tileRight, tileBottom: float32, contentAlpha = 1'f32) =
+    ## Icon and name of a tile; contentAlpha = opacity (floating tile while moving).
+    let tile = cfg.pages[pageIndex].tiles[tileIndex]
     let name = tile.name
     if name.len == 0: return
-    let cx = (L + R) / 2
-    let iy = if cfg.hideLabels: (T + B) / 2 - s(24) else: T + s(14)   # ohne Beschriftung mittig
-    var ic = RRect(rc: RectF(l: cx - s(24), t: iy, r: cx + s(24), b: iy + s(48)), rx: s(10), ry: s(10))
+    let railLabel = look.rail and not cfg.hideLabels   # name and target bottom left, icon top right next to the launch key
+    let lit = if not look.console: 0'f32 elif contentAlpha < 1: 1'f32 else: highlight[tileIndex]   # bright picture tube (contentAlpha < 1: floating tile)
+    let onTile = if look.console: mixColor(CText, int look.onTile, lit) else: onTile
+    let onTileMuted = if look.console: onTile else: onTileMuted
+    let iconCenterX = if railLabel: tileRight - scaled(32) else: (tileLeft + tileRight) / 2
+    let iconTopY = if cfg.hideLabels: (tileTop + tileBottom) / 2 - scaled(24) elif railLabel: tileTop + scaled(6) elif look.console: tileTop + scaled(9) else: tileTop + scaled(14)   # ohne Beschriftung mittig
+    let iconHalfSize = if look.console and not cfg.hideLabels: min(scaled(24), (tileBottom - tileTop - scaled(47)) / 2) else: scaled(24)   # low tile: leave room for the name
+    var iconRect = RRect(rc: RectF(l: iconCenterX - iconHalfSize, t: iconTopY, r: iconCenterX + iconHalfSize, b: iconTopY + 2 * iconHalfSize), rx: scaled(10), ry: scaled(10))
     let path = tile.path
-    let ico = getIcon(rt, path)
+    let iconBitmapPtr = getIcon(renderTarget, path)
     let gone = isMissing(path)
-    if ico != nil: drawBitmap(rt, ico, ic.rc, a * fa)
-    elif gone:   # Ziel fehlt: grauer Platzhalter mit "!"
-      fill(CHover, a); fillRR(rt, ic, brush)
-      fill(CMuted, a); drawText(rt, "!", fmtInit, ic.rc, brush)
-    else:   # kein Icon auffindbar (z.B. ms-settings:): farbiger Platzhalter mit Anfangsbuchstabe
-      fill(Palette[(i + pg * 3) mod Palette.len], a); fillRR(rt, ic, brush)
-      fill(CBg, a); drawText(rt, $name[0], fmtInit, ic.rc, brush)
-    if tile.admin:   # Schild unten rechts am Icon: startet als Administrator
-      let sh = getShield(rt)
-      if sh != nil:
-        var sr = RectF(l: ic.rc.r - s(14), t: ic.rc.b - s(14), r: ic.rc.r + s(2), b: ic.rc.b + s(2))
-        drawBitmap(rt, sh, sr, a * fa)
+    if iconBitmapPtr != nil:
+      if look.iconTint == 0 or lit < 1: drawBitmap(renderTarget, iconBitmapPtr, iconRect.rc, contentAlpha * fadeAlpha * (if look.iconTint == 0: 1'f32 else: 1 - lit))
+      if look.iconTint != 0 and lit > 0:
+        let darkIcon = getIcon(renderTarget, path, true)
+        if darkIcon != nil: drawBitmap(renderTarget, darkIcon, iconRect.rc, contentAlpha * fadeAlpha * lit)
+    elif gone:   # target missing: grey placeholder with "!"
+      fill(CHover, contentAlpha); fillRR(renderTarget, iconRect, brush)
+      fill(CMuted, contentAlpha); drawText(renderTarget, "!", initialFormat, iconRect.rc, brush)
+    else:   # no icon found (e.g. ms-settings:): coloured placeholder with the initial letter
+      fill(if look.iconTint != 0: mixColor(int look.iconTint, int look.onTile, lit) else: Palette[(tileIndex + pageIndex * 3) mod Palette.len], contentAlpha)
+      fillRR(renderTarget, iconRect, brush)
+      fill(if lit > 0.5: CHover else: CBg, contentAlpha); drawText(renderTarget, $name[0], initialFormat, iconRect.rc, brush)
+    if tile.admin:   # shield bottom right of the icon: launches as administrator
+      let shieldBitmap = getShield(renderTarget)
+      if shieldBitmap != nil:
+        var shieldRect = RectF(l: iconRect.rc.r - scaled(14), t: iconRect.rc.b - scaled(14), r: iconRect.rc.r + scaled(2), b: iconRect.rc.b + scaled(2))
+        drawBitmap(renderTarget, shieldBitmap, shieldRect, contentAlpha * fadeAlpha)
+    if look.console and lit > 0:   # target marks around the icon
+      let (markLeft, markTop, markRight, markBottom, markLength) = (iconRect.rc.l - scaled(5), iconRect.rc.t - scaled(3), iconRect.rc.r + scaled(5), iconRect.rc.b + scaled(3), scaled(8))
+      fill(int look.onTile, contentAlpha * lit)
+      for (x, stepX) in [(markLeft, markLength), (markRight, -markLength)]:
+        for (y, stepY) in [(markTop, markLength), (markBottom, -markLength)]:
+          drawLine(renderTarget, x, y, x + stepX, y, brush, scaled(1)); drawLine(renderTarget, x, y, x, y + stepY, brush, scaled(1))
     if cfg.hideLabels: return
-    var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
-    fill(if gone: CMuted else: CText, a); drawText(rt, ellipsize(name), fmtName, tr, brush)
-  beginDraw(rt)
-  clear(rt, bg)
+    if look.console:
+      proc fit(text: string, textFormat: pointer): string = ellipsize(text, max(4, int((tileRight - tileLeft - scaled(10)) / max(1, textWidth("W", textFormat)))))
+      var nameRect = RectF(l: tileLeft, t: tileBottom - scaled(36), r: tileRight, b: tileBottom - scaled(19))
+      var pathRect = RectF(l: tileLeft, t: tileBottom - scaled(21), r: tileRight, b: tileBottom - scaled(8))
+      fill(onTile, contentAlpha * (if gone: 0.6 else: 1)); drawText(renderTarget, fit(name.toUpper, labelFormat), labelFormat, nameRect, brush)
+      fill(onTile, contentAlpha * 0.75); drawText(renderTarget, fit(path.extractFilename.toUpper, smallFormat), smallFormat, pathRect, brush)
+      return
+    if railLabel:
+      var nameRect = RectF(l: tileLeft + scaled(7), t: tileBottom - scaled(33), r: tileRight - scaled(4), b: tileBottom - scaled(16))
+      var pathRect = RectF(l: tileLeft + scaled(7), t: tileBottom - scaled(18), r: tileRight - scaled(4), b: tileBottom - scaled(5))
+      fill(onTile, contentAlpha * (if gone: 0.6 else: 1))
+      drawText(renderTarget, ellipsize(name.toUpper), labelFormat, nameRect, brush)
+      drawText(renderTarget, ellipsize(path.extractFilename.toUpper, 18), smallFormat, pathRect, brush)
+      return
+    var textRect = RectF(l: tileLeft + scaled(4), t: tileBottom - scaled(28), r: tileRight - scaled(4), b: tileBottom - scaled(6))
+    fill(if gone: onTileMuted else: onTile, contentAlpha); drawText(renderTarget, ellipsize(name), nameFormat, textRect, brush)
+  beginDraw(renderTarget)
+  clear(renderTarget, clearColor)
   block:
-    let (ww, wh) = winSize(grid, dpi)
-    setScale(rt, 0.96 + 0.04 * fa, float32(ww) / 2, float32(wh) / 2)   # leichtes Aufzoomen beim Einblenden
-  let (w, h) = winSize(grid, dpi)
-  makeDeco(w, h)
-  let m = s(grid.margin)
+    let (windowWidthPx, windowHeightPx) = winSize(grid, dpi)
+    setScale(renderTarget, 0.96 + 0.04 * fadeAlpha, float32(windowWidthPx) / 2, float32(windowHeightPx) / 2)   # slight zoom-in while fading in
+  let (windowWidth, windowHeight) = winSize(grid, dpi)
+  makeDeco(windowWidth, windowHeight)
+  let panelMargin = scaled(grid.margin)
   let corner = float32(look.corner) * float32(dpi) / 96
-  var panel = RRect(rc: RectF(l: m + 0.5, t: m + 0.5, r: float32(w) - m - 0.5, b: float32(h) - m - 0.5), rx: corner, ry: corner)
-  proc stroke(b: pointer, w: float32) = (if outline != nil: drawGeo(rt, outline, b, w) else: drawRR(rt, panel, b, w))
+  var panel = RRect(rc: RectF(l: panelMargin + 0.5, t: panelMargin + 0.5, r: float32(windowWidth) - panelMargin - 0.5, b: float32(windowHeight) - panelMargin - 0.5), rx: corner, ry: corner)
+  proc stroke(strokeBrush: pointer, strokeWidth: float32) = (if outline != nil: drawGeo(renderTarget, outline, strokeBrush, strokeWidth) else: drawRR(renderTarget, panel, strokeBrush, strokeWidth))
   block:
-    var b = brush
-    if CGlass1 == CBg and CGlass2 == CBg or glassBrush == nil: fill(CBg, panelA)
-    else: (b = glassBrush; setOpacity(b, panelA * fa))
-    if outline != nil: fillGeo(rt, outline, b) else: fillRR(rt, panel, b)
-  if look.lines:   # feines Raster; der Abstand zum Rahmen hält es aus den abgeschrägten Ecken
-    let i = m + max(s(12), corner / 2 + 1)
+    var fillBrush = brush
+    if CGlass1 == CBg and CGlass2 == CBg or glassBrush == nil: fill(CBg, panelAlpha)
+    else: (fillBrush = glassBrush; setOpacity(fillBrush, panelAlpha * fadeAlpha))
+    if outline != nil: fillGeo(renderTarget, outline, fillBrush) else: fillRR(renderTarget, panel, fillBrush)
+  if look.lines:   # fine grid; the distance to the frame keeps it out of the cut corners
+    let gridInset = panelMargin + max(scaled(12), corner / 2 + 1)
     fill(CEdge1, 0.07)
-    var x = i
-    while x <= float32(w) - i: (drawLine(rt, x, i, x, float32(h) - i, brush, 1); x += s(24))
-    var y = i
-    while y <= float32(h) - i: (drawLine(rt, i, y, float32(w) - i, y, brush, 1); y += s(24))
+    var x = gridInset
+    while x <= float32(windowWidth) - gridInset: (drawLine(renderTarget, x, gridInset, x, float32(windowHeight) - gridInset, brush, 1); x += scaled(24))
+    var y = gridInset
+    while y <= float32(windowHeight) - gridInset: (drawLine(renderTarget, gridInset, y, float32(windowWidth) - gridInset, y, brush, 1); y += scaled(24))
   if look.core and coreBrush != nil:
-    setOpacity(coreBrush, fa)
-    fillEllipse(rt, float32(w) / 2, float32(h) / 2, float32(min(w, h)) / 2 - m, coreBrush)
-  for i in 0 ..< grid.slots:
-    let r = tileRect(grid, i, dpi)
-    let (L, T, R, B) = (float32 r.l, float32 r.t, float32 r.r, float32 r.b)
-    var rr = RRect(rc: RectF(l: L, t: T, r: R, b: B), rx: tr8, ry: tr8)
-    let empty = cfg.pages[page].tiles[i].path.len == 0
-    fill(mixColor(CTile, CHover, hl[i]), ta * (if empty: 0.45 else: 1))   # leere Kachel zurückgenommen
-    fillRR(rt, rr, brush)
-    if empty and not (moving and i == dragFrom and page == dragPage):
-      fill(CMuted, 0.55); drawText(rt, "+", fmtInit, rr.rc, brush)
+    setOpacity(coreBrush, fadeAlpha)
+    fillEllipse(renderTarget, float32(windowWidth) / 2, float32(windowHeight) / 2, float32(min(windowWidth, windowHeight)) / 2 - panelMargin, coreBrush)
+  proc paintRail() =
+    ## Side rail (segments = pages), header bar with page name and hotkey, footer bar with key hint.
+    let railInset = panelMargin + scaled(BotPad)
+    let segmentGap = scaled(RailGap)
+    let contentLeftX = float32 tileRect(grid, 0, dpi).l
+    let right = float32(windowWidth) - panelMargin - scaled(Pad)
+    proc bar(barLeft, barTop, barRight, barBottom: float32, barColor: int) =
+      var barRect = RRect(rc: RectF(l: barLeft, t: barTop, r: barRight, b: barBottom))
+      fill(barColor); fillRR(renderTarget, barRect, brush)
+    proc tail(barLeft, barTop, barBottom: float32) =   # bar from `barLeft`, two colour fields and a round end up to the right edge
+      let capLeft = right - scaled(14)
+      let segmentWidth = scaled(12)
+      bar(barLeft, barTop, capLeft - 2 * (segmentWidth + segmentGap) - segmentGap, barBottom, CEdge1)
+      bar(capLeft - 2 * (segmentWidth + segmentGap), barTop, capLeft - segmentWidth - 2 * segmentGap, barBottom, CEdge2)
+      bar(capLeft - segmentWidth - segmentGap, barTop, capLeft - segmentGap, barBottom, CEdge3)
+      var capRect = RRect(rc: RectF(l: capLeft, t: barTop, r: right, b: barBottom), rx: scaled(7), ry: scaled(7))
+      fill(CEdge1); fillRR(renderTarget, capRect, brush)
+      bar(capLeft, barTop, capLeft + scaled(7), barBottom, CEdge1)
+    if elbowTop != nil: (fill(CEdge1); fillGeo(renderTarget, elbowTop, brush))
+    if elbowBottom != nil: (fill(CEdge1); fillGeo(renderTarget, elbowBottom, brush))
+    for pageIndex in 0 .. cfg.pages.len:   # the last segment is decoration only
+      let segmentBounds = railSeg(grid, pageIndex, dpi)
+      let isRealPage = pageIndex < cfg.pages.len
+      bar(float32 segmentBounds.l, float32 segmentBounds.t, float32 segmentBounds.r, float32 segmentBounds.b,
+          if isRealPage and pageIndex == page: cAccent elif isRealPage: mixColor(CBg, tileColor(pageIndex), 0.75) else: CEdge2)
+      if isRealPage:
+        var labelRect = RectF(l: float32(segmentBounds.l) + scaled(4), t: float32 segmentBounds.t, r: float32(segmentBounds.r) - scaled(6), b: float32 segmentBounds.b)
+        fill(onTile); drawText(renderTarget, ellipsize(cfg.pages[pageIndex].name.toUpper, 10), titleFormat, labelRect, brush)
+    let head = "LAUNCHGRID // " & ellipsize(cfg.pages[page].name.toUpper, 10)
+    var headRect = RectF(l: contentLeftX, t: railInset - scaled(2), r: right, b: railInset + scaled(18))
+    var hotkeyRect = RectF(l: contentLeftX, t: railInset + scaled(17), r: right, b: railInset + scaled(HeadH))
+    fill(CText); drawText(renderTarget, head, headFormat, headRect, brush)
+    fill(CMuted); drawText(renderTarget, "HOTKEY: " & cfg.hotkey.toUpper, smallFormat, hotkeyRect, brush)
+    tail(contentLeftX + textWidth(head, headFormat) + scaled(8), railInset, railInset + scaled(HeadH))
+    const Hint = "? HILFE // F2 EINSTELLUNGEN"
+    let footerY = float32(windowHeight) - railInset
+    var footerRect = RectF(l: contentLeftX, t: footerY - scaled(FootH), r: right, b: footerY)
+    fill(CText); drawText(renderTarget, Hint, smallFormat, footerRect, brush)
+    tail(contentLeftX + textWidth(Hint, smallFormat) + scaled(8), footerY - scaled(FootH), footerY)
+  proc plate(leftEdge, topEdge, rightEdge, bottomEdge: float32) =
+    ## Metal plate with a light edge on top, a shadow edge and four screws.
+    var plateRect = RRect(rc: RectF(l: leftEdge, t: topEdge, r: rightEdge, b: bottomEdge), rx: scaled(4), ry: scaled(4))
+    placeBrush(plateBrush, leftEdge, topEdge, rightEdge - leftEdge, bottomEdge - topEdge); setOpacity(plateBrush, panelAlpha * fadeAlpha)
+    fillRR(renderTarget, plateRect, plateBrush)
+    fill(0, 0.7); drawRR(renderTarget, plateRect, brush, scaled(1))
+    fill(0xFFFFFF, 0.13); drawLine(renderTarget, leftEdge + scaled(4), topEdge + scaled(1), rightEdge - scaled(4), topEdge + scaled(1), brush, scaled(1))
+    for x in [leftEdge + scaled(5), rightEdge - scaled(5)]:
+      for y in [topEdge + scaled(5), bottomEdge - scaled(5)]:
+        fill(0, 0.75); fillEllipse(renderTarget, x, y, scaled(2), brush)
+        fill(0xFFFFFF, 0.2); drawLine(renderTarget, x - scaled(1), y - scaled(1), x + scaled(1), y + scaled(1), brush, 1)
+  proc screen(tileIndex: int, tileLeft, tileTop, tileRight, tileBottom: float32, empty: bool) =
+    ## Picture tube: gradient, scan lines and dark border; bright when the tile has focus.
+    var screenRect = RRect(rc: RectF(l: tileLeft, t: tileTop, r: tileRight, b: tileBottom), rx: tileCornerRadius, ry: tileCornerRadius)
+    fill(0); fillRR(renderTarget, screenRect, brush)
+    for (gradientBrush, gradientOpacity) in [(screenBrush, if empty: 0.6'f32 else: 1'f32), (litBrush, highlight[tileIndex] * (if empty: 0.35'f32 else: 1'f32))]:
+      if gradientBrush != nil and gradientOpacity > 0:
+        placeBrush(gradientBrush, tileLeft, tileTop, tileRight - tileLeft, tileBottom - tileTop); setOpacity(gradientBrush, gradientOpacity * fadeAlpha); fillRR(renderTarget, screenRect, gradientBrush)
+    fill(0, 0.2)
+    var y = tileTop + scaled(2)
+    while y < tileBottom - scaled(1):   # correspondingly shorter in the rounded corners
+      let cornerInset = max(0, tileCornerRadius - min(y - tileTop, tileBottom - y))
+      let lineInset = tileCornerRadius - sqrt(max(0, tileCornerRadius * tileCornerRadius - cornerInset * cornerInset)) + 1
+      drawLine(renderTarget, tileLeft + lineInset, y, tileRight - lineInset, y, brush, scaled(1)); y += scaled(3)
+    fill(0, 0.85); drawRR(renderTarget, screenRect, brush, scaled(2))
+    fill(mixColor(CMuted, CHover, highlight[tileIndex]), 0.3 + 0.5 * highlight[tileIndex]); drawRR(renderTarget, screenRect, brush, 1)
+  proc paintConsole() =
+    ## Header plate, plates behind the tiles and footer plate (carrying page name, page dots, key hint).
+    let (plateInset, tileGap) = (panelMargin + scaled(8), max(scaled(grid.gap) / 2 - 0.5, 0))
+    let (first, last) = (tileRect(grid, 0, dpi), tileRect(grid, grid.slots - 1, dpi))
+    let right = float32(windowWidth) - plateInset
+    let headBottom = float32(first.t) - scaled(6)
+    plate(plateInset, plateInset, right, headBottom)
+    for tileIndex in 0 ..< grid.slots:
+      let tileBounds = tileRect(grid, tileIndex, dpi)
+      plate(if tileBounds.l == first.l: plateInset else: float32(tileBounds.l) - tileGap, if tileBounds.t == first.t: headBottom + scaled(1) else: float32(tileBounds.t) - tileGap,
+            if tileBounds.r == last.r: right else: float32(tileBounds.r) + tileGap, if tileBounds.b == last.b: float32(tileBounds.b) + scaled(4) else: float32(tileBounds.b) + tileGap)
+    plate(plateInset, float32(last.b) + scaled(5), right, float32(windowHeight) - plateInset)
+    let head = "LAUNCHGRID // " & ellipsize(cfg.pages[page].name.toUpper, 10)
+    var headRect = RectF(l: plateInset, t: plateInset + scaled(3), r: right, b: plateInset + scaled(24))
+    var hotkeyRect = RectF(l: plateInset, t: plateInset + scaled(23), r: right, b: headBottom - scaled(3))
+    fill(CText); drawText(renderTarget, head, headFormat, headRect, brush)
+    fill(CMuted)
+    drawText(renderTarget, (if look.subtitle.len > 0: look.subtitle & " • " else: "") & cfg.hotkey.toUpper, smallFormat, hotkeyRect, brush)
+    if textWidth(head, headFormat) + scaled(84) < right - plateInset:   # crosshairs only if there is room next to the title
+      let y = (plateInset + headBottom) / 2
+      for x in [plateInset + scaled(22), right - scaled(22)]:
+        fill(CMuted, 0.7)
+        drawLine(renderTarget, x - scaled(8), y, x + scaled(8), y, brush, 1); drawLine(renderTarget, x, y - scaled(8), x, y + scaled(8), brush, 1)
+        var crosshairRect = RRect(rc: RectF(l: x - scaled(4), t: y - scaled(4), r: x + scaled(4), b: y + scaled(4)), rx: scaled(4), ry: scaled(4))
+        drawRR(renderTarget, crosshairRect, brush, 1)
+  if look.console and plateBrush != nil: paintConsole()
+  for tileIndex in 0 ..< grid.slots:
+    let tileBounds = tileRect(grid, tileIndex, dpi)
+    let (tileLeft, tileTop, tileRight, tileBottom) = (float32 tileBounds.l, float32 tileBounds.t, float32 tileBounds.r, float32 tileBounds.b)
+    var roundedTile = RRect(rc: RectF(l: tileLeft, t: tileTop, r: tileRight, b: tileBottom), rx: tileCornerRadius, ry: tileCornerRadius)
+    let empty = cfg.pages[page].tiles[tileIndex].path.len == 0
+    if look.console: screen(tileIndex, tileLeft, tileTop, tileRight, tileBottom, empty)
+    else:
+      fill(mixColor(tileColor(tileIndex), CHover, highlight[tileIndex]), tileAlpha * (if empty: 0.45 else: 1))   # empty tile toned down
+      fillRR(renderTarget, roundedTile, brush)
+    if empty and not (moving and tileIndex == dragFrom and page == dragPage):
+      fill(onTileMuted, 0.55); drawText(renderTarget, "+", initialFormat, roundedTile.rc, brush)
     if look.tileBorder:
-      var tb = RRect(rc: RectF(l: L + 0.5, t: T + 0.5, r: R - 0.5, b: B - 0.5), rx: tr8, ry: tr8)
-      fill(mixColor(CMuted, cAccent, hl[i]), 0.3 + 0.7 * hl[i]); drawRR(rt, tb, brush, 1)
-    if hl[i] > 0 and not cfg.glow:   # mit Glow zeigt nur der Schein den Fokus
-      rr.rc = RectF(l: rr.rc.l + 0.5, t: rr.rc.t + 0.5, r: rr.rc.r - 0.5, b: rr.rc.b - 0.5)
-      fill(cAccent, hl[i]); drawRR(rt, rr, brush, s(1))
+      var borderRect = RRect(rc: RectF(l: tileLeft + 0.5, t: tileTop + 0.5, r: tileRight - 0.5, b: tileBottom - 0.5), rx: tileCornerRadius, ry: tileCornerRadius)
+      fill(mixColor(CMuted, cAccent, highlight[tileIndex]), 0.3 + 0.7 * highlight[tileIndex]); drawRR(renderTarget, borderRect, brush, 1)
+    if highlight[tileIndex] > 0 and not cfg.glow:   # with glow only the glow shows the focus
+      roundedTile.rc = RectF(l: roundedTile.rc.l + 0.5, t: roundedTile.rc.t + 0.5, r: roundedTile.rc.r - 0.5, b: roundedTile.rc.b - 0.5)
+      fill(cAccent, highlight[tileIndex]); drawRR(renderTarget, roundedTile, brush, scaled(1))
     # Tastatur-Badge 18x18 oben links
     if not cfg.hideKeys:
-      var br = RRect(rc: RectF(l: L + s(6), t: T + s(6), r: L + s(24), b: T + s(24)), rx: s(4), ry: s(4))
+      var badgeRect = RRect(rc: RectF(l: tileLeft + scaled(6), t: tileTop + scaled(6), r: tileLeft + scaled(24), b: tileTop + scaled(24)), rx: scaled(4), ry: scaled(4))
       if look.brackets:
-        br.rc.r = L + s(34)
-        fill(cAccent); drawText(rt, "[" & $keys()[i] & "]", fmtBadge, br.rc, brush)
+        badgeRect.rc.r = tileLeft + scaled(34)
+        if look.console: badgeRect.rc = RectF(l: tileLeft + scaled(8), t: tileTop + scaled(7), r: tileLeft + scaled(32), b: tileTop + scaled(23))   # frei vom runden Rand
+        fill(if look.console: mixColor(CText, int look.onTile, if empty: 0'f32 else: highlight[tileIndex]) elif look.tileColors.len > 0: onTile else: cAccent)
+        drawText(renderTarget, "[" & $keys()[tileIndex] & "]", (if look.rail: labelFormat else: badgeFormat), badgeRect.rc, brush)
       else:
-        fill(CMuted); drawText(rt, $keys()[i], fmtBadge, br.rc, brush)   # dezent, ohne Kästchen
-    if not (moving and i == dragFrom and page == dragPage): content(page, i, L, T, R, B)   # Herkunft bleibt beim Verschieben leer
-  if dropSlot in 0 ..< grid.slots:   # Datei wird über die Kachel gezogen
-    let r = tileRect(grid, dropSlot, dpi)
-    var dr = RRect(rc: RectF(l: float32(r.l) + 1, t: float32(r.t) + 1, r: float32(r.r) - 1, b: float32(r.b) - 1), rx: tr8, ry: tr8)
+        fill(onTileMuted); drawText(renderTarget, $keys()[tileIndex], badgeFormat, badgeRect.rc, brush)   # subtle, without a box
+    if not (moving and tileIndex == dragFrom and page == dragPage): content(page, tileIndex, tileLeft, tileTop, tileRight, tileBottom)   # the origin stays empty while moving
+  if dropSlot in 0 ..< grid.slots:   # a file is being dragged over the tile
+    let tileBounds = tileRect(grid, dropSlot, dpi)
+    var dropRect = RRect(rc: RectF(l: float32(tileBounds.l) + 1, t: float32(tileBounds.t) + 1, r: float32(tileBounds.r) - 1, b: float32(tileBounds.b) - 1), rx: tileCornerRadius, ry: tileCornerRadius)
     if cfg.pages[page].tiles[dropSlot].locked:
-      fill(CBg, 0.8); fillRR(rt, dr, brush)
-      fill(CMuted); drawRR(rt, dr, brush, s(2))
-      drawText(rt, "Geschützt", fmtName, dr.rc, brush)
+      fill(CBg, 0.8); fillRR(renderTarget, dropRect, brush)
+      fill(CMuted); drawRR(renderTarget, dropRect, brush, scaled(2))
+      drawText(renderTarget, "Geschützt", nameFormat, dropRect.rc, brush)
     else:
-      fill(cAccent, 0.22); fillRR(rt, dr, brush)
-      fill(cAccent); drawRR(rt, dr, brush, s(2))
-  for gi in 0 ..< (if cfg.glow: grid.slots else: 0):   # weicher Akzent-Schein, blendet mit der Hervorhebung
-    if hl[gi] <= 0: continue
-    let r = tileRect(grid, gi, dpi)
-    for k in 1 .. 3:
-      let e = s(2 * k)
-      var g = RRect(rc: RectF(l: float32(r.l) - e, t: float32(r.t) - e, r: float32(r.r) + e, b: float32(r.b) + e), rx: tr8 + e, ry: tr8 + e)
-      fill(cAccent, hl[gi] * 0.32 / float32 k); drawRR(rt, g, brush, s(2))
+      fill(cAccent, 0.22); fillRR(renderTarget, dropRect, brush)
+      fill(cAccent); drawRR(renderTarget, dropRect, brush, scaled(2))
+  for glowIndex in 0 ..< (if cfg.glow: grid.slots else: 0):   # soft accent glow, fades with the highlight
+    if highlight[glowIndex] <= 0: continue
+    let tileBounds = tileRect(grid, glowIndex, dpi)
+    for ringIndex in 1 .. 3:
+      let ringOffset = scaled(2 * ringIndex)
+      var glowRect = RRect(rc: RectF(l: float32(tileBounds.l) - ringOffset, t: float32(tileBounds.t) - ringOffset, r: float32(tileBounds.r) + ringOffset, b: float32(tileBounds.b) + ringOffset), rx: tileCornerRadius + ringOffset, ry: tileCornerRadius + ringOffset)
+      fill(if look.rail or look.console: CHover else: cAccent, highlight[glowIndex] * 0.32 / float32 ringIndex); drawRR(renderTarget, glowRect, brush, scaled(2))
   # Seiten-Indikator
-  let n = cfg.pages.len
-  let cy = float32 dotsY(grid, dpi)
-  for k in 0 ..< n:
-    fill(if k == page: cAccent else: CHover)
-    fillEllipse(rt, float32(w) / 2 + (float32(k) - float32(n - 1) / 2) * s(14), cy, s(3), brush)
+  let pageCount = cfg.pages.len
+  let dotsCenterY = float32 dotsY(grid, dpi)
+  if look.rail: paintRail()
+  else:
+    for dotIndex in 0 ..< pageCount:
+      fill(if dotIndex == page: cAccent elif look.console: mixColor(CBg, CMuted, 0.5) else: CHover)
+      fillEllipse(renderTarget, float32(windowWidth) / 2 + (float32(dotIndex) - float32(pageCount - 1) / 2) * scaled(14), dotsCenterY, scaled(3), brush)
   block:
-    var nr = RectF(l: m + s(16), t: cy - s(10), r: float32(w) / 2 - s(30), b: cy + s(10))
-    fill(CMuted); drawText(rt, ellipsize(cfg.pages[page].name, 10), fmtLeft, nr, brush)
+    var pageNameRect = RectF(l: panelMargin + scaled(16), t: dotsCenterY - scaled(10), r: float32(windowWidth) / 2 - scaled(30), b: dotsCenterY + scaled(10))
+    if not look.rail: (fill(CMuted); drawText(renderTarget, ellipsize(cfg.pages[page].name, 10), leftFormat, pageNameRect, brush))
+    if look.console:
+      const Hint = "? HILFE • F2 SETUP"
+      let hintRight = float32(windowWidth) - panelMargin - scaled(18)
+      var hintRect = RectF(l: hintRight - textWidth(Hint, smallFormat) - 2, t: dotsCenterY - scaled(10), r: hintRight, b: dotsCenterY + scaled(10))
+      fill(CMuted); drawText(renderTarget, Hint, smallFormat, hintRect, brush)
     if look.title:
-      var wr = RectF(l: float32(w) / 2 + s(30), t: cy - s(10), r: float32(w) - m - s(18), b: cy + s(10))
-      fill(mixColor(cAccent, CText, 0.4)); drawText(rt, "LAUNCHGRID", fmtTitle, wr, brush)
+      var titleRect = RectF(l: float32(windowWidth) / 2 + scaled(30), t: dotsCenterY - scaled(10), r: float32(windowWidth) - panelMargin - scaled(18), b: dotsCenterY + scaled(10))
+      fill(mixColor(cAccent, CText, 0.4)); drawText(renderTarget, "LAUNCHGRID", titleFormat, titleRect, brush)
     if showHelp:
-      let hi = m + (if look.cut: max(s(8), corner / 2 + 1) else: s(8))
-      var hp = RRect(rc: RectF(l: hi, t: hi, r: float32(w) - hi, b: float32(h) - hi), rx: s(12), ry: s(12))
-      fill(CBg, 0.97); fillRR(rt, hp, brush)
-      var tr = RectF(l: m + s(28), t: m + s(16), r: float32(w) - m - s(20), b: float32(h) - m - s(16))
-      fill(CText); drawText(rt, "Tastenkürzel\n\nTaste der Kachel – starten\nUmschalt + Taste – starten, offen lassen\nStrg + Taste – als Administrator\nPfeile, Enter – Fokus, starten\nTab, 1–4 – Seite wechseln\nF2 – Einstellungen\nRechtsklick – Kachel bearbeiten\nLang klicken + ziehen – verschieben\nStrg + Z – rückgängig\n? oder F1 – diese Hilfe\nEsc – schließen", fmtLeft, tr, brush)
-  if moving and dragFrom in 0 ..< grid.slots:   # schwebende Kachel folgt dem Zeiger, zuoberst
-    let r = tileRect(grid, dragFrom, dpi)
-    let (L, T) = (float32(dragX - grabDx), float32(dragY - grabDy))
-    let (R, B) = (L + float32(r.r - r.l), T + float32(r.b - r.t))
-    var fr = RRect(rc: RectF(l: L, t: T, r: R, b: B), rx: tr8, ry: tr8)
-    fill(CHover, 0.85); fillRR(rt, fr, brush)
-    fill(cAccent); drawRR(rt, fr, brush, s(2))
-    content(dragPage, dragFrom, L, T, R, B, 0.85)
-  if tipSlot in 0 ..< grid.slots and not moving and not showHelp:   # Tooltip mit vollem Namen
+      let helpInset = panelMargin + (if look.cut: max(scaled(8), corner / 2 + 1) else: scaled(8))
+      var helpRect = RRect(rc: RectF(l: helpInset, t: helpInset, r: float32(windowWidth) - helpInset, b: float32(windowHeight) - helpInset), rx: scaled(12), ry: scaled(12))
+      fill(CBg, 0.97); fillRR(renderTarget, helpRect, brush)
+      var helpTextRect = RectF(l: panelMargin + scaled(28), t: panelMargin + scaled(16), r: float32(windowWidth) - panelMargin - scaled(20), b: float32(windowHeight) - panelMargin - scaled(16))
+      fill(CText); drawText(renderTarget, "Tastenkürzel\pageCount\nTaste der Kachel – starten\nUmschalt + Taste – starten, offen lassen\nStrg + Taste – als Administrator\nPfeile, Enter – Fokus, starten\nTab, 1–4 – Seite wechseln\nF2 – Einstellungen\nRechtsklick – Kachel bearbeiten\nLang klicken + ziehen – verschieben\nStrg + Z – rückgängig\pageCount? oder F1 – diese Hilfe\nEsc – schließen", leftFormat, helpTextRect, brush)
+  if moving and dragFrom in 0 ..< grid.slots:   # floating tile follows the pointer, on top of everything
+    let tileBounds = tileRect(grid, dragFrom, dpi)
+    let (tileLeft, tileTop) = (float32(dragX - grabDx), float32(dragY - grabDy))
+    let (tileRight, tileBottom) = (tileLeft + float32(tileBounds.r - tileBounds.l), tileTop + float32(tileBounds.b - tileBounds.t))
+    var floatingRect = RRect(rc: RectF(l: tileLeft, t: tileTop, r: tileRight, b: tileBottom), rx: tileCornerRadius, ry: tileCornerRadius)
+    fill(CHover, 0.85); fillRR(renderTarget, floatingRect, brush)
+    fill(cAccent); drawRR(renderTarget, floatingRect, brush, scaled(2))
+    content(dragPage, dragFrom, tileLeft, tileTop, tileRight, tileBottom, 0.85)
+  if tipSlot in 0 ..< grid.slots and not moving and not showHelp:   # tooltip with the full name
     let name = cfg.pages[page].tiles[tipSlot].name
-    let tw = textWidth(name, fmtName) + s(24)
-    let th = s(28)
-    var x = min(max(float32(tipX) - tw / 2, s(4)), float32(w) - tw - s(4))
-    var y = float32(tipY) + s(22)
-    if y + th > float32(h) - s(4): y = float32(tipY) - s(10) - th   # unten kein Platz: über dem Zeiger
-    for k in 1 .. 3:   # weicher Schatten
-      let e = s(k * 2)
-      var sh = RRect(rc: RectF(l: x - e, t: y - e + s(2), r: x + tw + e, b: y + th + e + s(2)), rx: s(8) + e, ry: s(8) + e)
-      fill(0, 0.07); fillRR(rt, sh, brush)
-    var tp = RRect(rc: RectF(l: x, t: y, r: x + tw, b: y + th), rx: s(8), ry: s(8))
-    fill(CBg, 0.94); fillRR(rt, tp, brush)
-    fill(CHover); drawRR(rt, tp, brush, 1)
-    fill(CText); drawText(rt, name, fmtName, tp.rc, brush)
-  if sparkSlot in 0 ..< grid.slots and fadeDir == -1:   # Starteffekt: Kachel leuchtet auf und sprüht Funken
-    let p = clamp(fadeP(), 0, 1)
-    let e = 1 - (1 - p) * (1 - p) * (1 - p)
-    let r = tileRect(grid, sparkSlot, dpi)
-    var sr = RRect(rc: RectF(l: float32 r.l, t: float32 r.t, r: float32 r.r, b: float32 r.b), rx: tr8, ry: tr8)
-    fill(cAccent, 0.45 * (1 - p)); fillRR(rt, sr, brush)
-    fill(cAccent); drawRR(rt, sr, brush, s(2))
-    let (cx, cy2, half) = (float32(r.l + r.r) / 2, float32(r.t + r.b) / 2, float32(max(r.r - r.l, r.b - r.t)) / 2)
-    for i in 0 ..< 90:
-      let a = 2 * float32(PI) * noise(i, 1)
-      let r0 = half * (0.55 + (0.3 + 1.1 * noise(i, 2)) * e)
-      let r1 = r0 + s(4) + s(16) * noise(i, 3) * (1 - 0.5 * e)
-      fill((case i mod 6
+    let tipWidth = textWidth(name, nameFormat) + scaled(24)
+    let tipHeight = scaled(28)
+    var x = min(max(float32(tipX) - tipWidth / 2, scaled(4)), float32(windowWidth) - tipWidth - scaled(4))
+    var y = float32(tipY) + scaled(22)
+    if y + tipHeight > float32(windowHeight) - scaled(4): y = float32(tipY) - scaled(10) - tipHeight   # no room below: show it above the pointer
+    for shadowStep in 1 .. 3:   # weicher Schatten
+      let shadowGrow = scaled(shadowStep * 2)
+      var shadowRect = RRect(rc: RectF(l: x - shadowGrow, t: y - shadowGrow + scaled(2), r: x + tipWidth + shadowGrow, b: y + tipHeight + shadowGrow + scaled(2)), rx: scaled(8) + shadowGrow, ry: scaled(8) + shadowGrow)
+      fill(0, 0.07); fillRR(renderTarget, shadowRect, brush)
+    var tipRect = RRect(rc: RectF(l: x, t: y, r: x + tipWidth, b: y + tipHeight), rx: scaled(8), ry: scaled(8))
+    fill(CBg, 0.94); fillRR(renderTarget, tipRect, brush)
+    fill(CHover); drawRR(renderTarget, tipRect, brush, 1)
+    fill(CText); drawText(renderTarget, name, nameFormat, tipRect.rc, brush)
+  if sparkSlot in 0 ..< grid.slots and fadeDir == -1:   # launch effect: the tile lights up and sprays sparks
+    let progress = clamp(fadeP(), 0, 1)
+    let eased = 1 - (1 - progress) * (1 - progress) * (1 - progress)
+    let tileBounds = tileRect(grid, sparkSlot, dpi)
+    var sparkRect = RRect(rc: RectF(l: float32 tileBounds.l, t: float32 tileBounds.t, r: float32 tileBounds.r, b: float32 tileBounds.b), rx: tileCornerRadius, ry: tileCornerRadius)
+    fill(cAccent, 0.45 * (1 - progress)); fillRR(renderTarget, sparkRect, brush)
+    fill(cAccent); drawRR(renderTarget, sparkRect, brush, scaled(2))
+    let (centerX, centerY, tileHalfSize) = (float32(tileBounds.l + tileBounds.r) / 2, float32(tileBounds.t + tileBounds.b) / 2, float32(max(tileBounds.r - tileBounds.l, tileBounds.b - tileBounds.t)) / 2)
+    for sparkIndex in 0 ..< 90:
+      let angle = 2 * float32(PI) * noise(sparkIndex, 1)
+      let innerRadius = tileHalfSize * (0.55 + (0.3 + 1.1 * noise(sparkIndex, 2)) * eased)
+      let outerRadius = innerRadius + scaled(4) + scaled(16) * noise(sparkIndex, 3) * (1 - 0.5 * eased)
+      fill((case sparkIndex mod 6
         of 0: CEdge3
         of 1, 2: CEdge2
-        else: CEdge1), 0.4 + 0.6 * noise(i, 4))
-      drawLine(rt, cx + r0 * cos(a), cy2 + r0 * sin(a), cx + r1 * cos(a), cy2 + r1 * sin(a), brush, s(1) * (0.8 + noise(i, 5)))
-  if look.neon and edgeBrush != nil:   # breite, blasse Striche als Leuchten, dann Kontur und feine Innenlinie
-    for (sw, al) in [(16'f32, 0.07'f32), (10'f32, 0.11'f32), (5'f32, 0.25'f32), (1.8'f32, 1'f32)]:
-      setOpacity(edgeBrush, al * fa)
-      stroke(edgeBrush, sw * float32(dpi) / 96)
+        else: CEdge1), 0.4 + 0.6 * noise(sparkIndex, 4))
+      drawLine(renderTarget, centerX + innerRadius * cos(angle), centerY + innerRadius * sin(angle), centerX + outerRadius * cos(angle), centerY + outerRadius * sin(angle), brush, scaled(1) * (0.8 + noise(sparkIndex, 5)))
+  if look.neon and edgeBrush != nil:   # wide, pale strokes as glow, then the outline and a fine inner line
+    for (strokeWidth, strokeAlpha) in [(16'f32, 0.07'f32), (10'f32, 0.11'f32), (5'f32, 0.25'f32), (1.8'f32, 1'f32)]:
+      setOpacity(edgeBrush, strokeAlpha * fadeAlpha)
+      stroke(edgeBrush, strokeWidth * float32(dpi) / 96)
     if innerLine != nil:
-      setOpacity(edgeBrush, 0.5 * fa)
-      drawGeo(rt, innerLine, edgeBrush, 0.8 * float32(dpi) / 96)
-  else:
-    fill(CHover); stroke(brush, 1)   # feiner Rand wie beim Einstellungsdialog
-  if endDraw(rt) == RecreateTarget:
-    clearIcons()   # Bitmaps gehören zum Target
+      setOpacity(edgeBrush, 0.5 * fadeAlpha)
+      drawGeo(renderTarget, innerLine, edgeBrush, 0.8 * float32(dpi) / 96)
+  elif not (look.rail or look.console):
+    fill(CHover); stroke(brush, 1)   # fine border like in the settings dialog
+  if endDraw(renderTarget) == RecreateTarget:
+    clearIcons()   # bitmaps belong to the target
     dropTarget()
 
 var
-  keepUntil: DWORD   # Multi-Start: bis dahin Fokusverlust ignorieren und Fokus zurückholen
-  inMenu: bool       # Kontextmenü offen: Fokusverlust ignorieren
+  keepUntil: DWORD   # multi-launch: until then ignore focus loss and grab the focus back
+  inMenu: bool       # context menu open: ignore focus loss
   trayIcon: Tray
   lastMove: LPARAM
-  wasDown: bool      # Außenklick-Wache: Maustaste war beim letzten Tick schon gedrückt
+  wasDown: bool      # outside-click guard: the mouse button was already down at the last tick
 
-var missing: seq[string]   # Kacheln, deren Ziel nicht gefunden wurde (Meldung nach Start/Neu laden)
+var missing: seq[string]   # tiles whose target was not found (reported after start / reload)
 
 proc notify(title, text: string) =
-  ## Ballon-/Toast-Meldung über das Tray-Icon (nur wenn es schon angelegt ist).
+  ## Balloon/toast message via the tray icon (only if it has been created already).
   trayIcon.balloon(title, text)
 
 proc reportMissing() =
-  ## Skin-Fehler geht vor: eine zweite Meldung würde die erste sofort ersetzen.
+  ## A skin error takes precedence: a second message would replace the first immediately.
   if skinError.len > 0: notify("Skin „" & cfg.skin & "“ konnte nicht geladen werden", skinError)
   elif missing.len > 0: notify("LaunchGrid", "Ziel nicht gefunden: " & missing.join(", "))
 
 proc grabFocus() =
-  ## Fokus trotz Foreground-Lock per Thread-Input-Anbindung holen (nötig, wenn der Auslöser kein RegisterHotKey ist).
-  if GetForegroundWindow() == hwnd: return
-  let t = GetWindowThreadProcessId(GetForegroundWindow(), nil)
-  AttachThreadInput(GetCurrentThreadId(), t, TRUE)
-  SetForegroundWindow(hwnd)
-  AttachThreadInput(GetCurrentThreadId(), t, FALSE)
+  ## Grab the focus despite the foreground lock by attaching to the thread input (needed when the trigger is not RegisterHotKey).
+  if GetForegroundWindow() != hwnd:
+    let foregroundThreadId = GetWindowThreadProcessId(GetForegroundWindow(), nil)
+    AttachThreadInput(GetCurrentThreadId(), foregroundThreadId, TRUE)
+    SetForegroundWindow(hwnd)
+    AttachThreadInput(GetCurrentThreadId(), foregroundThreadId, FALSE)
+  SetFocus(hwnd)   # detaching can lose the keyboard focus: window in front, but keys would only arrive as WM_SYSKEYDOWN
 
 proc hideTip() =
   KillTimer(hwnd, 8)
@@ -329,25 +488,25 @@ proc hideOverlay() =
   dropSlot = -1
   hideTip()
   KillTimer(hwnd, 9)
-  for id in 1 .. 4: KillTimer(hwnd, UINT_PTR id)   # 1 Fokus-Rückholung, 2 Drag-Wache, 3 Nachfrist, 4 Außenklick-Wache
-  if IsWindowVisible(hwnd) == 0 or fadeDir == -1: return   # läuft schon: Fokusverlust startet es nicht neu
+  for id in 1 .. 4: KillTimer(hwnd, UINT_PTR id)   # 1 focus recapture, 2 drag guard, 3 grace period, 4 outside-click guard
+  if IsWindowVisible(hwnd) == 0 or fadeDir == -1: return   # already running: focus loss does not restart it
   fadeMs = if sparkSlot >= 0: SparkMs else: FadeMs
-  (fadeDir, fadeStart) = (-1, GetTickCount())   # ausblenden; Timer 10 versteckt das Fenster am Ende
+  (fadeDir, fadeStart) = (-1, GetTickCount())   # fade out; timer 10 hides the window at the end
   SetTimer(hwnd, 10, 15, nil)
 
 proc finishHide() =
   fadeDir = 0
   sparkSlot = -1
   ShowWindow(hwnd, SW_HIDE)
-  ShowWindow(shadowWnd, SW_HIDE)
+  ShowWindow(shadowWindow, SW_HIDE)
   trimWorkingSet()  # Leerlauf-RAM trimmen
 
 proc placeShadow() =
-  if not look.shadow: (ShowWindow(shadowWnd, SW_HIDE); return)   # der Neonrahmen leuchtet selbst
-  showShadow(shadowWnd, hwnd, sc(int look.corner, curDpi), sc(24, curDpi), sc(6, curDpi), if dark: 0.55 else: 0.25)
+  if not look.shadow: (ShowWindow(shadowWindow, SW_HIDE); return)   # the neon frame glows by itself
+  showShadow(shadowWindow, hwnd, sc(int look.corner, curDpi), sc(24, curDpi), sc(6, curDpi), if dark: 0.55 else: 0.25)
 
 proc fileTime(path: string): Time =
-  ## Änderungszeit; Time() = Datei fehlt oder eingebauter Skin.
+  ## Modification time; Time() = file missing or built-in skin.
   try: getLastModificationTime(path) except OSError: Time()
 
 proc skinDir(): string = cfgPath.parentDir / "skins"
@@ -356,108 +515,114 @@ proc applyConfig()
 
 proc showOverlay() =
   if fileTime(skinFile(skinDir(), cfg.skin)) != skinTime: (applyConfig(); invalidateSettings(); reportMissing())   # Skin-Datei bearbeitet
-  let mm = queryMonitorForCursor()
-  let pt = mm.cursor
-  if int(mm.dpi) != curDpi or fmtName == nil:
-    curDpi = int mm.dpi
+  let monitorMetrics = queryMonitorForCursor()
+  let cursorPoint = monitorMetrics.cursor
+  if int(monitorMetrics.dpi) != curDpi or nameFormat == nil:
+    curDpi = int monitorMetrics.dpi
     makeFormats()
-  let (w, h) = winSize(grid, curDpi)
-  let wa = mm.workPx
-  let (mx, my) = if cfg.openAtCursor: (int pt.x, int pt.y)
-                 else: (int(wa.left + wa.right) div 2, int(wa.top + wa.bottom) div 2)
-  let cp = clampRectToWork(int32(mx - w div 2), int32(my - h div 2), int32 w, int32 h, wa)
-  let (x, y) = (cp.x, cp.y)
-  SetWindowPos(hwnd, HWND_TOPMOST, int32 x, int32 y, int32 w, int32 h, SWP_NOACTIVATE)
-  if rt != nil: resizeRT(rt, w, h)
+  let (windowWidth, windowHeight) = winSize(grid, curDpi)
+  let workArea = monitorMetrics.workPx
+  let (centerX, centerY) = if cfg.openAtCursor: (int cursorPoint.x, int cursorPoint.y)
+                 else: (int(workArea.left + workArea.right) div 2, int(workArea.top + workArea.bottom) div 2)
+  let clamped = clampRectToWork(int32(centerX - windowWidth div 2), int32(centerY - windowHeight div 2), int32 windowWidth, int32 windowHeight, workArea)
+  let (x, y) = (clamped.x, clamped.y)
+  SetWindowPos(hwnd, HWND_TOPMOST, int32 x, int32 y, int32 windowWidth, int32 windowHeight, SWP_NOACTIVATE)
+  if renderTarget != nil: resizeRT(renderTarget, windowWidth, windowHeight)
   showHelp = false
   if cfg.rememberLast and lastSlot in 0 ..< grid.slots and lastPage in 0 ..< cfg.pages.len: (page = lastPage; focus = lastSlot)
-  for i in 0 ..< MaxSlots: hl[i] = (if i == focus: 1 else: 0)   # beim Öffnen ohne Einblenden
+  for slotIndex in 0 ..< MaxSlots: highlight[slotIndex] = (if slotIndex == focus: 1 else: 0)   # when opening, without fading in
   sparkSlot = -1
   fadeMs = FadeMs
   (fadeDir, fadeStart) = (1, GetTickCount())
   SetTimer(hwnd, 10, 15, nil)
   ShowWindow(hwnd, SW_SHOW)
   placeShadow()
-  fadeShadow(shadowWnd, 0)
+  fadeShadow(shadowWindow, 0)
   grabFocus()
-  wasDown = true   # laufender Klick (z.B. Maus-Trigger) zählt nicht als Außenklick
+  wasDown = true   # a click in progress (e.g. mouse trigger) does not count as an outside click
   SetTimer(hwnd, 4, 100, nil)
   InvalidateRect(hwnd, nil, FALSE)
 
-proc setPage(p: int) =
-  page = (p + cfg.pages.len) mod cfg.pages.len
+proc setPage(pageNumber: int) =
+  page = (pageNumber + cfg.pages.len) mod cfg.pages.len
   hideTip()
   InvalidateRect(hwnd, nil, FALSE)
 
-proc dotAt(x, y: int): int =
-  ## Seitenpunkt unter (x, y) oder -1 (Geometrie wie in paint).
-  let w = winSize(grid, curDpi)[0]
-  let n = cfg.pages.len
-  let cy = dotsY(grid, curDpi)
-  if abs(y - cy) > sc(10, curDpi): return -1
-  for k in 0 ..< n:
-    if abs(float(x) - (float(w) / 2 + (float(k) - float(n - 1) / 2) * float(sc(14, curDpi)))) <= float(sc(7, curDpi)): return k
+proc dotAt(pixelX, pixelY: int): int =
+  ## Page dot under (pixelX, pixelY) or -1 (geometry as in paint).
+  let windowWidth = winSize(grid, curDpi)[0]
+  let pageCount = cfg.pages.len
+  if look.rail:   # segments of the side rail
+    for pageIndex in 0 ..< pageCount:
+      let segmentBounds = railSeg(grid, pageIndex, curDpi)
+      if pixelX >= segmentBounds.l and pixelX < segmentBounds.r and pixelY >= segmentBounds.t and pixelY < segmentBounds.b: return pageIndex
+    return -1
+  let dotsCenterY = dotsY(grid, curDpi)
+  if abs(pixelY - dotsCenterY) > sc(10, curDpi): return -1
+  for pageIndex in 0 ..< pageCount:
+    if abs(float(pixelX) - (float(windowWidth) / 2 + (float(pageIndex) - float(pageCount - 1) / 2) * float(sc(14, curDpi)))) <= float(sc(7, curDpi)): return pageIndex
   -1
 
 proc dropHover() =
-  ## Ziel-Kachel hervorheben, während eine Datei aus einem anderen Fenster über das Overlay gezogen wird.
-  ## WM_DROPFILES meldet erst den Drop; gedrückte Maustaste + Zeiger über dem Fenster genügt als Anzeichen.
-  var pt: POINT
-  var rc: windef.RECT
-  GetCursorPos(addr pt)
-  GetWindowRect(hwnd, addr rc)
-  var s = -1
-  # eigener Klick/Verschieben im Overlay hat Capture und zählt nicht
-  if GetCapture() != hwnd and GetAsyncKeyState(VK_LBUTTON) < 0 and PtInRect(addr rc, pt) != 0:
-    s = hitTest(grid, int(pt.x - rc.left), int(pt.y - rc.top), curDpi)
-  if s != dropSlot: (dropSlot = s; InvalidateRect(hwnd, nil, FALSE))
+  ## Highlight the target tile while a file from another window is dragged over the overlay.
+  ## WM_DROPFILES only reports the drop itself; a pressed mouse button + pointer over the window is a sufficient hint.
+  var cursorPoint: POINT
+  var windowRect: windef.RECT
+  GetCursorPos(addr cursorPoint)
+  GetWindowRect(hwnd, addr windowRect)
+  var hitSlotIndex = -1
+  # our own click/move inside the overlay holds the capture and does not count
+  if GetCapture() != hwnd and GetAsyncKeyState(VK_LBUTTON) < 0 and PtInRect(addr windowRect, cursorPoint) != 0:
+    hitSlotIndex = hitTest(grid, int(cursorPoint.x - windowRect.left), int(cursorPoint.y - windowRect.top), curDpi)
+  if hitSlotIndex != dropSlot: (dropSlot = hitSlotIndex; InvalidateRect(hwnd, nil, FALSE))
 
-proc setFocus(i: int) =
-  if i != focus and i >= 0:
-    focus = i
+proc setFocus(slotIndex: int) =
+  if slotIndex != focus and slotIndex >= 0:
+    focus = slotIndex
     InvalidateRect(hwnd, nil, FALSE)
 
 proc preloadIcons() =
-  ## Alle Icons einmal laden, damit das Einblenden keine Plattenzugriffe auslöst.
+  ## Load all icons once so that fading in causes no disk access.
   makeTarget()
   missing.setLen 0
-  for pg in cfg.pages:
-    for t in pg.tiles:
-      if isMissing(t.path): missing.add t.name
+  for pageData in cfg.pages:
+    for tile in pageData.tiles:
+      if isMissing(tile.path): missing.add tile.name
+      if look.iconTint != 0: discard getIcon(renderTarget, tile.path, true)
 
 proc launch(slot: int, keepOpen, admin: bool) =
-  var t = cfg.pages[page].tiles[slot]
-  if t.path.len == 0: return
+  var tile = cfg.pages[page].tiles[slot]
+  if tile.path.len == 0: return
   (lastPage, lastSlot) = (page, slot)
-  if t.path.toLowerAscii.endsWith(".lnk"):
-    let r = resolveLnk(t.path)
-    if r.path.len > 0:   # UWP-/Spezial-Links ohne Dateipfad gehen unverändert an die Shell
-      t.path = r.path
-      if t.args.len == 0: t.args = r.args
-      if t.dir.len == 0: t.dir = r.dir
+  if tile.path.toLowerAscii.endsWith(".lnk"):
+    let resolved = resolveLnk(tile.path)
+    if resolved.path.len > 0:   # UWP/special links without a file path go to the shell unchanged
+      tile.path = resolved.path
+      if tile.args.len == 0: tile.args = resolved.args
+      if tile.dir.len == 0: tile.dir = resolved.dir
   if keepOpen:
     keepUntil = GetTickCount() + 2000
     SetTimer(hwnd, 1, 250, nil)
   else:
     if look.sparks: sparkSlot = slot
-    hideOverlay()  # zuerst ausblenden, damit das Ziel den Fokus bekommt
-  if not shellRun(if admin or t.admin: "runas" else: "open", t.path, t.args, t.dir):
+    hideOverlay()  # hide first so that the target gets the focus
+  if not shellRun(if admin or tile.admin: "runas" else: "open", tile.path, tile.args, tile.dir):
     MessageBeep(MB_ICONERROR)
-    if GetLastError() != ERROR_CANCELLED:   # UAC-Abbruch ist keine Störung
-      notify("Start fehlgeschlagen", t.name & ": " & t.path)
-  if sparkSlot >= 0 and fadeDir == -1: fadeStart = GetTickCount()   # shellRun blockiert kurz: Effekt erst danach zählen
+    if GetLastError() != ERROR_CANCELLED:   # a cancelled UAC prompt is not a failure
+      notify("Start fehlgeschlagen", tile.name & ": " & tile.path)
+  if sparkSlot >= 0 and fadeDir == -1: fadeStart = GetTickCount()   # shellRun blocks briefly: only start counting the effect afterwards
 
 proc setBlur(want: bool) =
-  ## Glas-Effekt = halbtransparente Fläche. Kein Acrylic-Blur: der ignoriert unter Windows 10 die
-  ## Fensterform und füllt die runden Ecken eckig aus.
-  panelA = if want: 0.88 else: 1
-  extendFrame(hwnd, true)   # Alpha des Render-Targets sichtbar machen (weiche Ecken, Durchscheinen)
+  ## Glass effect = translucent panel. No acrylic blur: on Windows 10 it ignores the window
+  ## shape and fills the rounded corners with square ones.
+  panelAlpha = if want: 0.88 else: 1
+  extendFrame(hwnd, true)   # make the render target's alpha visible (soft corners, see-through)
 
 proc applyHotkey() = hotkeyOk = installHotkey(hwnd, IdHotkey, cfg.hotkey)
 proc applyHook() = installMouse(hwnd, cfg.mouseTrigger)
 
 proc reloadSkin() =
-  skinTime = fileTime(skinFile(skinDir(), cfg.skin))   # auch bei Fehler merken: sonst meldet jedes Öffnen erneut
+  skinTime = fileTime(skinFile(skinDir(), cfg.skin))   # remember it on failure too: otherwise every open reports it again
   skinError = ""
   try: look = loadSkin(skinDir(), cfg.skin)
   except CatchableError as e: (look = defaultSkin(); skinError = e.msg)
@@ -465,18 +630,19 @@ proc reloadSkin() =
 
 proc applyConfig() =
   reloadSkin()
-  grid = Grid(cols: cfg.cols, rows: cfg.rows, tw: cfg.tileW, th: cfg.tileH, gap: cfg.gap, margin: int look.margin)
-  focus = 0   # Slot-Anzahl kann sich geändert haben
+  grid = Grid(cols: cfg.cols, rows: cfg.rows, tw: cfg.tileW, th: cfg.tileH, gap: cfg.gap, margin: int look.margin,
+              left: (if look.rail: RailLeft else: 0), top: (if look.rail or look.console: RailTop else: 0))
+  focus = 0   # the slot count may have changed
   setBlur(cfg.translucent)
-  if cfg.autostart: setAutostart(true)   # Pfad aktuell halten, falls die exe verschoben wurde
+  if cfg.autostart: setAutostart(true)   # keep the path current in case the exe was moved
   applyHotkey(); applyHook()
-  clearIcons(); dropTarget()   # Render-Target neu (Icons gehören zum Target)
+  clearIcons(); dropTarget()   # new render target (icons belong to the target)
   preloadIcons()
   InvalidateRect(hwnd, nil, FALSE)
 
-var undoPages: seq[Page]   # Kacheln vor der letzten Änderung (leer = nichts rückgängig zu machen)
+var undoPages: seq[Page]   # tiles before the last change (empty = nothing to undo)
 
-proc remember() = undoPages = cfg.pages   # vor jeder Kachel-Änderung aufrufen
+proc remember() = undoPages = cfg.pages   # call before every tile change
 
 proc reloadConfig() =
   undoPages.setLen 0
@@ -487,7 +653,7 @@ proc reloadConfig() =
 
 proc saveCfg() =
   try: saveConfig(cfg, cfgPath)
-  except IOError, OSError: MessageBeep(MB_ICONERROR)   # z.B. kein Schreibrecht
+  except IOError, OSError: MessageBeep(MB_ICONERROR)   # e.g. no write permission
 
 proc undo() =
   if undoPages.len == 0: (MessageBeep(MB_OK); return)
@@ -497,80 +663,80 @@ proc undo() =
   saveCfg()
   InvalidateRect(hwnd, nil, FALSE)
 
-proc onSettingsSave(c: Config, origin: seq[int]) =
-  ## Einstellungen übernehmen (inkl. Seiten aus der Dialog-Kopie).
-  undoPages.setLen 0   # Seiten können sich geändert haben: alter Stand passt nicht mehr
-  if cfg.autostart and not c.autostart: setAutostart(false)   # nur bei bewusster Änderung (kein fremder Run-Eintrag wird beim Start gelöscht)
+proc onSettingsSave(newConfig: Config, origin: seq[int]) =
+  ## Apply settings (including pages from the dialog's copy).
+  undoPages.setLen 0   # pages may have changed: the old state no longer matches
+  if cfg.autostart and not newConfig.autostart: setAutostart(false)   # only on a deliberate change (a foreign Run entry is not deleted at startup)
   let (live, skin) = (cfg.pages, cfg.skin)
-  cfg = c   # Seiten (Namen/Anzahl) kommen aus dem Dialog, die Kacheln aus dem laufenden Stand
-  cfg.pages = mergePages(c.pages, origin, live)
-  cfg.skin = skin   # gewählt wird er im Tray-Menü, auch bei offenem Dialog
+  cfg = newConfig   # pages (names/count) come from the dialog, the tiles from the running state
+  cfg.pages = mergePages(newConfig.pages, origin, live)
+  cfg.skin = skin   # the skin is chosen in the tray menu, also while the dialog is open
   page = min(page, cfg.pages.len - 1)
   saveCfg()
   applyConfig()
 
 var editSlot, editPage: int
 
-proc onTileEdited(t: Tile) =
-  if editPage >= cfg.pages.len: return   # Seite inzwischen gelöscht
+proc onTileEdited(editedTile: Tile) =
+  if editPage >= cfg.pages.len: return   # page deleted in the meantime
   remember()
-  var t = t
-  if t.path.len > 0: t.locked = cfg.pages[editPage].tiles[editSlot].locked   # Editor kennt den Schutz nicht
-  cfg.pages[editPage].tiles[editSlot] = t
+  var tile = editedTile
+  if tile.path.len > 0: tile.locked = cfg.pages[editPage].tiles[editSlot].locked   # the editor does not know about the protection
+  cfg.pages[editPage].tiles[editSlot] = tile
   saveCfg()
   InvalidateRect(hwnd, nil, FALSE)
 
-proc tileMenu(i: int) =
-  let t = cfg.pages[page].tiles[i]
-  var m: seq[MenuItem]
-  let empty = t.path.len == 0
+proc tileMenu(tileIndex: int) =
+  let tile = cfg.pages[page].tiles[tileIndex]
+  var menuItems: seq[MenuItem]
+  let empty = tile.path.len == 0
   if not empty:
-    m.add item(201, "Als Administrator starten")
-    m.add item(206, "Immer als Administrator", t.admin)
-    m.add item(207, "Kachel schützen", t.locked)
-  m.add item(204, if empty: "Kachel anlegen …" else: "Kachel bearbeiten …")
+    menuItems.add item(201, "Als Administrator starten")
+    menuItems.add item(206, "Immer als Administrator", tile.admin)
+    menuItems.add item(207, "Kachel schützen", tile.locked)
+  menuItems.add item(204, if empty: "Kachel anlegen …" else: "Kachel bearbeiten …")
   if not empty:
-    m.add item(203, "Kachel leeren")
+    menuItems.add item(203, "Kachel leeren")
     if cfg.pages.len > 1:
-      var sub: seq[MenuItem]
-      for p, pg in cfg.pages:
-        if p != page: sub.add item(210 + p, if pg.name.len > 0: pg.name else: "Seite " & $(p + 1))
-      m.add submenu("Auf Seite verschieben", sub)
-  m.add sep()
-  m.add item(205, "Konfiguration …")
-  inMenu = true   # Menü darf den Fokusverlust-Hide nicht auslösen
-  let cmd = popupMenu(m, cfg.translucent)
+      var pageSubmenu: seq[MenuItem]
+      for pageIndex, pageData in cfg.pages:
+        if pageIndex != page: pageSubmenu.add item(210 + pageIndex, if pageData.name.len > 0: pageData.name else: "Seite " & $(pageIndex + 1))
+      menuItems.add submenu("Auf Seite verschieben", pageSubmenu)
+  menuItems.add sep()
+  menuItems.add item(205, "Konfiguration …")
+  inMenu = true   # the menu must not trigger the focus-loss hide
+  let cmd = popupMenu(menuItems, cfg.translucent)
   inMenu = false
   case cmd
-  of 201: launch(i, false, true)
+  of 201: launch(tileIndex, false, true)
   of 204:
     hideOverlay()
-    (editSlot, editPage) = (i, page)
-    openTileEdit(t, onTileEdited)
+    (editSlot, editPage) = (tileIndex, page)
+    openTileEdit(tile, onTileEdited)
   of 203:
     remember()
-    cfg.pages[page].tiles[i] = Tile()
+    cfg.pages[page].tiles[tileIndex] = Tile()
     saveCfg()
     InvalidateRect(hwnd, nil, FALSE)
   of 205: (hideOverlay(); openSettings(cfg, onSettingsSave))   # wie F2
-  of 206:   # dauerhaft umschalten; launch wertet t.admin aus
+  of 206:   # toggle permanently; launch evaluates tile.admin
     remember()
-    cfg.pages[page].tiles[i].admin = not t.admin
+    cfg.pages[page].tiles[tileIndex].admin = not tile.admin
     saveCfg()
     InvalidateRect(hwnd, nil, FALSE)
-  of 207:   # Schutz vor Überschreiben per Drop
+  of 207:   # protection against being overwritten by a drop
     remember()
-    cfg.pages[page].tiles[i].locked = not t.locked
+    cfg.pages[page].tiles[tileIndex].locked = not tile.locked
     saveCfg()
     InvalidateRect(hwnd, nil, FALSE)
-  of 210 .. 213:   # auf die erste freie Kachel der Zielseite
-    let p = cmd - 210
-    let j = firstFree(cfg.pages[p], grid.slots)
-    if j < 0: MessageBeep(MB_ICONWARNING)   # Zielseite voll
+  of 210 .. 213:   # onto the first free tile of the target page
+    let pageIndex = cmd - 210
+    let freeSlot = firstFree(cfg.pages[pageIndex], grid.slots)
+    if freeSlot < 0: MessageBeep(MB_ICONWARNING)   # Zielseite voll
     else:
       remember()
-      cfg.pages[p].tiles[j] = t
-      cfg.pages[page].tiles[i] = Tile()
+      cfg.pages[pageIndex].tiles[freeSlot] = tile
+      cfg.pages[page].tiles[tileIndex] = Tile()
       saveCfg()
       InvalidateRect(hwnd, nil, FALSE)
   else: discard
@@ -578,11 +744,11 @@ proc tileMenu(i: int) =
 
 proc themeChanged() =
   InvalidateRect(hwnd, nil, FALSE)
-  if IsWindowVisible(hwnd) != 0: placeShadow()   # Schattenstärke hängt am Modus
+  if IsWindowVisible(hwnd) != 0: placeShadow()   # shadow strength depends on the mode
   invalidateSettings()
 
 proc openSkinDir() =
-  ## Ordner anlegen; ist er leer, eine Kopie des Standard-Skins als Vorlage hineinlegen.
+  ## Create the folder; if it is empty, put a copy of the default skin in it as a template.
   let dir = skinDir()
   try:
     createDir(dir)
@@ -595,12 +761,12 @@ proc openSkinDir() =
 proc trayMenu() =
   let skins = listSkins(skinDir())
   var skinMenu: seq[MenuItem]
-  for i, n in skins: skinMenu.add item(300 + i, n, cmpIgnoreCase(n, cfg.skin) == 0)
+  for skinIndex, skinName in skins: skinMenu.add item(300 + skinIndex, skinName, cmpIgnoreCase(skinName, cfg.skin) == 0)
   skinMenu.add sep()
   skinMenu.add item(105, "Skin-Ordner öffnen")
-  SetForegroundWindow(hwnd)  # Vordergrundrecht für das Menüfenster
+  SetForegroundWindow(hwnd)  # foreground right for the menu window
   let cmd = popupMenu(@[item(103, "Einstellungen …"), item(101, "Konfigurationsdatei öffnen"), item(102, "Neu laden"),
-                   item(104, "Dunkles Design", dark),   # Testschalter, nicht gespeichert
+                   item(104, "Dunkles Design", dark),   # test switch, not saved
                    submenu("Skin", skinMenu), sep(), item(IdQuit, "Beenden")], cfg.translucent)
   case cmd
   of IdQuit: DestroyWindow(hwnd)
@@ -617,253 +783,253 @@ proc trayMenu() =
       themeChanged()
       reportMissing()
 
-proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
-  case msg
+proc wndProcImpl(windowHandle: HWND, message: UINT, wParam: WPARAM, lParam: LPARAM): LRESULT =
+  case message
   of WM_HOTKEY, WmToggle:
-    if (msg == WM_HOTKEY or wp == 1) and captureHotkey(cfg.hotkey): discard   # Aufnahme in den Einstellungen
-    elif IsWindowVisible(h) != 0 and fadeDir != -1: hideOverlay() else: showOverlay()
+    if (message == WM_HOTKEY or wParam == 1) and captureHotkey(cfg.hotkey): discard   # capture in the settings dialog
+    elif IsWindowVisible(windowHandle) != 0 and fadeDir != -1: hideOverlay() else: showOverlay()
   of WmTray:
-    if LOWORD(lp) == WM_RBUTTONUP: trayMenu()
-    elif LOWORD(lp) == WM_LBUTTONUP: showOverlay()
+    if LOWORD(lParam) == WM_RBUTTONUP: trayMenu()
+    elif LOWORD(lParam) == WM_LBUTTONUP: showOverlay()
   of WM_PAINT:
-    var ps: PAINTSTRUCT
-    BeginPaint(h, addr ps); paint(); EndPaint(h, addr ps)
-    for i in 0 ..< MaxSlots:   # Fokus gewechselt: Hervorhebung weich nachziehen
-      if hl[i] != (if i == focus and i < grid.slots: 1'f32 else: 0'f32): (SetTimer(h, 9, 15, nil); break)
+    var paintStruct: PAINTSTRUCT
+    BeginPaint(windowHandle, addr paintStruct); paint(); EndPaint(windowHandle, addr paintStruct)
+    for slotIndex in 0 ..< MaxSlots:   # Fokus gewechselt: Hervorhebung weich nachziehen
+      if highlight[slotIndex] != (if slotIndex == focus and slotIndex < grid.slots: 1'f32 else: 0'f32): (SetTimer(windowHandle, 9, 15, nil); break)
   of WM_ERASEBKGND: return 1
   of WM_SETTINGCHANGE:
-    if isThemeMsg(lp): (refreshTheme(); themeChanged())
+    if isThemeMsg(lParam): (refreshTheme(); themeChanged())
   of WM_ACTIVATE:
-    if LOWORD(wp) != WA_INACTIVE: SetFocus(h)   # DefWindowProc läuft hier nicht: ohne Fokus kämen Tasten als WM_SYSKEYDOWN
+    if LOWORD(wParam) != WA_INACTIVE: SetFocus(windowHandle)   # DefWindowProc does not run here: without focus the keys would arrive as WM_SYSKEYDOWN
     elif not inMenu and GetTickCount() >= keepUntil:
-      # Maustaste gedrückt = evtl. Datei-Drag aus anderem Fenster auf eine Kachel: erst nach dem Loslassen ausblenden
-      if GetAsyncKeyState(VK_LBUTTON) < 0: SetTimer(h, 2, 50, nil)
+      # mouse button down = possibly a file drag from another window onto a tile: hide only after release
+      if GetAsyncKeyState(VK_LBUTTON) < 0: SetTimer(windowHandle, 2, 50, nil)
       else: hideOverlay()
   of WM_TIMER:
-    case int wp
+    case int wParam
     of 1:
       grabFocus()
       if GetTickCount() >= keepUntil:
-        KillTimer(h, 1)
-        if GetForegroundWindow() != h: hideOverlay()
+        KillTimer(windowHandle, 1)
+        if GetForegroundWindow() != windowHandle: hideOverlay()
     of 2:
       dropHover()
       if GetAsyncKeyState(VK_LBUTTON) >= 0:   # losgelassen
-        KillTimer(h, 2)
-        var pt: POINT
-        GetCursorPos(addr pt)
-        # Drop ist nur über dem Overlay möglich: nur dann auf die Drop-Nachricht warten, sonst sofort schließen
-        if WindowFromPoint(pt) == h: SetTimer(h, 3, 300, nil)
-        elif GetForegroundWindow() != h: hideOverlay()
+        KillTimer(windowHandle, 2)
+        var cursorPoint: POINT
+        GetCursorPos(addr cursorPoint)
+        # a drop is only possible over the overlay: wait for the drop message only then, otherwise close at once
+        if WindowFromPoint(cursorPoint) == windowHandle: SetTimer(windowHandle, 3, 300, nil)
+        elif GetForegroundWindow() != windowHandle: hideOverlay()
     of 10:   # Ein-/Ausblenden
-      let f = fade()
-      fadeShadow(shadowWnd, f)
-      InvalidateRect(h, nil, FALSE)
+      let fadeLevel = fade()
+      fadeShadow(shadowWindow, fadeLevel)
+      InvalidateRect(windowHandle, nil, FALSE)
       if GetTickCount() - fadeStart >= DWORD fadeMs:
-        KillTimer(h, 10)
+        KillTimer(windowHandle, 10)
         if fadeDir == -1: finishHide() else: fadeDir = 0
     of 9:   # Hervorhebung animieren
       var busy = false
-      for i in 0 ..< MaxSlots:
-        let t = if i == focus and i < grid.slots: 1'f32 else: 0'f32
-        hl[i] = approach(hl[i], t)
-        busy = busy or hl[i] != t
-      if not busy: KillTimer(h, 9)
-      InvalidateRect(h, nil, FALSE)
+      for slotIndex in 0 ..< MaxSlots:
+        let highlightTarget = if slotIndex == focus and slotIndex < grid.slots: 1'f32 else: 0'f32
+        highlight[slotIndex] = approach(highlight[slotIndex], highlightTarget)
+        busy = busy or highlight[slotIndex] != highlightTarget
+      if not busy: KillTimer(windowHandle, 9)
+      InvalidateRect(windowHandle, nil, FALSE)
     of 8:   # Verweilzeit um: Tooltip einblenden
-      KillTimer(h, 8)
+      KillTimer(windowHandle, 8)
       if tipHover >= 0 and not moving:
-        var pt: POINT
-        GetCursorPos(addr pt); ScreenToClient(h, addr pt)
-        (tipSlot, tipX, tipY) = (tipHover, int pt.x, int pt.y)
-        InvalidateRect(h, nil, FALSE)
-    of 7:   # beim Verschieben über einem Seitenpunkt verweilt: Seite wechseln
-      KillTimer(h, 7)
+        var cursorPoint: POINT
+        GetCursorPos(addr cursorPoint); ScreenToClient(windowHandle, addr cursorPoint)
+        (tipSlot, tipX, tipY) = (tipHover, int cursorPoint.x, int cursorPoint.y)
+        InvalidateRect(windowHandle, nil, FALSE)
+    of 7:   # lingered over a page dot while moving: switch page
+      KillTimer(windowHandle, 7)
       if moving and dotHover >= 0: setPage(dotHover)
     of 6:   # Haltezeit um: Verschiebe-Modus
-      KillTimer(h, 6)
+      KillTimer(windowHandle, 6)
       if dragFrom >= 0 and GetAsyncKeyState(VK_LBUTTON) < 0:
         moving = true
-        InvalidateRect(h, nil, FALSE)
-        SetCursor(LoadCursorW(0, IDC_SIZEALL))   # bleibt bis zum Loslassen: mit Capture kommt kein WM_SETCURSOR
-    of 5:   # Windows entfernt hängende LL-Hooks still: regelmäßig neu setzen
+        InvalidateRect(windowHandle, nil, FALSE)
+        SetCursor(LoadCursorW(0, IDC_SIZEALL))   # stays until release: with capture no WM_SETCURSOR arrives
+    of 5:   # Windows silently removes stuck LL hooks: reinstall them regularly
       if hooksActive():
         dropMouseHook(); applyHotkey(); applyHook()
-    of 4:   # Klick außerhalb: über dieselbe Nachfrist wie beim Drag schließen (Drop auf Kachel bleibt möglich)
-      dropHover()   # falls das Overlay erst während des Drags erschien
+    of 4:   # click outside: close with the same grace period as for a drag (a drop onto a tile stays possible)
+      dropHover()   # in case the overlay only appeared during the drag
       let down = GetAsyncKeyState(VK_LBUTTON) < 0 or GetAsyncKeyState(VK_RBUTTON) < 0 or GetAsyncKeyState(VK_MBUTTON) < 0
-      var pt: POINT
-      GetCursorPos(addr pt)
-      if down and not wasDown and not inMenu and WindowFromPoint(pt) != h: SetTimer(h, 2, 50, nil)
+      var cursorPoint: POINT
+      GetCursorPos(addr cursorPoint)
+      if down and not wasDown and not inMenu and WindowFromPoint(cursorPoint) != windowHandle: SetTimer(windowHandle, 2, 50, nil)
       wasDown = down
     else:
-      KillTimer(h, 3)
-      if GetForegroundWindow() != h: hideOverlay()
-  of WM_DROPFILES:   # .exe/.lnk auf eine Kachel
-    let hd = cast[HDROP](wp)
-    var pt: POINT
-    DragQueryPoint(hd, addr pt)
+      KillTimer(windowHandle, 3)
+      if GetForegroundWindow() != windowHandle: hideOverlay()
+  of WM_DROPFILES:   # .exe/.lnk dropped onto a tile
+    let dropHandle = cast[HDROP](wParam)
+    var dropPoint: POINT
+    DragQueryPoint(dropHandle, addr dropPoint)
     var tiles: seq[Tile]
-    for k in 0 ..< int DragQueryFileW(hd, cast[UINT](-1), nil, 0):
-      var b: array[520, WCHAR]
-      if DragQueryFileW(hd, UINT k, cast[LPWSTR](addr b[0]), 520) == 0: continue
-      let f = wstr b
-      if not (fileExists(f) or dirExists(f)): continue
-      let (dir0, base0, ext) = f.splitFile
-      var t = Tile(name: (if base0.len > 0: base0 else: dir0.lastPathPart), path: f)   # Ordner/Laufwerk ohne Dateinamen
-      if ext.toLowerAscii == ".exe":   # Name aus der Versions-Ressource statt Dateiname ("chrome" -> "Google Chrome")
-        let d = exeDescription(f)
-        if d.len > 0: t.name = d
+    for fileIndex in 0 ..< int DragQueryFileW(dropHandle, cast[UINT](-1), nil, 0):
+      var nameBuffer: array[520, WCHAR]
+      if DragQueryFileW(dropHandle, UINT fileIndex, cast[LPWSTR](addr nameBuffer[0]), 520) == 0: continue
+      let droppedPath = wstr nameBuffer
+      if not (fileExists(droppedPath) or dirExists(droppedPath)): continue
+      let (droppedDir, droppedBase, ext) = droppedPath.splitFile
+      var droppedTile = Tile(name: (if droppedBase.len > 0: droppedBase else: droppedDir.lastPathPart), path: droppedPath)   # Ordner/Laufwerk ohne Dateinamen
+      if ext.toLowerAscii == ".exe":   # name from the version resource instead of the file name ("chrome" -> "Google Chrome")
+        let description = exeDescription(droppedPath)
+        if description.len > 0: droppedTile.name = description
       if ext.toLowerAscii == ".lnk":
-        let r = resolveLnk(f)
-        if r.path.len > 0: (t.path = r.path; t.args = r.args; t.dir = r.dir)
-      tiles.add t
-    DragFinish(hd)
-    let slot = hitTest(grid, int pt.x, int pt.y, curDpi)
-    KillTimer(h, 2); KillTimer(h, 3)
+        let resolved = resolveLnk(droppedPath)
+        if resolved.path.len > 0: (droppedTile.path = resolved.path; droppedTile.args = resolved.args; droppedTile.dir = resolved.dir)
+      tiles.add droppedTile
+    DragFinish(dropHandle)
+    let slot = hitTest(grid, int dropPoint.x, int dropPoint.y, curDpi)
+    KillTimer(windowHandle, 2); KillTimer(windowHandle, 3)
     if tiles.len == 0 or slot < 0: MessageBeep(MB_ICONERROR)
     elif cfg.pages[page].tiles[slot].locked:
       MessageBeep(MB_ICONWARNING)
       notify("Kachel geschützt", "„" & cfg.pages[page].tiles[slot].name & "“ wird nicht ersetzt (Rechtsklick → Kachel schützen).")
     else:
-      let old = cfg.pages[page].tiles[slot]
-      var ok = true
-      if old.path.len > 0:
-        let oldName = if old.name.len > 0: old.name else: old.path.extractFilename
-        inMenu = true   # Dialog darf den Fokusverlust-Hide nicht auslösen
-        ok = MessageBoxW(h, "„" & oldName & "“ durch „" & tiles[0].name & "“ ersetzen?", "LaunchGrid",
+      let previousTile = cfg.pages[page].tiles[slot]
+      var replaceConfirmed = true
+      if previousTile.path.len > 0:
+        let oldName = if previousTile.name.len > 0: previousTile.name else: previousTile.path.extractFilename
+        inMenu = true   # the dialog must not trigger the focus-loss hide
+        replaceConfirmed = MessageBoxW(windowHandle, "„" & oldName & "“ durch „" & tiles[0].name & "“ ersetzen?", "LaunchGrid",
                          MB_YESNO or MB_ICONQUESTION) == IDYES
         inMenu = false
-      if ok:
+      if replaceConfirmed:
         remember()
-        let slots = dropSlots(cfg.pages[page], slot, tiles.len, grid.slots)
-        for k, s in slots: cfg.pages[page].tiles[s] = tiles[k]
-        if slots.len < tiles.len: MessageBeep(MB_ICONWARNING)   # nicht genug freie Kacheln auf der Seite
+        let targetSlots = dropSlots(cfg.pages[page], slot, tiles.len, grid.slots)
+        for fileIndex, targetSlot in targetSlots: cfg.pages[page].tiles[targetSlot] = tiles[fileIndex]
+        if targetSlots.len < tiles.len: MessageBeep(MB_ICONWARNING)   # not enough free tiles on the page
         saveCfg()
-        InvalidateRect(h, nil, FALSE)
-    grabFocus()   # Overlay nach dem Drop sichtbar und bedienbar lassen
+        InvalidateRect(windowHandle, nil, FALSE)
+    grabFocus()   # keep the overlay visible and usable after the drop
   of WM_RBUTTONUP:
     hideTip()
-    let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
-    if i >= 0:
-      setFocus i
-      tileMenu i
-  of WM_MOUSEMOVE:   # nur echte Bewegung: synthetische Moves (Fenster unter ruhender Maus) würden den Tastaturfokus zurücksetzen
-    if lp != lastMove:
-      lastMove = lp
-      let hs = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
-      setFocus hs
-      if hs != tipHover:   # Tooltip nach kurzem Verweilen auf einer belegten Kachel
+    let slotIndex = hitTest(grid, int GET_X_LPARAM(lParam), int GET_Y_LPARAM(lParam), curDpi)
+    if slotIndex >= 0:
+      setFocus slotIndex
+      tileMenu slotIndex
+  of WM_MOUSEMOVE:   # real movement only: synthetic moves (window under a resting mouse) would reset the keyboard focus
+    if lParam != lastMove:
+      lastMove = lParam
+      let hoverSlot = hitTest(grid, int GET_X_LPARAM(lParam), int GET_Y_LPARAM(lParam), curDpi)
+      setFocus hoverSlot
+      if hoverSlot != tipHover:   # tooltip after lingering briefly on an occupied tile
         hideTip()
-        tipHover = hs
-        if hs >= 0 and not moving and cfg.pages[page].tiles[hs].name.len > 0: SetTimer(h, 8, 500, nil)
-      var tme = TTRACKMOUSEEVENT(cbSize: DWORD sizeof(TTRACKMOUSEEVENT), dwFlags: TME_LEAVE, hwndTrack: h)
-      TrackMouseEvent(addr tme)
+        tipHover = hoverSlot
+        if hoverSlot >= 0 and not moving and cfg.pages[page].tiles[hoverSlot].name.len > 0: SetTimer(windowHandle, 8, 500, nil)
+      var trackMouseEvent = TTRACKMOUSEEVENT(cbSize: DWORD sizeof(TTRACKMOUSEEVENT), dwFlags: TME_LEAVE, hwndTrack: windowHandle)
+      TrackMouseEvent(addr trackMouseEvent)
       if moving:
-        (dragX, dragY) = (int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
-        let d = dotAt(dragX, dragY)
-        if d != dotHover:
-          dotHover = d
-          if d >= 0 and d != page: SetTimer(h, 7, 400, nil) else: KillTimer(h, 7)
-        InvalidateRect(h, nil, FALSE)
+        (dragX, dragY) = (int GET_X_LPARAM(lParam), int GET_Y_LPARAM(lParam))
+        let dotIndex = dotAt(dragX, dragY)
+        if dotIndex != dotHover:
+          dotHover = dotIndex
+          if dotIndex >= 0 and dotIndex != page: SetTimer(windowHandle, 7, 400, nil) else: KillTimer(windowHandle, 7)
+        InvalidateRect(windowHandle, nil, FALSE)
   of WM_MOUSELEAVE: hideTip()
   of WM_LBUTTONDOWN:
     hideTip()
-    if showHelp: (showHelp = false; InvalidateRect(h, nil, FALSE))
+    if showHelp: (showHelp = false; InvalidateRect(windowHandle, nil, FALSE))
     else:
-      dragFrom = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
-      discard SetCapture(h)   # Loslassen außerhalb der Kachel (Umsortieren) weiter mitbekommen
+      dragFrom = hitTest(grid, int GET_X_LPARAM(lParam), int GET_Y_LPARAM(lParam), curDpi)
+      discard SetCapture(windowHandle)   # keep receiving the release outside the tile (reordering)
       if dragFrom >= 0:
-        let r = tileRect(grid, dragFrom, curDpi)
-        (dragX, dragY) = (int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
-        (grabDx, grabDy) = (dragX - r.l, dragY - r.t)
+        let tileBounds = tileRect(grid, dragFrom, curDpi)
+        (dragX, dragY) = (int GET_X_LPARAM(lParam), int GET_Y_LPARAM(lParam))
+        (grabDx, grabDy) = (dragX - tileBounds.l, dragY - tileBounds.t)
         dragPage = page
-        SetTimer(h, 6, 400, nil)   # langer Klick = verschieben
+        SetTimer(windowHandle, 6, 400, nil)   # langer Klick = verschieben
   of WM_CAPTURECHANGED:
     dragFrom = -1
-    if moving: (SetCursor(LoadCursorW(0, IDC_ARROW)); InvalidateRect(h, nil, FALSE))
+    if moving: (SetCursor(LoadCursorW(0, IDC_ARROW)); InvalidateRect(windowHandle, nil, FALSE))
     moving = false
     dotHover = -1
-    KillTimer(h, 6); KillTimer(h, 7)
-  of WM_LBUTTONUP, WM_MBUTTONUP:   # Mitte: Overlay bleibt offen; Strg+Klick: als Admin
-    let i = hitTest(grid, int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp), curDpi)
-    let down = dragFrom
-    let mv = moving and msg == WM_LBUTTONUP   # vor ReleaseCapture lesen: WM_CAPTURECHANGED setzt es zurück
-    if msg == WM_LBUTTONUP: (dragFrom = -1; ReleaseCapture())
-    if i >= 0:
-      if msg == WM_MBUTTONUP or (down == i and not mv): launch(i, msg == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
-      elif mv and down >= 0 and (dragPage, down) != (page, i):   # nach langem Klick auf andere Kachel (auch andere Seite): tauschen, auf leere = verschieben
+    KillTimer(windowHandle, 6); KillTimer(windowHandle, 7)
+  of WM_LBUTTONUP, WM_MBUTTONUP:   # middle: the overlay stays open; Ctrl+click: as admin
+    let releasedSlot = hitTest(grid, int GET_X_LPARAM(lParam), int GET_Y_LPARAM(lParam), curDpi)
+    let pressedSlot = dragFrom
+    let wasMoving = moving and message == WM_LBUTTONUP   # read before ReleaseCapture: WM_CAPTURECHANGED resets it
+    if message == WM_LBUTTONUP: (dragFrom = -1; ReleaseCapture())
+    if releasedSlot >= 0:
+      if message == WM_MBUTTONUP or (pressedSlot == releasedSlot and not wasMoving): launch(releasedSlot, message == WM_MBUTTONUP, GetKeyState(VK_CONTROL) < 0)
+      elif wasMoving and pressedSlot >= 0 and (dragPage, pressedSlot) != (page, releasedSlot):   # after a long click on another tile (also another page): swap, onto an empty one = move
         remember()
-        swap(cfg.pages[dragPage].tiles[down], cfg.pages[page].tiles[i])
-        focus = i
+        swap(cfg.pages[dragPage].tiles[pressedSlot], cfg.pages[page].tiles[releasedSlot])
+        focus = releasedSlot
         saveCfg()
-        InvalidateRect(h, nil, FALSE)
-    elif msg == WM_LBUTTONUP and down < 0:   # Klick auf einen Seitenpunkt
-      let d = dotAt(int GET_X_LPARAM(lp), int GET_Y_LPARAM(lp))
-      if d >= 0: setPage(d)
-  of WM_MOUSEWHEEL: setPage(page + (if GET_WHEEL_DELTA_WPARAM(wp) > 0: -1 else: 1))
+        InvalidateRect(windowHandle, nil, FALSE)
+    elif message == WM_LBUTTONUP and pressedSlot < 0:   # click on a page dot
+      let dotIndex = dotAt(int GET_X_LPARAM(lParam), int GET_Y_LPARAM(lParam))
+      if dotIndex >= 0: setPage(dotIndex)
+  of WM_MOUSEWHEEL: setPage(page + (if GET_WHEEL_DELTA_WPARAM(wParam) > 0: -1 else: 1))
   of WM_CHAR:
-    if wp == ord('?'): (showHelp = not showHelp; InvalidateRect(h, nil, FALSE))
+    if wParam == ord('?'): (showHelp = not showHelp; InvalidateRect(windowHandle, nil, FALSE))
   of WM_KEYDOWN:
     hideTip()
     let shift = GetKeyState(VK_SHIFT) < 0
     let ctrl = GetKeyState(VK_CONTROL) < 0
-    var ch = int wp
-    if ctrl and ch == ord('Z'): (undo(); return 0)   # vor den Kachel-Tasten: Strg+Taste startet sonst als Admin
-    if ch in int(VK_NUMPAD0) .. int(VK_NUMPAD9): ch = ord('0') + ch - int(VK_NUMPAD0)
-    let slot = if ch < 128: keys().find(char ch) else: -1
-    if slot >= 0:   # 1-Tasten-Start; Umschalt = Overlay bleibt offen, Strg = als Admin
+    var keyCode = int wParam
+    if ctrl and keyCode == ord('Z'): (undo(); return 0)   # before the tile keys: otherwise Ctrl+key would launch as admin
+    if keyCode in int(VK_NUMPAD0) .. int(VK_NUMPAD9): keyCode = ord('0') + keyCode - int(VK_NUMPAD0)
+    let slot = if keyCode < 128: keys().find(char keyCode) else: -1
+    if slot >= 0:   # one-key launch; Shift = overlay stays open, Ctrl = as admin
       setFocus slot
-      if cfg.quickLaunch: launch(slot, shift, ctrl)   # sonst nur fokussieren, Enter startet
+      if cfg.quickLaunch: launch(slot, shift, ctrl)   # otherwise just focus, Enter launches
       return 0
-    case ch
-    of VK_ESCAPE: (if showHelp: (showHelp = false; InvalidateRect(h, nil, FALSE)) else: hideOverlay())
-    of VK_F1: (showHelp = not showHelp; InvalidateRect(h, nil, FALSE))
+    case keyCode
+    of VK_ESCAPE: (if showHelp: (showHelp = false; InvalidateRect(windowHandle, nil, FALSE)) else: hideOverlay())
+    of VK_F1: (showHelp = not showHelp; InvalidateRect(windowHandle, nil, FALSE))
     of VK_F2: (hideOverlay(); openSettings(cfg, onSettingsSave))
     of VK_RETURN: launch(focus, shift, ctrl)
     of VK_TAB: setPage(page + (if shift: -1 else: 1))
     of VK_SPACE: setPage(page + 1)
-    of ord('1') .. ord('4'): (if ch - ord('1') < cfg.pages.len: setPage(ch - ord('1')))
+    of ord('1') .. ord('4'): (if keyCode - ord('1') < cfg.pages.len: setPage(keyCode - ord('1')))
     of VK_LEFT: setFocus(if focus mod grid.cols > 0: focus - 1 else: focus)
     of VK_RIGHT: setFocus(if focus mod grid.cols < grid.cols - 1: focus + 1 else: focus)
     of VK_UP: setFocus(if focus >= grid.cols: focus - grid.cols else: focus)
     of VK_DOWN: setFocus(if focus + grid.cols < grid.slots: focus + grid.cols else: focus)
     else: discard
   of WM_DESTROY: PostQuitMessage(0)
-  else: return DefWindowProcW(h, msg, wp, lp)
+  else: return DefWindowProcW(windowHandle, message, wParam, lParam)
   0
 
-proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  if trayIcon.onTaskbarCreated(msg): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
-  try: wndProcImpl(h, msg, wp, lp)
-  except Exception: 0   # eine Ausnahme darf das residente LaunchGrid nicht beenden
+proc wndProc(windowHandle: HWND, message: UINT, wParam: WPARAM, lParam: LPARAM): LRESULT {.stdcall.} =
+  if trayIcon.onTaskbarCreated(message): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
+  try: wndProcImpl(windowHandle, message, wParam, lParam)
+  except Exception: 0   # an exception must not terminate the resident LaunchGrid
 
 proc main() =
   enablePerMonitorDpiV2()
-  if not acquireSingleInstance("LaunchGridSingleton"):   # läuft schon: das vorhandene Overlay ein-/ausblenden statt still zu beenden
+  if not acquireSingleInstance("LaunchGridSingleton"):   # already running: toggle the existing overlay instead of exiting silently
     PostMessageW(FindWindowW("LaunchGridWnd", nil), WmToggle, 0, 0)
     return
   if not initGfx():
     MessageBoxW(0, "Direct2D/DirectWrite nicht verfügbar", "LaunchGrid", MB_ICONERROR)
     return
-  let inst = GetModuleHandleW(nil)
-  var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
+  let moduleHandle = GetModuleHandleW(nil)
+  var windowClass = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: moduleHandle,
     hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: "LaunchGridWnd")
-  RegisterClassExW(addr wc)
+  RegisterClassExW(addr windowClass)
   hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, "LaunchGridWnd",
-    "LaunchGrid", WS_POPUP, 0, 0, 388, 384, 0, 0, inst, nil)
-  shadowWnd = newShadow()
+    "LaunchGrid", WS_POPUP, 0, 0, 388, 384, 0, 0, moduleHandle, nil)
+  shadowWindow = newShadow()
 
   discard coInit(nil, 2)
-  cfgPath = appDataConfigPath("LaunchGrid")   # %APPDATA%: schreibbar, auch wenn die exe unter Programme liegt
+  cfgPath = appDataConfigPath("LaunchGrid")   # %APPDATA%: writable even if the exe lives under Program Files
   try:
     createDir(cfgPath.parentDir)
     migrateConfig(getAppFilename().parentDir / "config.json", cfgPath)
-  except OSError, IOError: discard   # loadConfig fällt auf Standardwerte zurück
+  except OSError, IOError: discard   # loadConfig falls back to the defaults
   cfg = loadConfig(cfgPath)
   refreshTheme()
   DragAcceptFiles(hwnd, TRUE)
-  discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: auch von höher privilegierten Prozessen (Explorer als Admin)
+  discard msgFilter(hwnd, WM_DROPFILES, 1, nil)      # UIPI: also from higher-privileged processes (Explorer as admin)
   discard msgFilter(hwnd, 0x49, 1, nil)              # WM_COPYGLOBALDATA
   applyConfig()
   trayIcon = initTray(hwnd, WmTray, "LaunchGrid", appIcon())
@@ -873,9 +1039,9 @@ proc main() =
   if not hotkeyOk and paramCount() == 0:
     MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "LaunchGrid", MB_ICONWARNING)
   if paramCount() > 0 and paramStr(1) == "--show": showOverlay()  # Test/Debug
-  var m: MSG
-  while GetMessageW(addr m, 0, 0, 0) > 0:
-    if not handleMsg(m): (TranslateMessage(addr m); DispatchMessageW(addr m))
+  var message: MSG
+  while GetMessageW(addr message, 0, 0, 0) > 0:
+    if not handleMsg(message): (TranslateMessage(addr message); DispatchMessageW(addr message))
   trayIcon.remove()
 
 main()

@@ -1,13 +1,13 @@
-## Minimale Direct2D-/DirectWrite-/WIC-Bindings für einen ID2D1HwndRenderTarget (winim liefert keine).
-## Aufruf über vtable-Index aus d2d1.h / dwrite.h / wincodec.h; nur die genutzten Methoden.
-## Übernommen aus LaunchWheel/src/d2d.nim, ergänzt um COM-Init und WIC (HICON -> BGRA).
+## Minimal Direct2D/DirectWrite/WIC bindings for an ID2D1HwndRenderTarget (winim provides none).
+## Called via vtable index from d2d1.h / dwrite.h / wincodec.h; only the methods in use.
+## Taken over from LaunchWheel/src/d2d.nim, extended by COM init and WIC (HICON -> BGRA).
 import std/strutils, winim/lean
 
 type
   RenderTargetKind* = enum rkDefault = 0, rkSoftware = 1, rkHardware = 2   # D2D1_RENDER_TARGET_TYPE
   D2D1_COLOR_F* = object
     r*, g*, b*, a*: float32
-  D2D1_POINT_2F* {.bycopy.} = object   # wird per Wert übergeben (DrawLine)
+  D2D1_POINT_2F* {.bycopy.} = object   # passed by value (DrawLine)
     x*, y*: float32
   D2D1_SIZE_U {.bycopy.} = object
     width, height: uint32
@@ -15,6 +15,9 @@ type
     left*, top*, right*, bottom*: float32
   D2D1_ELLIPSE* = object
     point*: D2D1_POINT_2F
+    radiusX*, radiusY*: float32
+  D2D1_ROUNDED_RECT* = object
+    rect*: D2D1_RECT_F
     radiusX*, radiusY*: float32
   D2D1_MATRIX_3X2_F* = object
     m11*, m12*, m21*, m22*, dx*, dy*: float32
@@ -63,177 +66,187 @@ const
   DWRITE_PARAGRAPH_ALIGNMENT_CENTER = 2'u32
   DWRITE_WORD_WRAPPING_NO_WRAP = 1'u32
 
-proc D2D1CreateFactory(typ: uint32, riid: ptr GUID, opts: pointer, f: ptr pointer): HRESULT
+proc D2D1CreateFactory(factoryType: uint32, riid: ptr GUID, options: pointer, output: ptr pointer): HRESULT
   {.stdcall, dynlib: "d2d1", importc.}
-proc DWriteCreateFactory(typ: uint32, riid: ptr GUID, f: ptr pointer): HRESULT
+proc DWriteCreateFactory(factoryType: uint32, riid: ptr GUID, output: ptr pointer): HRESULT
   {.stdcall, dynlib: "dwrite", importc.}
 
-template vt(o: typed, i: int, T: typedesc): untyped = cast[T](o.vtbl[i])
+template vt(comObject: typed, methodIndex: int, T: typedesc): untyped = cast[T](comObject.vtbl[methodIndex])
 
 proc check(hr: HRESULT, what: string) =
   if FAILED(hr): raise newException(OSError, what & " fehlgeschlagen (HRESULT 0x" & toHex(hr.int32) & ")")
 
-proc release*[T](o: var ptr T) =
-  if o != nil:
-    discard vt(o, 2, proc(this: pointer): ULONG {.stdcall.})(o)
-    o = nil
+proc release*[T](comObject: var ptr T) =
+  if comObject != nil:
+    discard vt(comObject, 2, proc(this: pointer): ULONG {.stdcall.})(comObject)
+    comObject = nil
 
 # --- Fabriken -----------------------------------------------------------------
 
 proc createD2DFactory*(): ptr ID2D1Factory =
-  var iid = IID_ID2D1Factory
-  check D2D1CreateFactory(0, iid.addr, nil, cast[ptr pointer](result.addr)), "D2D1CreateFactory"
+  var interfaceId = IID_ID2D1Factory
+  check D2D1CreateFactory(0, interfaceId.addr, nil, cast[ptr pointer](result.addr)), "D2D1CreateFactory"
 
 proc createDWriteFactory*(): ptr IDWriteFactory =
-  var iid = IID_IDWriteFactory
-  check DWriteCreateFactory(0, iid.addr, cast[ptr pointer](result.addr)), "DWriteCreateFactory"
+  var interfaceId = IID_IDWriteFactory
+  check DWriteCreateFactory(0, interfaceId.addr, cast[ptr pointer](result.addr)), "DWriteCreateFactory"
 
-proc createTextFormat*(f: ptr IDWriteFactory, family: string, sizeDip: float32, weight: uint32,
-                       align: uint32): ptr IDWriteTextFormat =
+proc createTextFormat*(factory: ptr IDWriteFactory, family: string, sizeDip: float32, weight: uint32,
+                       align: uint32, condensed = false): ptr IDWriteTextFormat =
   ## Einzeilig, vertikal zentriert.
-  let fam = +$family
-  let loc = +$"de-de"
-  check vt(f, 15, proc(this: pointer, fam: ptr WCHAR, coll: pointer, weight, style, stretch: uint32,
-      size: float32, locale: ptr WCHAR, o: ptr ptr IDWriteTextFormat): HRESULT {.stdcall.})(
-    f, &fam, nil, weight, 0, 5, sizeDip, &loc, result.addr), "CreateTextFormat"
-  discard vt(result, 3, proc(this: pointer, a: uint32): HRESULT {.stdcall.})(result, align)
-  discard vt(result, 4, proc(this: pointer, a: uint32): HRESULT {.stdcall.})(result, DWRITE_PARAGRAPH_ALIGNMENT_CENTER)
-  discard vt(result, 5, proc(this: pointer, w: uint32): HRESULT {.stdcall.})(result, DWRITE_WORD_WRAPPING_NO_WRAP)
+  let familyWide = +$family
+  let localeWide = +$"de-de"
+  check vt(factory, 15, proc(this: pointer, familyWide: ptr WCHAR, fontCollection: pointer, weight, style, stretch: uint32,
+      size: float32, locale: ptr WCHAR, output: ptr ptr IDWriteTextFormat): HRESULT {.stdcall.})(
+    factory, &familyWide, nil, weight, 0, (if condensed: 3 else: 5), sizeDip, &localeWide, result.addr), "CreateTextFormat"
+  discard vt(result, 3, proc(this: pointer, alignment: uint32): HRESULT {.stdcall.})(result, align)
+  discard vt(result, 4, proc(this: pointer, alignment: uint32): HRESULT {.stdcall.})(result, DWRITE_PARAGRAPH_ALIGNMENT_CENTER)
+  discard vt(result, 5, proc(this: pointer, wrapping: uint32): HRESULT {.stdcall.})(result, DWRITE_WORD_WRAPPING_NO_WRAP)
 
 # --- Render Target ------------------------------------------------------------
 
-proc createHwndRenderTarget*(f: ptr ID2D1Factory, hwnd: HWND, w, h: int32, dpi: float32,
+proc createHwndRenderTarget*(factory: ptr ID2D1Factory, hwnd: HWND, width, height: int32, dpi: float32,
                              kind = rkHardware, premultiplied = false): ptr ID2D1HwndRenderTarget =
-  ## `premultiplied`: Alphakanal des Fensters nutzen (weiche Kanten, zusammen mit enablePerPixelAlpha).
-  ## Hinweis: rkHardware war bei Wheel bisher der Standard (die frühere Konstante hieß irrtümlich SOFTWARE).
-  var p = D2D1_RENDER_TARGET_PROPERTIES(typ: kind.uint32, dpiX: dpi, dpiY: dpi)
-  if premultiplied: (p.format = DXGI_FORMAT_B8G8R8A8_UNORM; p.alphaMode = 1)
-  var hp = D2D1_HWND_RENDER_TARGET_PROPERTIES(hwnd: hwnd, pixelSize: D2D1_SIZE_U(width: w.uint32, height: h.uint32))
-  check vt(f, 14, proc(this: pointer, p: ptr D2D1_RENDER_TARGET_PROPERTIES, hp: ptr D2D1_HWND_RENDER_TARGET_PROPERTIES,
-      o: ptr ptr ID2D1HwndRenderTarget): HRESULT {.stdcall.})(f, p.addr, hp.addr, result.addr), "CreateHwndRenderTarget"
+  ## `premultiplied`: use the window's alpha channel (soft edges, together with enablePerPixelAlpha).
+  ## Note: rkHardware has been the default in Wheel so far (the earlier constant was wrongly named SOFTWARE).
+  var renderProperties = D2D1_RENDER_TARGET_PROPERTIES(typ: kind.uint32, dpiX: dpi, dpiY: dpi)
+  if premultiplied: (renderProperties.format = DXGI_FORMAT_B8G8R8A8_UNORM; renderProperties.alphaMode = 1)
+  var hwndProperties = D2D1_HWND_RENDER_TARGET_PROPERTIES(hwnd: hwnd, pixelSize: D2D1_SIZE_U(width: width.uint32, height: height.uint32))
+  check vt(factory, 14, proc(this: pointer, renderProperties: ptr D2D1_RENDER_TARGET_PROPERTIES, hwndProperties: ptr D2D1_HWND_RENDER_TARGET_PROPERTIES,
+      o: ptr ptr ID2D1HwndRenderTarget): HRESULT {.stdcall.})(factory, renderProperties.addr, hwndProperties.addr, result.addr), "CreateHwndRenderTarget"
 
-proc resize*(rt: ptr ID2D1HwndRenderTarget, w, h: int32) =
-  var s = D2D1_SIZE_U(width: w.uint32, height: h.uint32)
-  discard vt(rt, 58, proc(this: pointer, s: ptr D2D1_SIZE_U): HRESULT {.stdcall.})(rt, s.addr)
+proc resize*(renderTarget: ptr ID2D1HwndRenderTarget, width, height: int32) =
+  var pixelSize = D2D1_SIZE_U(width: width.uint32, height: height.uint32)
+  discard vt(renderTarget, 58, proc(this: pointer, pixelSize: ptr D2D1_SIZE_U): HRESULT {.stdcall.})(renderTarget, pixelSize.addr)
 
-proc setDpi*(rt: ptr ID2D1HwndRenderTarget, dpi: float32) =
-  vt(rt, 51, proc(this: pointer, x, y: float32) {.stdcall.})(rt, dpi, dpi)
+proc setDpi*(renderTarget: ptr ID2D1HwndRenderTarget, dpi: float32) =
+  vt(renderTarget, 51, proc(this: pointer, dpiX, dpiY: float32) {.stdcall.})(renderTarget, dpi, dpi)
 
-proc createSolidBrush*(rt: ptr ID2D1HwndRenderTarget): ptr ID2D1SolidColorBrush =
-  var c = D2D1_COLOR_F(a: 1)
-  check vt(rt, 8, proc(this: pointer, c: ptr D2D1_COLOR_F, props: pointer, o: ptr ptr ID2D1SolidColorBrush): HRESULT {.stdcall.})(
-    rt, c.addr, nil, result.addr), "CreateSolidColorBrush"
+proc createSolidBrush*(renderTarget: ptr ID2D1HwndRenderTarget): ptr ID2D1SolidColorBrush =
+  var color = D2D1_COLOR_F(a: 1)
+  check vt(renderTarget, 8, proc(this: pointer, color: ptr D2D1_COLOR_F, props: pointer, output: ptr ptr ID2D1SolidColorBrush): HRESULT {.stdcall.})(
+    renderTarget, color.addr, nil, result.addr), "CreateSolidColorBrush"
 
-proc beginDraw*(rt: ptr ID2D1HwndRenderTarget) =
-  vt(rt, 48, proc(this: pointer) {.stdcall.})(rt)
+proc beginDraw*(renderTarget: ptr ID2D1HwndRenderTarget) =
+  vt(renderTarget, 48, proc(this: pointer) {.stdcall.})(renderTarget)
 
-proc endDraw*(rt: ptr ID2D1HwndRenderTarget): HRESULT =
-  vt(rt, 49, proc(this: pointer, t1, t2: pointer): HRESULT {.stdcall.})(rt, nil, nil)
+proc endDraw*(renderTarget: ptr ID2D1HwndRenderTarget): HRESULT =
+  vt(renderTarget, 49, proc(this: pointer, t1, t2: pointer): HRESULT {.stdcall.})(renderTarget, nil, nil)
 
-proc clear*(rt: ptr ID2D1HwndRenderTarget, c: D2D1_COLOR_F) =
-  var c = c
-  vt(rt, 47, proc(this: pointer, c: ptr D2D1_COLOR_F) {.stdcall.})(rt, c.addr)
+proc clear*(renderTarget: ptr ID2D1HwndRenderTarget, color: D2D1_COLOR_F) =
+  var color = color
+  vt(renderTarget, 47, proc(this: pointer, color: ptr D2D1_COLOR_F) {.stdcall.})(renderTarget, color.addr)
 
-proc setTransform*(rt: ptr ID2D1HwndRenderTarget, m: D2D1_MATRIX_3X2_F) =
-  var m = m
-  vt(rt, 30, proc(this: pointer, m: ptr D2D1_MATRIX_3X2_F) {.stdcall.})(rt, m.addr)
+proc setTransform*(renderTarget: ptr ID2D1HwndRenderTarget, matrix: D2D1_MATRIX_3X2_F) =
+  var matrix = matrix
+  vt(renderTarget, 30, proc(this: pointer, matrix: ptr D2D1_MATRIX_3X2_F) {.stdcall.})(renderTarget, matrix.addr)
 
-proc fillEllipse*(rt: ptr ID2D1HwndRenderTarget, e: D2D1_ELLIPSE, b: ptr ID2D1SolidColorBrush) =
-  var e = e
-  vt(rt, 21, proc(this: pointer, e: ptr D2D1_ELLIPSE, b: pointer) {.stdcall.})(rt, e.addr, b)
+proc fillEllipse*(renderTarget: ptr ID2D1HwndRenderTarget, ellipse: D2D1_ELLIPSE, brush: ptr ID2D1SolidColorBrush) =
+  var ellipse = ellipse
+  vt(renderTarget, 21, proc(this: pointer, ellipse: ptr D2D1_ELLIPSE, brush: pointer) {.stdcall.})(renderTarget, ellipse.addr, brush)
 
-proc fillEllipse*(rt: ptr ID2D1HwndRenderTarget, e: D2D1_ELLIPSE, b: ptr ID2D1BitmapBrush) =
-  var e = e
-  vt(rt, 21, proc(this: pointer, e: ptr D2D1_ELLIPSE, b: pointer) {.stdcall.})(rt, e.addr, b)
+proc fillEllipse*(renderTarget: ptr ID2D1HwndRenderTarget, ellipse: D2D1_ELLIPSE, brush: ptr ID2D1BitmapBrush) =
+  var ellipse = ellipse
+  vt(renderTarget, 21, proc(this: pointer, ellipse: ptr D2D1_ELLIPSE, brush: pointer) {.stdcall.})(renderTarget, ellipse.addr, brush)
 
-proc setOpacity*(b: ptr ID2D1SolidColorBrush, o: float32) =
-  vt(b, 4, proc(this: pointer, o: float32) {.stdcall.})(b, o)
+proc setOpacity*(brush: ptr ID2D1SolidColorBrush, opacity: float32) =
+  vt(brush, 4, proc(this: pointer, opacity: float32) {.stdcall.})(brush, opacity)
 
-proc createBitmapBrush*(rt: ptr ID2D1HwndRenderTarget, bmp: ptr ID2D1Bitmap): ptr ID2D1BitmapBrush =
-  ## Pinsel mit Bitmap (z. B. unscharfer Hintergrund als Füllung); nil bei Fehler.
-  if FAILED(vt(rt, 7, proc(this: pointer, b: pointer, bp, p: pointer, o: ptr ptr ID2D1BitmapBrush): HRESULT {.stdcall.})(
-      rt, bmp, nil, nil, result.addr)): result = nil
+proc createBitmapBrush*(renderTarget: ptr ID2D1HwndRenderTarget, bitmap: ptr ID2D1Bitmap): ptr ID2D1BitmapBrush =
+  ## Brush from a bitmap (e.g. a blurred background as fill); nil on failure.
+  if FAILED(vt(renderTarget, 7, proc(this: pointer, bitmapPointer: pointer, bitmapProperties, brushProperties: pointer, output: ptr ptr ID2D1BitmapBrush): HRESULT {.stdcall.})(
+      renderTarget, bitmap, nil, nil, result.addr)): result = nil
 
-proc setScale*(b: ptr ID2D1BitmapBrush, sx, sy: float32) =
-  var m = D2D1_MATRIX_3X2_F(m11: sx, m22: sy)
-  vt(b, 5, proc(this: pointer, m: ptr D2D1_MATRIX_3X2_F) {.stdcall.})(b, m.addr)
+proc setScale*(brush: ptr ID2D1BitmapBrush, scaleX, scaleY: float32) =
+  var matrix = D2D1_MATRIX_3X2_F(m11: scaleX, m22: scaleY)
+  vt(brush, 5, proc(this: pointer, matrix: ptr D2D1_MATRIX_3X2_F) {.stdcall.})(brush, matrix.addr)
 
-proc drawEllipse*(rt: ptr ID2D1HwndRenderTarget, e: D2D1_ELLIPSE, b: ptr ID2D1SolidColorBrush, w: float32) =
-  var e = e
-  vt(rt, 20, proc(this: pointer, e: ptr D2D1_ELLIPSE, b: pointer, w: float32, s: pointer) {.stdcall.})(rt, e.addr, b, w, nil)
+proc drawEllipse*(renderTarget: ptr ID2D1HwndRenderTarget, ellipse: D2D1_ELLIPSE, brush: ptr ID2D1SolidColorBrush, strokeWidth: float32) =
+  var ellipse = ellipse
+  vt(renderTarget, 20, proc(this: pointer, ellipse: ptr D2D1_ELLIPSE, brush: pointer, strokeWidth: float32, strokeStyle: pointer) {.stdcall.})(renderTarget, ellipse.addr, brush, strokeWidth, nil)
 
-proc fillRect*(rt: ptr ID2D1HwndRenderTarget, r: D2D1_RECT_F, b: ptr ID2D1SolidColorBrush) =
-  var r = r
-  vt(rt, 17, proc(this: pointer, r: ptr D2D1_RECT_F, b: pointer) {.stdcall.})(rt, r.addr, b)
+proc fillRect*(renderTarget: ptr ID2D1HwndRenderTarget, rectangle: D2D1_RECT_F, brush: ptr ID2D1SolidColorBrush) =
+  var rectangle = rectangle
+  vt(renderTarget, 17, proc(this: pointer, rectangle: ptr D2D1_RECT_F, brush: pointer) {.stdcall.})(renderTarget, rectangle.addr, brush)
 
-proc drawLine*(rt: ptr ID2D1HwndRenderTarget, a, b: D2D1_POINT_2F, br: ptr ID2D1SolidColorBrush, w: float32) =
-  vt(rt, 15, proc(this: pointer, a, b: D2D1_POINT_2F, br: pointer, w: float32, s: pointer) {.stdcall.})(rt, a, b, br, w, nil)
+proc drawRoundedRect*(renderTarget: ptr ID2D1HwndRenderTarget, rectangle: D2D1_ROUNDED_RECT, brush: ptr ID2D1SolidColorBrush, strokeWidth: float32) =
+  var rectangle = rectangle
+  vt(renderTarget, 18, proc(this: pointer, rectangle: ptr D2D1_ROUNDED_RECT, brush: pointer, strokeWidth: float32, strokeStyle: pointer) {.stdcall.})(renderTarget, rectangle.addr, brush, strokeWidth, nil)
 
-proc drawText*(rt: ptr ID2D1HwndRenderTarget, text: string, fmt: ptr IDWriteTextFormat, r: D2D1_RECT_F, b: ptr ID2D1SolidColorBrush) =
-  var r = r
-  let w = +$text
-  vt(rt, 27, proc(this: pointer, s: ptr WCHAR, n: uint32, f: pointer, r: ptr D2D1_RECT_F, b: pointer, opt, mm: uint32) {.stdcall.})(
-    rt, &w, w.len.uint32, fmt, r.addr, b, 0, 0)   # UTF-16-Einheiten, nicht Bytes
+proc fillRoundedRect*(renderTarget: ptr ID2D1HwndRenderTarget, rectangle: D2D1_ROUNDED_RECT, brush: ptr ID2D1SolidColorBrush) =
+  var rectangle = rectangle
+  vt(renderTarget, 19, proc(this: pointer, rectangle: ptr D2D1_ROUNDED_RECT, brush: pointer) {.stdcall.})(renderTarget, rectangle.addr, brush)
 
-proc setColor*(b: ptr ID2D1SolidColorBrush, c: D2D1_COLOR_F) =
-  var c = c
-  vt(b, 8, proc(this: pointer, c: ptr D2D1_COLOR_F) {.stdcall.})(b, c.addr)
+proc drawLine*(renderTarget: ptr ID2D1HwndRenderTarget, startPoint, endPoint: D2D1_POINT_2F, brush: ptr ID2D1SolidColorBrush, strokeWidth: float32) =
+  vt(renderTarget, 15, proc(this: pointer, startPoint, endPoint: D2D1_POINT_2F, brush: pointer, strokeWidth: float32, strokeStyle: pointer) {.stdcall.})(renderTarget, startPoint, endPoint, brush, strokeWidth, nil)
 
-proc createBitmap*(rt: ptr ID2D1HwndRenderTarget, w, h: int, bgraPremul: pointer): ptr ID2D1Bitmap =
-  ## Bitmap aus 32-bit-BGRA-Pixeln (vormultipliziertes Alpha), 96 dpi → 1 px = 1 DIP.
-  var props = D2D1_BITMAP_PROPERTIES(format: 87, alphaMode: 1, dpiX: 96, dpiY: 96)   # B8G8R8A8_UNORM, premultiplied
-  check vt(rt, 4, proc(this: pointer, sz: D2D1_SIZE_U, src: pointer, pitch: uint32, p: ptr D2D1_BITMAP_PROPERTIES,
+proc drawText*(renderTarget: ptr ID2D1HwndRenderTarget, text: string, textFormat: ptr IDWriteTextFormat, rectangle: D2D1_RECT_F, brush: ptr ID2D1SolidColorBrush,
+               clip = false) =
+  ## `clip`: clip the text at the rectangle (D2D1_DRAW_TEXT_OPTIONS_CLIP).
+  var rectangle = rectangle
+  let wideText = +$text
+  vt(renderTarget, 27, proc(this: pointer, text: ptr WCHAR, length: uint32, format: pointer, rectangle: ptr D2D1_RECT_F, brush: pointer, options, measuringMode: uint32) {.stdcall.})(
+    renderTarget, &wideText, wideText.len.uint32, textFormat, rectangle.addr, brush, (if clip: 2'u32 else: 0'u32), 0)   # UTF-16 units, not bytes
+
+proc setColor*(brush: ptr ID2D1SolidColorBrush, color: D2D1_COLOR_F) =
+  var color = color
+  vt(brush, 8, proc(this: pointer, color: ptr D2D1_COLOR_F) {.stdcall.})(brush, color.addr)
+
+proc createBitmap*(renderTarget: ptr ID2D1HwndRenderTarget, width, height: int, bgraPremul: pointer): ptr ID2D1Bitmap =
+  ## Bitmap from 32-bit BGRA pixels (premultiplied alpha), 96 dpi -> 1 px = 1 DIP.
+  var bitmapProperties = D2D1_BITMAP_PROPERTIES(format: 87, alphaMode: 1, dpiX: 96, dpiY: 96)   # B8G8R8A8_UNORM, premultiplied
+  check vt(renderTarget, 4, proc(this: pointer, pixelSize: D2D1_SIZE_U, sourceData: pointer, pitch: uint32, properties: ptr D2D1_BITMAP_PROPERTIES,
       o: ptr ptr ID2D1Bitmap): HRESULT {.stdcall.})(
-    rt, D2D1_SIZE_U(width: w.uint32, height: h.uint32), bgraPremul, uint32(w * 4), props.addr, result.addr), "CreateBitmap"
+    renderTarget, D2D1_SIZE_U(width: width.uint32, height: height.uint32), bgraPremul, uint32(width * 4), bitmapProperties.addr, result.addr), "CreateBitmap"
 
-proc drawBitmap*(rt: ptr ID2D1HwndRenderTarget, b: ptr ID2D1Bitmap, dst: D2D1_RECT_F, opacity: float32) =
-  var dst = dst
-  vt(rt, 26, proc(this: pointer, b: pointer, dst: ptr D2D1_RECT_F, op: float32, interp: uint32, src: pointer) {.stdcall.})(
-    rt, b, dst.addr, opacity, 1, nil)   # 1 = linear
+proc drawBitmap*(renderTarget: ptr ID2D1HwndRenderTarget, bitmap: ptr ID2D1Bitmap, destination: D2D1_RECT_F, opacity: float32) =
+  var destination = destination
+  vt(renderTarget, 26, proc(this: pointer, bitmap: pointer, destination: ptr D2D1_RECT_F, opacityValue: float32, interpolation: uint32, sourceRect: pointer) {.stdcall.})(
+    renderTarget, bitmap, destination.addr, opacity, 1, nil)   # 1 = linear
 
 # --- COM / WIC ----------------------------------------------------------------
 
-proc CoInitializeEx(r: pointer, flags: DWORD): HRESULT {.stdcall, dynlib: "ole32", importc.}
-proc CoCreateInstance(clsid: ptr GUID, outer: pointer, ctx: DWORD, iid: ptr GUID, o: ptr pointer): HRESULT
+proc CoInitializeEx(reserved: pointer, flags: DWORD): HRESULT {.stdcall, dynlib: "ole32", importc.}
+proc CoCreateInstance(clsid: ptr GUID, outer: pointer, context: DWORD, iid: ptr GUID, output: ptr pointer): HRESULT
   {.stdcall, dynlib: "ole32", importc.}
 
-proc initCom*() = discard CoInitializeEx(nil, 2)   # apartment-threaded; wiederholter Aufruf ist harmlos
+proc initCom*() = discard CoInitializeEx(nil, 2)   # apartment-threaded; calling it repeatedly is harmless
 
 proc createWicFactory*(): ptr IWICImagingFactory =
   var clsid = DEFINE_GUID("317d06e8-5f24-433d-bdf7-79ce68d8abc2")
-  var iid = DEFINE_GUID("ec5ec8a9-c395-4314-9c77-54d7a935ff70")
-  check CoCreateInstance(clsid.addr, nil, 1, iid.addr, cast[ptr pointer](result.addr)), "WICImagingFactory"
+  var interfaceId = DEFINE_GUID("ec5ec8a9-c395-4314-9c77-54d7a935ff70")
+  check CoCreateInstance(clsid.addr, nil, 1, interfaceId.addr, cast[ptr pointer](result.addr)), "WICImagingFactory"
 
-proc wicToBgra(wic: ptr IWICImagingFactory, src: pointer): tuple[w, h: int, px: seq[byte]] =
-  ## IWICBitmapSource -> 96x96 (Fant) -> 32bpp PBGRA -> Pixel. w = 0 bei Fehler.
-  # Auf 96x96 verkleinern: Jumbo-Icons (256 px) flimmern sonst beim linearen D2D-Downscale.
+proc wicToBgra(wicFactory: ptr IWICImagingFactory, sourceBitmap: pointer): tuple[width, height: int, bgra: seq[byte]] =
+  ## IWICBitmapSource -> 96x96 (Fant) -> 32bpp PBGRA -> pixels. width = 0 on failure.
+  # Scale down to 96x96: jumbo icons (256 px) would otherwise flicker with D2D's linear downscale.
   var scaler: ptr IWICBitmap
-  if FAILED(vt(wic, 11, proc(this: pointer, o: ptr ptr IWICBitmap): HRESULT {.stdcall.})(wic, scaler.addr)): return
+  if FAILED(vt(wicFactory, 11, proc(this: pointer, output: ptr ptr IWICBitmap): HRESULT {.stdcall.})(wicFactory, scaler.addr)): return
   defer: release(scaler)
-  if FAILED(vt(scaler, 8, proc(this: pointer, src: pointer, w, h, mode: uint32): HRESULT {.stdcall.})(scaler, src, 96, 96, 3)): return
-  var conv: ptr IWICFormatConverter
-  if FAILED(vt(wic, 10, proc(this: pointer, o: ptr ptr IWICFormatConverter): HRESULT {.stdcall.})(wic, conv.addr)): return
-  defer: release(conv)
-  var pbgra = DEFINE_GUID("6fddc324-4e03-4bfe-b185-3d77768dc910")   # GUID_WICPixelFormat32bppPBGRA
-  if FAILED(vt(conv, 8, proc(this: pointer, src: pointer, fmt: ptr GUID, dither: uint32, pal: pointer,
-      alpha: float64, ptype: uint32): HRESULT {.stdcall.})(conv, scaler, pbgra.addr, 0, nil, 0.0, 0)): return
-  var w, h: uint32
-  if FAILED(vt(conv, 3, proc(this: pointer, w, h: ptr uint32): HRESULT {.stdcall.})(conv, w.addr, h.addr)) or w == 0 or h == 0: return
-  var buf = newSeq[byte](int(w) * int(h) * 4)
-  if FAILED(vt(conv, 7, proc(this: pointer, rc: pointer, stride, size: uint32, p: pointer): HRESULT {.stdcall.})(
-      conv, nil, w * 4, uint32(buf.len), buf[0].addr)): return
-  (int(w), int(h), buf)
+  if FAILED(vt(scaler, 8, proc(this: pointer, sourceBitmap: pointer, width, height, mode: uint32): HRESULT {.stdcall.})(scaler, sourceBitmap, 96, 96, 3)): return
+  var formatConverter: ptr IWICFormatConverter
+  if FAILED(vt(wicFactory, 10, proc(this: pointer, output: ptr ptr IWICFormatConverter): HRESULT {.stdcall.})(wicFactory, formatConverter.addr)): return
+  defer: release(formatConverter)
+  var pixelFormat = DEFINE_GUID("6fddc324-4e03-4bfe-b185-3d77768dc910")   # GUID_WICPixelFormat32bppPBGRA
+  if FAILED(vt(formatConverter, 8, proc(this: pointer, sourceBitmap: pointer, pixelFormatId: ptr GUID, ditherType: uint32, palette: pointer,
+      alpha: float64, paletteType: uint32): HRESULT {.stdcall.})(formatConverter, scaler, pixelFormat.addr, 0, nil, 0.0, 0)): return
+  var width, height: uint32
+  if FAILED(vt(formatConverter, 3, proc(this: pointer, width, height: ptr uint32): HRESULT {.stdcall.})(formatConverter, width.addr, height.addr)) or width == 0 or height == 0: return
+  var pixelBuffer = newSeq[byte](int(width) * int(height) * 4)
+  if FAILED(vt(formatConverter, 7, proc(this: pointer, sourceRect: pointer, stride, size: uint32, destination: pointer): HRESULT {.stdcall.})(
+      formatConverter, nil, width * 4, uint32(pixelBuffer.len), pixelBuffer[0].addr)): return
+  (int(width), int(height), pixelBuffer)
 
-proc hiconToBgra*(wic: ptr IWICImagingFactory, ic: HICON): tuple[w, h: int, px: seq[byte]] =
-  var bmp: ptr IWICBitmap
-  if FAILED(vt(wic, 22, proc(this: pointer, i: HICON, o: ptr ptr IWICBitmap): HRESULT {.stdcall.})(wic, ic, bmp.addr)): return
-  defer: release(bmp)
-  wicToBgra(wic, bmp)
+proc hiconToBgra*(wicFactory: ptr IWICImagingFactory, iconHandle: HICON): tuple[width, height: int, bgra: seq[byte]] =
+  var wicBitmap: ptr IWICBitmap
+  if FAILED(vt(wicFactory, 22, proc(this: pointer, icon: HICON, output: ptr ptr IWICBitmap): HRESULT {.stdcall.})(wicFactory, iconHandle, wicBitmap.addr)): return
+  defer: release(wicBitmap)
+  wicToBgra(wicFactory, wicBitmap)
 
-proc hbitmapToBgra*(wic: ptr IWICImagingFactory, hb: HBITMAP): tuple[w, h: int, px: seq[byte]] =
-  ## HBITMAP mit vormultipliziertem Alpha (z. B. von IShellItemImageFactory) -> Pixel.
-  var bmp: ptr IWICBitmap
-  if FAILED(vt(wic, 21, proc(this: pointer, h: HBITMAP, pal: pointer, opt: uint32, o: ptr ptr IWICBitmap): HRESULT {.stdcall.})(
-      wic, hb, nil, 2, bmp.addr)): return   # 2 = WICBitmapUsePremultipliedAlpha
-  defer: release(bmp)
-  wicToBgra(wic, bmp)
+proc hbitmapToBgra*(wicFactory: ptr IWICImagingFactory, bitmapHandle: HBITMAP): tuple[width, height: int, bgra: seq[byte]] =
+  ## HBITMAP with premultiplied alpha (e.g. from IShellItemImageFactory) -> pixels.
+  var wicBitmap: ptr IWICBitmap
+  if FAILED(vt(wicFactory, 21, proc(this: pointer, bitmapHandle: HBITMAP, palette: pointer, options: uint32, output: ptr ptr IWICBitmap): HRESULT {.stdcall.})(
+      wicFactory, bitmapHandle, nil, 2, wicBitmap.addr)): return   # 2 = WICBitmapUsePremultipliedAlpha
+  defer: release(wicBitmap)
+  wicToBgra(wicFactory, wicBitmap)

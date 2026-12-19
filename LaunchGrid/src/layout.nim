@@ -1,76 +1,88 @@
-## Reine Geometrie (Basiswerte bei 96 DPI), ohne Win32-Abhängigkeit.
+## Pure geometry (base values at 96 DPI), no Win32 dependency.
 import std/unicode
+
+from ../../core/skin_util import elbow, mixColor, tintPixel
+export elbow, mixColor, tintPixel   # the skins of the other launchers use them as well
 
 type
   Grid* = object
     cols*, rows*, tw*, th*, gap*: int
-    margin*: int   # Platz für das Leuchten außerhalb des Rahmens (Skin)
+    margin*: int   # room for the glow outside the frame (skin)
+    left*, top*: int   # extra room for the side rail and header bar (skin)
   Rect* = tuple[l, t, r, b: int]
 
 const
   DefaultGrid* = Grid(cols: 3, rows: 3, tw: 112, th: 104, gap: 10)
   Pad* = 16
-  IndH* = 28   # Höhe der Seiten-Indikator-Zeile
+  IndH* = 28   # height of the page indicator row
   BotPad* = 8
-  KeyRows = ["QWERTZ", "ASDFGH", "YXCVBN"]   # QWERTZ; je Zeile die ersten `cols` Tasten
+  RailLeft* = 84     # Grid.left / Grid.top for skins with a side rail
+  RailTop* = 40      # also used for the console header
+  RailW* = 74        # width of the rail
+  HeadH* = 32        # height of the header and footer bars
+  FootH* = 18
+  RailGap* = 3       # gap between the segments
+  RailSegY = 64      # oberstes Seiten-Segment
+  RailSegH = 26
+  KeyRows = ["QWERTZ", "ASDFGH", "YXCVBN"]   # QWERTZ; the first `cols` keys of each row
 
-proc sc*(v, dpi: int): int = (v * dpi + 48) div 96  # wie MulDiv(v, dpi, 96)
+proc sc*(baseValue, dpi: int): int = (baseValue * dpi + 48) div 96  # wie MulDiv(baseValue, dpi, 96)
 
-proc slots*(g: Grid): int = g.cols * g.rows
+proc slots*(grid: Grid): int = grid.cols * grid.rows
 
-proc winSize*(g: Grid, dpi: int): (int, int) =
-  (2 * (sc(g.margin, dpi) + sc(Pad, dpi)) + sc(g.cols * g.tw + (g.cols - 1) * g.gap, dpi),
-   2 * sc(g.margin, dpi) + sc(Pad, dpi) + sc(g.rows * g.th + (g.rows - 1) * g.gap, dpi) + sc(IndH, dpi) + sc(BotPad, dpi))
+proc winSize*(grid: Grid, dpi: int): (int, int) =
+  (sc(grid.left, dpi) + 2 * (sc(grid.margin, dpi) + sc(Pad, dpi)) + sc(grid.cols * grid.tw + (grid.cols - 1) * grid.gap, dpi),
+   sc(grid.top, dpi) + 2 * sc(grid.margin, dpi) + sc(Pad, dpi) + sc(grid.rows * grid.th + (grid.rows - 1) * grid.gap, dpi) + sc(IndH, dpi) + sc(BotPad, dpi))
 
-proc tileRect*(g: Grid, i, dpi: int): Rect =
-  let l = sc(g.margin, dpi) + sc(Pad, dpi) + (i mod g.cols) * sc(g.tw + g.gap, dpi)
-  let t = sc(g.margin, dpi) + sc(Pad, dpi) + (i div g.cols) * sc(g.th + g.gap, dpi)
-  (l, t, l + sc(g.tw, dpi), t + sc(g.th, dpi))
+proc tileRect*(grid: Grid, tileIndex, dpi: int): Rect =
+  let tileLeft = sc(grid.left, dpi) + sc(grid.margin, dpi) + sc(Pad, dpi) + (tileIndex mod grid.cols) * sc(grid.tw + grid.gap, dpi)
+  let tileTop = sc(grid.top, dpi) + sc(grid.margin, dpi) + sc(Pad, dpi) + (tileIndex div grid.cols) * sc(grid.th + grid.gap, dpi)
+  (tileLeft, tileTop, tileLeft + sc(grid.tw, dpi), tileTop + sc(grid.th, dpi))
 
-proc dotsY*(g: Grid, dpi: int): int =
-  ## Mitte der Zeile mit Seitenname und Seitenpunkten.
-  g.winSize(dpi)[1] - sc(g.margin, dpi) - sc(BotPad, dpi) - sc(IndH, dpi) div 2
+proc dotsY*(grid: Grid, dpi: int): int =
+  ## Centre of the row with the page name and page dots.
+  grid.winSize(dpi)[1] - sc(grid.margin, dpi) - sc(BotPad, dpi) - sc(IndH, dpi) div 2
 
-proc cutOutline*(l, t, r, b, corner, notch: float32): seq[(float32, float32)] =
-  ## Umriss mit abgeschrägten Ecken; die Mitte jeder Seite ist um `notch` eingerückt. Im Uhrzeigersinn ab oben links.
-  let (w, h) = (r - l, b - t)
-  let c = min(corner, min(w, h) / 3)
-  let (x1, x2, y1, y2) = (l + w * 0.34, r - w * 0.34, t + h * 0.34, b - h * 0.34)
-  let n = notch
-  @[(l + c, t), (x1, t), (x1 + n, t + n), (x2 - n, t + n), (x2, t), (r - c, t),
-    (r, t + c), (r, y1), (r - n, y1 + n), (r - n, y2 - n), (r, y2), (r, b - c),
-    (r - c, b), (x2, b), (x2 - n, b - n), (x1 + n, b - n), (x1, b), (l + c, b),
-    (l, b - c), (l, y2), (l + n, y2 - n), (l + n, y1 + n), (l, y1), (l, t + c)]
+proc railSeg*(grid: Grid, pageIndex, dpi: int): Rect =
+  ## Segment of the pageIndex-th page in the side rail.
+  let segmentLeft = sc(grid.margin + BotPad, dpi)
+  let segmentTop = sc(grid.margin + RailSegY + pageIndex * (RailSegH + RailGap), dpi)
+  (segmentLeft, segmentTop, segmentLeft + sc(RailW, dpi), segmentTop + sc(RailSegH, dpi))
 
-proc hitTest*(g: Grid, x, y, dpi: int): int =
-  ## Index der Kachel unter (x,y) oder -1 (auch in den Lücken).
-  for i in 0 ..< g.slots:
-    let r = g.tileRect(i, dpi)
-    if x >= r.l and x < r.r and y >= r.t and y < r.b: return i
+proc cutOutline*(left, top, right, bottom, corner, notch: float32): seq[(float32, float32)] =
+  ## Outline with cut corners; the middle of each side is indented by `notch`. Clockwise from the top left.
+  let (width, height) = (right - left, bottom - top)
+  let cornerSize = min(corner, min(width, height) / 3)
+  let (innerLeftX, innerRightX, innerTopY, innerBottomY) = (left + width * 0.34, right - width * 0.34, top + height * 0.34, bottom - height * 0.34)
+  let notchSize = notch
+  @[(left + cornerSize, top), (innerLeftX, top), (innerLeftX + notchSize, top + notchSize), (innerRightX - notchSize, top + notchSize), (innerRightX, top), (right - cornerSize, top),
+    (right, top + cornerSize), (right, innerTopY), (right - notchSize, innerTopY + notchSize), (right - notchSize, innerBottomY - notchSize), (right, innerBottomY), (right, bottom - cornerSize),
+    (right - cornerSize, bottom), (innerRightX, bottom), (innerRightX - notchSize, bottom - notchSize), (innerLeftX + notchSize, bottom - notchSize), (innerLeftX, bottom), (left + cornerSize, bottom),
+    (left, bottom - cornerSize), (left, innerBottomY), (left + notchSize, innerBottomY - notchSize), (left + notchSize, innerTopY + notchSize), (left, innerTopY), (left, top + cornerSize)]
+
+proc hitTest*(grid: Grid, x, y, dpi: int): int =
+  ## Index of the tile under (x,y) or -1 (also in the gaps).
+  for tileIndex in 0 ..< grid.slots:
+    let tileBounds = grid.tileRect(tileIndex, dpi)
+    if x >= tileBounds.l and x < tileBounds.r and y >= tileBounds.t and y < tileBounds.b: return tileIndex
   -1
 
-proc keyChars*(g: Grid, numpad: bool): string =
-  ## Taste je Kachel (zeilenweise). Ziffernblock-Belegung gibt es nur für 3x3.
-  if numpad and g.cols == 3 and g.rows == 3: return "789456123"
-  for r in 0  ..< g.rows: result.add KeyRows[r][0 ..< g.cols]
+proc keyChars*(grid: Grid, numpad: bool): string =
+  ## Key per tile (row by row). The numpad layout only exists for 3x3.
+  if numpad and grid.cols == 3 and grid.rows == 3: return "789456123"
+  for rowIndex in 0  ..< grid.rows: result.add KeyRows[rowIndex][0 ..< grid.cols]
 
-proc ellipsize*(s: string, n = 14): string =
-  let rs = s.toRunes
-  if rs.len <= n: s else: $rs[0 ..< n - 1] & "…"
+proc ellipsize*(text: string, maxLength = 14): string =
+  let runes = text.toRunes
+  if runes.len <= maxLength: text else: $runes[0 ..< maxLength - 1] & "…"
 
-proc mixColor*(a, b: int, t: float32): int =
-  ## Lineare Mischung zweier 0xRRGGBB-Farben (t = 0 -> a, 1 -> b).
-  for sh in [16, 8, 0]:
-    let (x, y) = ((a shr sh) and 255, (b shr sh) and 255)
-    result = result or (int(float32(x) + float32(y - x) * t + 0.5) shl sh)
-
-proc approach*(v, target: float32): float32 =
-  ## Ein Animationsschritt (~15 ms): weich ein (~120 ms), etwas langsamer aus (~250 ms); rastet am Ziel ein.
-  let k = if target > v: 0.3'f32 else: 0.16'f32
-  result = v + (target - v) * k
+proc approach*(current, target: float32): float32 =
+  ## One animation step (~15 ms): eases in (~120 ms), a little slower out (~250 ms); snaps to the target.
+  let stepFactor = if target > current: 0.3'f32 else: 0.16'f32
+  result = current + (target - current) * stepFactor
   if abs(target - result) < 0.02: result = target
 
-proc fadeCurve*(t: float32, showing: bool): float32 =
-  ## Deckkraft beim Ein-/Ausblenden, t = Fortschritt 0..1: ein ease-out, aus ease-in.
-  let p = clamp(t, 0, 1)
-  if showing: 1 - (1 - p) * (1 - p) * (1 - p) else: 1 - p * p
+proc fadeCurve*(progress: float32, showing: bool): float32 =
+  ## Opacity while fading in/out, progress = 0..1: ease-out when showing, ease-in when hiding.
+  let clampedProgress = clamp(progress, 0, 1)
+  if showing: 1 - (1 - clampedProgress) * (1 - clampedProgress) * (1 - clampedProgress) else: 1 - clampedProgress * clampedProgress
