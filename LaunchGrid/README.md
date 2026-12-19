@@ -1,47 +1,49 @@
 # LaunchGrid
 
-Ein nativer Programmstarter für Windows: Hotkey drücken, Kachel mit **einer** Taste wählen, fertig. Ohne Tippen, ohne Suchfeld.
+A native application launcher for Windows: press the hotkey, pick a tile with **one** key, done. No typing, no search box.
 
 ![LaunchGrid](../docs/screenshots/launchgrid.png)
 
-## Funktionen
+## Features
 
-- Raster mit 3×3, 4×3, 5×3 oder 6×2 Kacheln auf bis zu 4 Seiten
-- Start per Taste (QWERTZ oder Ziffernblock) oder Maus, auch als Administrator
-- Kacheln per Drag & Drop belegen und tauschen, Änderungen mit Strg+Z zurücknehmen
-- Heller und dunkler Modus nach der Windows-Einstellung
-- Portabel, läuft unsichtbar im Hintergrund (Symbol im Infobereich)
+- Grid of 3×3, 4×3, 5×3 or 6×2 tiles on up to 4 pages
+- Launch by key (QWERTZ or numeric keypad) or mouse, also as administrator
+- Assign and swap tiles by drag and drop, undo changes with Ctrl+Z
+- Light and dark mode following the Windows setting
+- Portable, runs invisibly in the background (notification area icon)
+
+The user interface is in German.
 
 ## Download
 
-Windows 10/11, 64 Bit.
+Windows 10/11, 64-bit.
 
-- [Installer](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid-setup.exe) (ohne Administratorrechte)
-- [Portable Exe](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid.exe)
+- [Installer](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid-setup.exe) (no administrator rights needed)
+- [Portable exe](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid.exe)
 
-Die Dateien sind nicht signiert, SmartScreen kann beim ersten Start warnen.
+The files are not signed, so SmartScreen may warn on first launch.
 
-## Erste Schritte
+## Getting started
 
-1. LaunchGrid starten.
-2. `Alt + Leertaste` öffnet das Overlay.
-3. Eine Datei oder einen Ordner aus dem Explorer auf eine Kachel ziehen.
-4. Die Taste oben links auf der Kachel startet sie. `?` zeigt alle Tasten, `F2` die Einstellungen.
+1. Start LaunchGrid.
+2. `Alt + Space` opens the overlay.
+3. Drag a file or folder from Explorer onto a tile.
+4. The key shown in the top left corner of the tile launches it. `?` lists all keys, `F2` opens the settings.
 
-Die Konfiguration liegt in `%APPDATA%\LaunchGrid\config.json`. Alles Weitere steht im [Benutzerhandbuch](MANUAL.md).
+The configuration is stored in `%APPDATA%\LaunchGrid\config.json`. See the [user manual](MANUAL.md) (German) for everything else.
 
-## Bauen und testen
+## Building and testing
 
-Voraussetzungen: Nim ≥ 2.0 und winim ≥ 3.9 (`nimble install winim`).
+Requirements: Nim ≥ 2.0 and winim ≥ 3.9 (`nimble install winim`).
 
 ```
-nim c src/launchgrid.nim      # Einstellungen stehen in config.nims
-nim r tests/tlayout.nim       # ebenso tconfig, tpopup, tshadow, tshell
+nim c src/launchgrid.nim      # options are set in config.nims
+nim r tests/tlayout.nim       # likewise tconfig, tpopup, tshadow, tshell
 ```
 
-LaunchGrid nutzt den gemeinsamen Kern in [`../core`](../core) und muss deshalb aus dem ganzen
-[Repository](../README.md) heraus gebaut werden.
+LaunchGrid uses the shared core in [`../core`](../core), so it has to be built from within the whole
+[repository](../README.md).
 
-## Lizenz
+## License
 
 [MIT](../LICENSE)
