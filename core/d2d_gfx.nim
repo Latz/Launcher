@@ -13,6 +13,9 @@ type
     width, height: uint32
   D2D1_RECT_F* = object
     left*, top*, right*, bottom*: float32
+  D2D1_ROUNDED_RECT* = object
+    rect*: D2D1_RECT_F
+    radiusX*, radiusY*: float32
   D2D1_ELLIPSE* = object
     point*: D2D1_POINT_2F
     radiusX*, radiusY*: float32
@@ -166,14 +169,24 @@ proc fillRect*(rt: ptr ID2D1HwndRenderTarget, r: D2D1_RECT_F, b: ptr ID2D1SolidC
   var r = r
   vt(rt, 17, proc(this: pointer, r: ptr D2D1_RECT_F, b: pointer) {.stdcall.})(rt, r.addr, b)
 
+proc drawRoundedRect*(rt: ptr ID2D1HwndRenderTarget, r: D2D1_ROUNDED_RECT, b: ptr ID2D1SolidColorBrush, w: float32) =
+  var r = r
+  vt(rt, 18, proc(this: pointer, r: ptr D2D1_ROUNDED_RECT, b: pointer, w: float32, s: pointer) {.stdcall.})(rt, r.addr, b, w, nil)
+
+proc fillRoundedRect*(rt: ptr ID2D1HwndRenderTarget, r: D2D1_ROUNDED_RECT, b: ptr ID2D1SolidColorBrush) =
+  var r = r
+  vt(rt, 19, proc(this: pointer, r: ptr D2D1_ROUNDED_RECT, b: pointer) {.stdcall.})(rt, r.addr, b)
+
 proc drawLine*(rt: ptr ID2D1HwndRenderTarget, a, b: D2D1_POINT_2F, br: ptr ID2D1SolidColorBrush, w: float32) =
   vt(rt, 15, proc(this: pointer, a, b: D2D1_POINT_2F, br: pointer, w: float32, s: pointer) {.stdcall.})(rt, a, b, br, w, nil)
 
-proc drawText*(rt: ptr ID2D1HwndRenderTarget, text: string, fmt: ptr IDWriteTextFormat, r: D2D1_RECT_F, b: ptr ID2D1SolidColorBrush) =
+proc drawText*(rt: ptr ID2D1HwndRenderTarget, text: string, fmt: ptr IDWriteTextFormat, r: D2D1_RECT_F, b: ptr ID2D1SolidColorBrush,
+               clip = false) =
+  ## `clip`: cut the text off at the rectangle instead of letting it run over.
   var r = r
   let w = +$text
   vt(rt, 27, proc(this: pointer, s: ptr WCHAR, n: uint32, f: pointer, r: ptr D2D1_RECT_F, b: pointer, opt, mm: uint32) {.stdcall.})(
-    rt, &w, w.len.uint32, fmt, r.addr, b, 0, 0)   # UTF-16-Einheiten, nicht Bytes
+    rt, &w, w.len.uint32, fmt, r.addr, b, if clip: 2'u32 else: 0'u32, 0)   # UTF-16-Einheiten, nicht Bytes
 
 proc setColor*(b: ptr ID2D1SolidColorBrush, c: D2D1_COLOR_F) =
   var c = c
