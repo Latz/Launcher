@@ -4,10 +4,10 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 
 | Ordner | Inhalt |
 |---|---|
-| `core/` | Gemeinsamer Kern: `spring`, `dpi_window`, `state_machine`, `d2d_gfx`, `icon_cache`, `launch_exec` |
+| `core/` | Gemeinsamer Kern: `spring`, `dpi_window`, `state_machine`, `d2d_gfx`, `icon_cache`, `launch_exec`, `focus` |
 | `src/core_smoke.nim` | Smoke-Test für `core/` (Logik, Zeichnen, Icon-Cache, Async-Start) |
 | `modes/` | Platzhalter für varianten-spezifisches Layout/Input |
-| `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne` | Nim-Launcher; importieren `core/` über `../../core` |
+| `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne`, `LaunchStack` | Nim-Launcher; importieren `core/` über `../../core` |
 | `LaunchGate` | C++-Launcher, unabhängig vom Kern |
 
 ## Programme
@@ -25,6 +25,35 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 
 Alle fünf öffnen sich standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
 eigenen Hotkey in der `config.json` ein (LaunchOne und LaunchGrid auch in den Einstellungen).
+
+## LaunchStack
+
+Noch ohne Download, bitte selbst bauen (siehe unten). `Alt + S` öffnet die zuletzt genutzten Programme als
+Kartenstapel, das neueste liegt oben. Läuft das gewählte Programm schon, kommt sein Fenster nach vorn, sonst wird es
+gestartet. Der Stapel füllt sich von selbst: Jedes Programm, das lange genug im Vordergrund bleibt, wandert nach oben.
+
+| Taste | Wirkung |
+|---|---|
+| `1`–`9`, `0` | Eintrag 1 bis 10 sofort öffnen |
+| `↑` `↓`, Mausrad | Auswahl bewegen |
+| `Enter`, Linksklick | Eintrag öffnen; `Alt + S`, `Enter` springt zum vorherigen Programm |
+| `Umschalt + Enter`, Mittelklick | Neue Instanz starten |
+| `Entf`, `Backspace` | Eintrag aus dem Stapel entfernen |
+| `Esc`, Klick daneben | Schließen |
+
+Die Einstellungen stehen in `%APPDATA%\LaunchStack\launchstack.json`. Das Tray-Menü öffnet die Datei und lädt sie neu.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `hotkey` | `"Alt+S"` | Tastenkombination zum Öffnen und Schließen |
+| `maxItems` | `6` | Größe des Stapels, 3 bis 10 |
+| `debounceMs` | `500` | So lange muss ein Programm im Vordergrund bleiben, bis es zählt |
+| `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
+| `ignoreProcesses` | Explorer, Suche, Startmenü … | Programme, die nie im Stapel erscheinen |
+| `seedItems` | Editor | Startliste, solange der Verlauf leer ist: `path`, `name`, optional `args` und `workdir` |
+
+Der Verlauf liegt daneben in `history.json` und enthält auch die letzten Fenstertitel. Startargumente fremder Programme
+kennt LaunchStack nicht; Neustarts laufen ohne Argumente, außer sie stehen in `seedItems`.
 
 ## Screenshots
 
@@ -64,6 +93,7 @@ cd LaunchDaisy && nim c src/launchdaisy.nim        # Release-Profil steht in con
 cd LaunchWheel && nim c src/launchwheel.nim
 cd LaunchGrid  && nim c src/launchgrid.nim
 cd LaunchOne   && nim c src/launchone.nim
+cd LaunchStack && nim c -o:launchstack.exe src/launchstack.nim
 ```
 
 Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dateien bzw. unter `tests/`).

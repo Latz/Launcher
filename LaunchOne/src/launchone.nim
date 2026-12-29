@@ -6,10 +6,11 @@ import ../../core/dpi_window
 import ../../core/tray
 import ../../core/hooks
 import ../../core/autostart
+import ../../core/focus
 from ../../core/theme import isThemeChangeMsg
 from ../../core/hotkey import Hotkey
 from ../../core/state_machine import trimWorkingSet
-import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme, focus
+import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme
 
 
 const

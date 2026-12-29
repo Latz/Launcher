@@ -1,5 +1,5 @@
 ## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
-import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme]
+import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme, focus]
 import std/[os, json]
 import winim/lean
 import std/strutils
@@ -54,6 +54,7 @@ while not stepRingSpring(rs, 12, 1.0 / 60) and steps < 600: inc steps
 assert steps < 120 and rs.pos == 1 and rs.vel == 0
 assert defaultWorkdir("C:\\Windows\\notepad.exe") == "C:\\Windows" or defaultWorkdir("C:\\Windows\\notepad.exe") == ""
 assert defaultWorkdir("ms-settings:") == ""
+assert findWindow("", "") == 0                      # focus: no search without a program name
 trimWorkingSet()
 
 # async-Start: Fehler kommt als Nachricht an

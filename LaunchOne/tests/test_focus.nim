@@ -1,7 +1,7 @@
 ## Fenstersuche und Aktivierung an echten Fenstern dieses Testprozesses.
 import std/[unittest, os, strutils]
 import winim/lean
-import ../src/focus
+import ../../core/focus
 
 let me = extractFilename(getAppFilename())   # Exe-Name dieses Tests
 
