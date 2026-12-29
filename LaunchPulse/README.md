@@ -80,7 +80,7 @@ LaunchPulse uses the shared core in [`../core`](../core), so it has to be built 
 
 | File | Content |
 |---|---|
-| `src/pulse.nim` | Score, zones, bubble layout, keys, usage data |
+| `src/pulse.nim` | Zones and bubble layout; score, keys and usage data are in `../core/usage.nim` |
 | `src/config.nim` | Loading settings and usage data |
 | `src/render.nim` | Direct2D drawing |
 | `src/launchpulse.nim` | Window, hotkey, input, tracking, notification area |

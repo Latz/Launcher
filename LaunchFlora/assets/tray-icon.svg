@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- LaunchFlora: tray, three leaves. Dark outline for light taskbars. -->
+  <g stroke="#101819" stroke-width="1.5">
+    <path d="M16 31 L16 15" stroke="#A98F78" stroke-width="3"/>
+    <path d="M16 17 C7 12 9 4 16 1 C23 4 25 12 16 17 Z" fill="#34C48A"/>
+    <path d="M15.5 28 C6 29 2 22 1.5 15 C10 14.500 15 20 15.500 28 Z" fill="#2B9FA0"/>
+    <path d="M16.500 28 C17 20 22 14.500 30.500 15 C30 22 26 29 16.500 28 Z" fill="#F0A05A"/>
+  </g>
+</svg>

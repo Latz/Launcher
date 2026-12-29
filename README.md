@@ -4,10 +4,10 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 
 | Ordner | Inhalt |
 |---|---|
-| `core/` | Gemeinsamer Kern: `spring`, `dpi_window`, `state_machine`, `d2d_gfx`, `icon_cache`, `launch_exec`, `focus`, `windows_apps`, `glass` |
+| `core/` | Gemeinsamer Kern: `spring`, `dpi_window`, `state_machine`, `d2d_gfx`, `icon_cache`, `launch_exec`, `focus`, `windows_apps`, `glass`, `usage`, `arrow_nav` |
 | `src/core_smoke.nim` | Smoke-Test für `core/` (Logik, Zeichnen, Icon-Cache, Async-Start) |
 | `modes/` | Platzhalter für varianten-spezifisches Layout/Input |
-| `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne`, `LaunchStack`, `LaunchPulse` | Nim-Launcher; importieren `core/` über `../../core` |
+| `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne`, `LaunchStack`, `LaunchPulse`, `LaunchGridMini`, `LaunchRibbon`, `LaunchFlora` | Nim-Launcher; importieren `core/` über `../../core` |
 | `LaunchGate` | C++-Launcher, unabhängig vom Kern |
 
 ## Programme
@@ -97,6 +97,110 @@ Tray-Menü öffnet die Einstellungen und lädt sie neu, den Hotkey ändert man d
 | `ignoreProcesses` | Explorer, Suche, Startmenü … | Programme, die nicht automatisch gezählt werden |
 | `seedItems` | Editor, Paint, Eingabeaufforderung | Startliste, solange es keine Nutzungsdaten gibt: `path`, `name`, `key`, optional `args` und `workdir` |
 
+## LaunchGridMini
+
+Noch ohne Download, bitte selbst bauen (siehe unten). `Alt + N` zeigt neun fest belegte Kacheln, angeordnet wie der
+Ziffernblock: Jede Kachel liegt dort, wo ihre Taste liegt. Läuft das gewählte Programm schon, kommt sein Fenster nach
+vorn, sonst wird es gestartet. Ein Punkt markiert laufende Programme. Mehr dazu in der
+[README von LaunchGridMini](LaunchGridMini/README.md) (Englisch).
+
+```
+7  8  9
+4  5  6
+1  2  3
+[  0  ]   Konfiguration öffnen
+```
+
+| Taste | Wirkung |
+|---|---|
+| `1`–`9` (Ziffernblock oder Zahlenreihe), Linksklick | Programm sofort öffnen |
+| `Umschalt` + Ziffer, `Umschalt + Enter`, Mittelklick | Neue Instanz starten |
+| `0`, Klick auf die Fußzeile | Konfigurationsdatei öffnen |
+| Pfeiltasten, `Enter` | Auswahl bewegen und öffnen |
+| `Esc`, Klick daneben | Schließen |
+
+Die Einstellungen stehen in `%APPDATA%\LaunchGridMini\launchgridmini.json`. Nach einer Änderung lädt man sie über das
+Tray-Menü neu, den Hotkey ändert man dort über „Hotkey ändern …“.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `hotkey` | `"Alt+N"` | Tastenkombination zum Öffnen und Schließen |
+| `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
+| `showSubtitles` | `true` | Zweite Zeile der Kacheln anzeigen |
+| `closeOnLaunch` | `true` | `false`: Das Raster bleibt nach dem Öffnen eines Programms stehen |
+| `slots` | neun Windows-Programme | Belegung der Tasten `"1"` bis `"9"`: `path`, optional `name`, `subtitle`, `args`, `workdir` und `icon`; fehlende Tasten bleiben leer |
+
+```json
+"7": { "name": "Shell", "subtitle": "pwsh", "path": "pwsh.exe", "args": "-NoLogo", "workdir": "D:\\Projects" }
+```
+
+Programme werden am Pfad erkannt, nicht an den Argumenten: Zwei Kacheln mit demselben Programm holen dasselbe Fenster
+nach vorn, `Umschalt` + Ziffer startet ein weiteres.
+
+## LaunchRibbon
+
+Noch ohne Download, bitte selbst bauen (siehe unten). `Alt + R` spannt am Mauszeiger ein geschwungenes Band mit deinen
+Programmen auf. Es hebt sich unter dem Zeiger wie eine Welle, die Karte dort wird größer und zeigt Fenstertitel oder Pfad.
+Läuft das gewählte Programm schon (grüner Punkt), kommt sein Fenster nach vorn, sonst wird es gestartet.
+
+| Taste | Wirkung |
+|---|---|
+| Ziffer oder Buchstabe auf der Karte, Linksklick | Programm sofort öffnen |
+| `Umschalt` + Taste oder Klick, `Umschalt + Enter`, Mittelklick | Neue Instanz starten |
+| `←` `→`, Mausrad | Auswahl bewegen; am Rand rollt das Band weiter |
+| `Enter` | Ausgewähltes Programm öffnen |
+| `Esc`, Klick daneben | Schließen |
+
+Die Einstellungen stehen in `%APPDATA%\LaunchRibbon\launchribbon.json`. Nach einer Änderung lädt man sie über das
+Tray-Menü neu, den Hotkey ändert man dort über „Hotkey ändern …“.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `hotkey` | `"Alt+R"` | Tastenkombination zum Öffnen und Schließen |
+| `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
+| `maxVisibleItems` | `10` | So viele Karten sind gleichzeitig zu sehen, 3 bis 20 (auf schmalen Monitoren weniger) |
+| `liftAmount` | `25` | Höhe der Welle in Pixeln (bei 100 % Skalierung), 0 bis 60 |
+| `waveRadius` | `120` | Breite der Welle in Pixeln (bei 100 % Skalierung), 40 bis 400 |
+| `closeOnLaunch` | `true` | `false`: Das Band bleibt nach dem Öffnen eines Programms stehen |
+| `apps` | zehn Windows-Programme | Liste: `path`, optional `name`, `args`, `workdir` und `shortcut` (`0`–`9`, `A`–`Z`) |
+
+```json
+{ "name": "VS Code", "path": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe", "args": "D:\\Projects", "shortcut": "V" }
+```
+
+Ohne `shortcut` bekommt jede Karte die nächste freie Taste: `1` bis `9`, `0`, dann `A` bis `Z`. `Umschalt` + Ziffer geht
+nur mit der Zahlenreihe, nicht mit dem Ziffernblock. Programme werden am Pfad erkannt, nicht an den Argumenten.
+
+## LaunchFlora
+
+Noch ohne Download, bitte selbst bauen (siehe unten). `Alt + G` zeigt deine Programme als Blätter an einem Baum: je öfter
+und je kürzlicher genutzt, desto größer, leuchtender und weiter oben. Was du lange nicht benutzt, schrumpft unten zur
+Knospe. Läuft das gewählte Programm schon, kommt sein Fenster nach vorn, sonst wird es gestartet. Mehr dazu in der
+[README von LaunchFlora](LaunchFlora/README.md) (Englisch).
+
+| Taste | Wirkung |
+|---|---|
+| Buchstabe oder Ziffer am Blatt | Programm sofort öffnen |
+| Pfeiltasten, `Tab` | Auswahl bewegen |
+| `Enter`, Linksklick | Programm öffnen |
+| `Umschalt + Enter`, `Umschalt` + Klick, Mittelklick | Neue Instanz starten |
+| `Entf` | Trieb beschneiden (Programm entfernen); bei der nächsten Nutzung beginnt es wieder bei 1 |
+| `Esc`, Klick daneben | Schließen |
+
+Die Einstellungen stehen in `%APPDATA%\LaunchFlora\launchflora.json`, die Nutzungsdaten daneben in `usage.json`. Das
+Tray-Menü öffnet die Einstellungen und lädt sie neu, den Hotkey ändert man dort über „Hotkey ändern …“.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `hotkey` | `"Alt+G"` | Tastenkombination zum Öffnen und Schließen |
+| `maxSprouts` | `18` | Höchstzahl der Blätter, 4 bis 40 |
+| `halfLifeHours` | `168` | Halbwertszeit der Vitalität in Stunden |
+| `passiveTracking` | `true` | Auch Programme zählen, die nicht über LaunchFlora geöffnet wurden |
+| `debounceMs` | `800` | So lange muss ein Programm im Vordergrund bleiben, bis es zählt |
+| `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
+| `ignoreProcesses` | Explorer, Suche, Startmenü … | Programme, die nicht automatisch gezählt werden |
+| `seedItems` | elf Windows-Programme | Startliste, solange es keine Nutzungsdaten gibt: `path`, `name`, `key`, `category`, optional `args` und `workdir` |
+
 ## Screenshots
 
 | LaunchOne | LaunchGrid |
@@ -137,6 +241,9 @@ cd LaunchGrid  && nim c src/launchgrid.nim
 cd LaunchOne   && nim c src/launchone.nim
 cd LaunchStack && nim c -o:launchstack.exe src/launchstack.nim
 cd LaunchPulse && nim c -o:launchpulse.exe src/launchpulse.nim
+cd LaunchGridMini && nim c -o:launchgridmini.exe src/launchgridmini.nim
+cd LaunchRibbon && nim c -o:launchribbon.exe src/launchribbon.nim
+cd LaunchFlora && nim c -o:launchflora.exe src/launchflora.nim
 ```
 
 Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dateien bzw. unter `tests/`).

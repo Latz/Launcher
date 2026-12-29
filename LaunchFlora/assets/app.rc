@@ -1,0 +1,10 @@
+// LaunchFlora resources. Compile: windres app.rc -O coff -o app.res   (MSVC: rc.exe app.rc)
+// Explorer shows the icon group with the lowest ID as the .exe icon.
+#define IDI_APP_ICON 1
+
+IDI_APP_ICON ICON "app.ico"
+
+#define PRODUCT "LaunchFlora"
+#define EXE_NAME "launchflora.exe"
+#define DESC "LaunchFlora - Tree App Launcher"
+#include "versioninfo.rc"
