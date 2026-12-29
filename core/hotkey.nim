@@ -47,3 +47,18 @@ proc parseHotkey*(s: string): Hotkey =
         return Hotkey(err: if last: heBadKey else: heBadModifier, token: raw.strip)
     if last and result.vk == 0: return Hotkey(err: heBadKey, token: raw.strip)   # Hotkey endet auf einem Modifier
   if result.mods == 0: return Hotkey(err: heNoModifier, token: s)
+
+proc hotkeyText*(mods, virtualKey: uint32): string =
+  ## Inverse of parseHotkey: "Win+Alt+S". "" if the key is not supported or no modifier is held.
+  let keyName =
+    case virtualKey
+    of 0x30 .. 0x39, 0x41 .. 0x5A: $chr(virtualKey.int)
+    of 0x70 .. 0x87: "F" & $(virtualKey - 0x6F)
+    of 0x20: "Space"
+    of 0x09: "Tab"
+    of 0x0D: "Enter"
+    else: ""
+  if keyName.len == 0 or mods == 0: return
+  for (modifier, modifierName) in [(HkWin, "Win+"), (HkCtrl, "Ctrl+"), (HkAlt, "Alt+"), (HkShift, "Shift+")]:
+    if (mods and modifier) != 0: result.add modifierName
+  result.add keyName

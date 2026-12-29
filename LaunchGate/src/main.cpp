@@ -211,6 +211,8 @@ static void writeFile(const std::wstring& p, const std::string& s) {
   DWORD w; WriteFile(f, s.data(), (DWORD)s.size(), &w, nullptr); CloseHandle(f);
 }
 
+#include "hotkey_dialog.h"
+
 // ---- Icon-Cache: 48x48-BGRA (premultiplied) je Item im RAM; ID2D1Bitmaps entstehen lazy pro Render-Target ----
 static const UINT ICON_PX = 48;
 static std::vector<uint32_t> pix[4][4];
@@ -628,8 +630,19 @@ static void reloadConfig() {
     HOTKEY_MOD = om; HOTKEY_VK = ov; regHotkey();
   }
 }
+static void changeHotkey() {
+  if (hkDialog) { SetForegroundWindow(hkDialog); return; }
+  UnregisterHotKey(hwnd, 1);             // free it, so that it can be pressed and chosen again
+  const std::string hk = askHotkey(hotkeyText(HOTKEY_MOD & ~(UINT)MOD_NOREPEAT, HOTKEY_VK));
+  if (!hk.empty()) {
+    if (saveHotkey(cfgPath, hk)) reloadConfig();
+    else MessageBoxW(nullptr, (L"Hotkey konnte nicht gespeichert werden:\n" + cfgPath).c_str(), L"LaunchGate", MB_ICONWARNING);
+  }
+  regHotkey();                           // cancelled or unchanged; fails harmlessly if reloadConfig has already done it
+}
 static void trayMenu() {
   HMENU m = CreatePopupMenu();
+  AppendMenuW(m, MF_STRING, 4, L"Hotkey ändern …");
   AppendMenuW(m, MF_STRING, 1, L"Konfiguration neu laden");
   AppendMenuW(m, MF_STRING, 2, L"Konfiguration öffnen");
   AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
@@ -641,6 +654,7 @@ static void trayMenu() {
   if (c == 1) reloadConfig();
   else if (c == 2) ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + cfgPath + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
   else if (c == 3) DestroyWindow(hwnd);
+  else if (c == 4) changeHotkey();
 }
 
 static LRESULT CALLBACK WndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {

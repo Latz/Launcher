@@ -28,7 +28,7 @@ Die feine Linie in jeder Spalte zeigt, wo der nächste Schritt teilt.
 
 ## Konfiguration
 
-`%APPDATA%\LaunchSplit\config.json` (wird beim ersten Start angelegt; Tray-Menü: neu laden/öffnen).
+`%APPDATA%\LaunchSplit\config.json` (wird beim ersten Start angelegt; Tray-Menü: Hotkey ändern, neu laden, öffnen).
 
 ```json
 {

@@ -42,6 +42,16 @@ static void testHotkey() {
   CHECK(parseHotkey("Alt+F24", m, k) && k == VK_F24);
   const char* bad[] = {"", "Space", "Alt", "Alt+", "Alt+Nope", "Alt+F25", "Alt+F0", "Alt+AB"};
   for (const char* t : bad) CHECK(!parseHotkey(t, m, k));
+  for (const char* t : {"Win+Alt+S", "Ctrl+Shift+F9", "Alt+Space", "Win+Ctrl+Alt+Shift+0"})   // hotkeyText = Umkehrung
+    CHECK(parseHotkey(t, m, k) && hotkeyText(m & ~(UINT)MOD_NOREPEAT, k) == t);
+  CHECK(hotkeyText(MOD_ALT, VK_DELETE).empty() && hotkeyText(0, 'A').empty());
+
+  CHECK(withHotkey("{ \"a\":1,\n \"hotkey\" : \"Alt+X\" }", "Win+Y") == "{ \"a\":1,\n \"hotkey\" : \"Win+Y\" }");  // Formatierung bleibt
+  CHECK(withHotkey("{bad", "Win+Y").empty() && withHotkey("[]", "Win+Y").empty());
+  for (const char* t : {"{}", "\xEF\xBB\xBF{\"x\": 1}", "{\"hotkey\": 5, \"x\": \"y\"}", "{\"x\": [\"hotkey\", \"a:\"]}"}) {
+    std::string c = withHotkey(t, "Win+Y"); if (!c.compare(0, 3, "\xEF\xBB\xBF")) c = c.substr(3);
+    J v; CHECK(parse(c, v) && v.get("hotkey") && v.get("hotkey")->s == "Win+Y" && (std::string(t) == "{}" || v.get("x")));
+  }
 }
 
 static void testConfig() {

@@ -3,7 +3,7 @@
 import std/[math, algorithm, os, strutils, unicode]
 import winim/lean, winim/inc/shellapi
 import ringmath, config, blur
-import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray, hooks]
+import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray, hooks, hotkey_dialog]
 from ../../core/hotkey import Hotkey
 
 const
@@ -13,6 +13,7 @@ const
   MenuReload = 1
   MenuOpenConfig = 2
   MenuExit = 3
+  MenuHotkey = 4
   WM_DPICHANGED = 0x02E0
   HotkeyId = 1
   FadeIn = 0.11                  # s
@@ -348,8 +349,12 @@ proc applyConfig() =
   updateHook()
 
 proc trayMenu() =
-  case showMenu(hwnd, [(MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
+  case showMenu(hwnd, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
                        (0, ""), (MenuExit, "Beenden")])
+  of MenuHotkey:
+    if changeHotkey(hwnd, HotkeyId, "LaunchDaisy", configPath(), cfg.hotkey):
+      if ctl.state != osHidden: hide()
+      applyConfig()
   of MenuReload:
     if ctl.state != osHidden: hide()
     applyConfig()

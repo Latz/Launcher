@@ -1,5 +1,5 @@
 ## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
-import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme, focus]
+import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme, focus, hotkey_dialog]
 import std/[os, json]
 import winim/lean
 import std/strutils
@@ -54,6 +54,20 @@ while not stepRingSpring(rs, 12, 1.0 / 60) and steps < 600: inc steps
 assert steps < 120 and rs.pos == 1 and rs.vel == 0
 assert defaultWorkdir("C:\\Windows\\notepad.exe") == "C:\\Windows" or defaultWorkdir("C:\\Windows\\notepad.exe") == ""
 assert defaultWorkdir("ms-settings:") == ""
+# hotkey text is the inverse of parseHotkey; the config keeps its formatting when the hotkey changes
+for hotkeyName in ["Win+Alt+S", "Ctrl+Shift+F9", "Alt+Space", "Win+Enter", "Alt+Tab", "Ctrl+0", "Win+Ctrl+Alt+Shift+F24"]:
+  let parsed = parseHotkey(hotkeyName)
+  assert parsed.ok and hotkeyText(parsed.mods, parsed.vk) == hotkeyName
+assert hotkeyText(HkAlt, 0x2E) == "" and hotkeyText(0, 0x41) == ""
+assert withHotkey("{ \"a\":1,\n\t\"hotkey\" : \"Alt+X\", \"b\": [1,2] }", "Win+Y") == "{ \"a\":1,\n\t\"hotkey\" : \"Win+Y\", \"b\": [1,2] }"
+assert parseJson(withHotkey("""{"settings": {"hotkey": "Alt+X", "columns": 3}}""", "Win+Y", "settings")) ==
+       parseJson("""{"settings": {"hotkey": "Win+Y", "columns": 3}}""")
+for (text, section) in [("{}", ""), ("{}", "settings"), ("""{"settings": {"columns": 3}}""", "settings"),
+                        ("""{"hotkey": 5, "x": "y"}""", ""), ("""{"items": [{"label": "hotkey"}, "a:"]}""", "")]:
+  let changed = parseJson(withHotkey(text, "Win+Y", section))
+  assert (if section.len > 0: changed[section] else: changed)["hotkey"].getStr == "Win+Y"
+  for key in parseJson(text).keys: assert key == "hotkey" or key == section or changed[key] == parseJson(text)[key]
+doAssertRaises(CatchableError): discard withHotkey("{kaputt", "Win+Y")
 assert findWindow("", "") == 0                      # focus: no search without a program name
 trimWorkingSet()
 

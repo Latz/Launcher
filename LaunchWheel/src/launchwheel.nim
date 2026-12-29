@@ -2,7 +2,7 @@
 ## Alt+Space blendet das Rad am Bildschirmrand ein; Mausrad dreht, Esc / Klick / Fokusverlust schließt.
 ## Das Tray-Icon bietet: Konfiguration neu laden / öffnen, Beenden.
 import std/[math, strutils], winim/lean, winim/inc/shellapi
-import ../../core/[spring, dpi_window, state_machine, icon_cache, launch_exec, tray, hooks]
+import ../../core/[spring, dpi_window, state_machine, icon_cache, launch_exec, tray, hooks, hotkey_dialog]
 from ../../core/hotkey import Hotkey
 import wheel, place, render, config
 
@@ -12,6 +12,7 @@ const
   CmdReload = 1
   CmdOpen = 2
   CmdExit = 3
+  CmdHotkey = 4
   OpenDur = 0.11
   CloseDur = 0.12
 
@@ -155,8 +156,10 @@ proc reload() =
   if not registerHotkey(): warn("Hotkey " & cfg.hotkey & " ist bereits belegt.")
 
 proc trayMenu() =
-  case showMenu(hwnd, [(CmdReload, "Konfiguration neu laden"), (CmdOpen, "Konfiguration öffnen"),
+  case showMenu(hwnd, [(CmdHotkey, "Hotkey ändern …"), (CmdReload, "Konfiguration neu laden"), (CmdOpen, "Konfiguration öffnen"),
                        (0, ""), (CmdExit, "Beenden")])
+  of CmdHotkey:
+    if changeHotkey(hwnd, HotkeyId, "LaunchWheel", configPath(), cfg.hotkey): reload()
   of CmdReload: reload()
   of CmdOpen:
     if not (shellRun(0, "open", configPath(), "", "") or shellRun(0, "open", "notepad.exe", "\"" & configPath() & "\"", "")): warn("Konfiguration konnte nicht geöffnet werden: " & configPath())

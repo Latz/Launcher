@@ -14,21 +14,27 @@ var
   kbWParam: WPARAM
   kbSwallowUp: bool
 
+proc pressedModifiers*(): uint32 =
+  ## Modifiers physically held right now, as Hk... mask. Also right inside a keyboard hook.
+  (if GetAsyncKeyState(VK_MENU) < 0: HkAlt else: 0'u32) or
+    (if GetAsyncKeyState(VK_CONTROL) < 0: HkCtrl else: 0'u32) or
+    (if GetAsyncKeyState(VK_SHIFT) < 0: HkShift else: 0'u32) or
+    (if GetAsyncKeyState(VK_LWIN) < 0 or GetAsyncKeyState(VK_RWIN) < 0: HkWin else: 0'u32)
+
+proc sendDummyKey*() =
+  ## After a swallowed combination: otherwise releasing Win opens the start menu.
+  keybd_event(0xFF, 0, 0, 0); keybd_event(0xFF, 0, KEYEVENTF_KEYUP, 0)
+
 proc kbProc(code: int32, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   ## Fallback für Hotkeys, die RegisterHotKey nicht annimmt (z. B. Win+Leertaste, vom System reserviert).
   if code == HC_ACTION:
     let vk = cast[ptr KBDLLHOOKSTRUCT](lp).vkCode.uint32
     if vk == kbVk:
       if wp == WM_KEYDOWN or wp == WM_SYSKEYDOWN:
-        let mods = (if GetAsyncKeyState(VK_MENU) < 0: HkAlt else: 0'u32) or
-                   (if GetAsyncKeyState(VK_CONTROL) < 0: HkCtrl else: 0'u32) or
-                   (if GetAsyncKeyState(VK_SHIFT) < 0: HkShift else: 0'u32) or
-                   (if GetAsyncKeyState(VK_LWIN) < 0 or GetAsyncKeyState(VK_RWIN) < 0: HkWin else: 0'u32)
-        if mods == kbMods:
+        if pressedModifiers() == kbMods:
           kbSwallowUp = true
           PostMessageW(kbTarget, kbMsg, kbWParam, 0)
-          if (kbMods and HkWin) != 0:   # Dummy-Taste, damit das Loslassen der Win-Taste nicht das Startmenü öffnet
-            keybd_event(0xFF, 0, 0, 0); keybd_event(0xFF, 0, KEYEVENTF_KEYUP, 0)
+          if (kbMods and HkWin) != 0: sendDummyKey()
           return 1
       elif kbSwallowUp and (wp == WM_KEYUP or wp == WM_SYSKEYUP):
         kbSwallowUp = false

@@ -3,7 +3,7 @@
 import std/strutils
 import winim/lean, winim/inc/shellapi
 import config, hints, render
-import ../../core/[dpi_window, launch_exec, tray, hooks, state_machine]
+import ../../core/[dpi_window, launch_exec, tray, hooks, hotkey_dialog, state_machine]
 from ../../core/hotkey import parseHotkey, ok
 from ../../core/icon_cache import ResolvedTarget, clear
 from ../../core/d2d_gfx import initCom
@@ -14,6 +14,7 @@ const
   MenuReload = 1
   MenuOpenConfig = 2
   MenuExit = 3
+  MenuHotkey = 4
   HotkeyId = 1
 
 var
@@ -92,8 +93,10 @@ proc applyConfig(): bool =
   true
 
 proc trayMenu() =
-  case showMenu(hwnd, [(MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
+  case showMenu(hwnd, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
                        (0, ""), (MenuExit, "Beenden")])
+  of MenuHotkey:
+    if changeHotkey(hwnd, HotkeyId, "LaunchHint", configPath(), cfg.hotkey, "settings"): discard applyConfig()
   of MenuReload: discard applyConfig()
   of MenuOpenConfig:
     if ShellExecuteW(0, L"open", +$configPath(), nil, nil, SW_SHOWNORMAL) <= 32:

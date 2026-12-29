@@ -24,7 +24,8 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 | LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
 
 Alle fünf öffnen sich standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
-eigenen Hotkey in der `config.json` ein (LaunchOne und LaunchGrid auch in den Einstellungen).
+eigenen Hotkey ein: in LaunchOne und LaunchGrid in den Einstellungen, bei allen anderen per Rechtsklick auf das
+Tray-Symbol über „Hotkey ändern …“.
 
 ## LaunchStack
 
@@ -42,7 +43,8 @@ Mehr dazu in der [README von LaunchStack](LaunchStack/README.md) (Englisch).
 | `Entf`, `Backspace` | Eintrag aus dem Stapel entfernen |
 | `Esc`, Klick daneben | Schließen |
 
-Die Einstellungen stehen in `%APPDATA%\LaunchStack\launchstack.json`. Das Tray-Menü öffnet die Datei und lädt sie neu.
+Die Einstellungen stehen in `%APPDATA%\LaunchStack\launchstack.json`. Das Tray-Menü öffnet die Datei und lädt sie neu,
+den Hotkey ändert man dort direkt über „Hotkey ändern …“.
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|

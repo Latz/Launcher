@@ -37,7 +37,8 @@ If the top entry is the program you are working in, the second entry is preselec
 
 ## Configuration
 
-`%APPDATA%\LaunchStack\launchstack.json` is created on first start. The notification area icon opens and reloads it.
+`%APPDATA%\LaunchStack\launchstack.json` is created on first start. Right-click the notification area
+icon to open or reload it, or to pick a new hotkey ("Hotkey ändern …").
 
 ```json
 {

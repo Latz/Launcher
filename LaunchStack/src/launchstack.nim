@@ -3,7 +3,7 @@
 import std/[strutils, times]
 import winim/lean
 import config, render, stack, windows_apps
-import ../../core/[dpi_window, focus, launch_exec, tray, hooks, state_machine, theme]
+import ../../core/[dpi_window, focus, launch_exec, tray, hooks, hotkey_dialog, state_machine, theme]
 from ../../core/hotkey import parseHotkey, ok
 from ../../core/icon_cache import ResolvedTarget
 from ../../core/d2d_gfx import initCom
@@ -15,6 +15,7 @@ const
   MenuReload = 1
   MenuOpenConfig = 2
   MenuExit = 3
+  MenuHotkey = 4
   HotkeyId = 1
   AnimationTimer = 1
   DebounceTimer = 2
@@ -191,8 +192,10 @@ proc applyConfig() =
     warn("Hotkey " & cfg.hotkey & " ist bereits belegt.\nAnderen Hotkey in " & configPath() & " eintragen und über das Tray-Menü neu laden.")
 
 proc trayMenu() =
-  case showMenu(hwnd, [(MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
+  case showMenu(hwnd, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
                        (0, ""), (MenuExit, "Beenden")])
+  of MenuHotkey:
+    if changeHotkey(hwnd, HotkeyId, "LaunchStack", configPath(), cfg.hotkey): applyConfig()
   of MenuReload: applyConfig()
   of MenuOpenConfig:
     if not shellRun(0, "open", configPath(), "", ""):      # no program registered for .json

@@ -1,5 +1,5 @@
 ## Kleine Konfigurations-Helfer, die jeder Launcher braucht. Kein Win32.
-import std/[os, strutils]
+import std/[json, os, strutils]
 
 proc parseHexColor*(s: string): int =
   ## "#RRGGBB" oder "RRGGBB" -> 0xRRGGBB; -1 bei ungültiger Eingabe.
@@ -36,6 +36,33 @@ proc saveTextAtomic*(path, text: string; keepBackup = false) =
   let tmp = path & ".tmp"
   writeFile(tmp, text)
   moveFile(tmp, path)
+
+proc withHotkey*(text, hotkey: string, section = ""): string =
+  ## Config `text` with a new "hotkey" value (inside the object `section`, if given). Only the value is replaced, so the
+  ## user's own formatting survives; if the key is missing, the file is rebuilt. Raises if `text` is not a JSON object.
+  let rootNode = parseJson(text)
+  if rootNode.kind != JObject: raise newException(ValueError, "Objekt erwartet")
+  proc storedHotkey(node: JsonNode): string =
+    (if section.len > 0: node{section} else: node){"hotkey"}.getStr
+  const Key = "\"hotkey\""
+  let keyStart = text.find(Key)
+  if keyStart >= 0:
+    let colon = text.find(':', keyStart + Key.len)
+    let valueStart = text.find('"', colon + 1)
+    let valueEnd = text.find('"', valueStart + 1)
+    if colon > 0 and valueStart > 0 and valueEnd > 0:
+      result = text[0 .. valueStart] & hotkey & text[valueEnd .. ^1]
+      # The search above is naive, so accept the result only if exactly this value has changed.
+      try:
+        let changedNode = parseJson(result)
+        if storedHotkey(changedNode) == hotkey and changedNode.len == rootNode.len: return
+      except ValueError: discard
+  var target = rootNode
+  if section.len > 0:
+    if rootNode{section} == nil or rootNode[section].kind != JObject: rootNode[section] = newJObject()
+    target = rootNode[section]
+  target["hotkey"] = %hotkey
+  result = pretty(rootNode) & "\n"
 
 type
   LoadError* = enum leNone, leCreateFailed, leBroken

@@ -3,7 +3,7 @@
 import std/[os, strutils, unicode]
 import winim/lean, winim/inc/shellapi
 import bisect_core, config
-import ../../core/[dpi_window, launch_exec, d2d_gfx, icon_cache, tray, hooks, state_machine]
+import ../../core/[dpi_window, launch_exec, d2d_gfx, icon_cache, tray, hooks, hotkey_dialog, state_machine]
 from ../../core/hotkey import Hotkey, parseHotkey, ok
 
 const
@@ -12,6 +12,7 @@ const
   MenuReload = 1
   MenuOpenConfig = 2
   MenuExit = 3
+  MenuHotkey = 4
   HotkeyId = 1
   # Geometrie in DIPs
   W = 620.0
@@ -255,8 +256,10 @@ proc onChar(character: Rune) =
     render()
 
 proc trayMenu() =
-  case showMenu(hwnd, [(MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
+  case showMenu(hwnd, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
                        (0, ""), (MenuExit, "Beenden")])
+  of MenuHotkey:
+    if changeHotkey(hwnd, HotkeyId, "LaunchSplit", configPath(), cfg.hotkey): applyConfig()
   of MenuReload: applyConfig()
   of MenuOpenConfig:
     if ShellExecuteW(0, L"open", +$configPath(), nil, nil, SW_SHOWNORMAL) <= 32:

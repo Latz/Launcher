@@ -23,7 +23,8 @@ nimble test
 
 ## Konfiguration
 
-`%APPDATA%\LaunchLeader\launchleader.json` wird beim ersten Start angelegt. Über das Tray-Menü lässt sie sich öffnen und neu laden.
+`%APPDATA%\LaunchLeader\launchleader.json` wird beim ersten Start angelegt. Über das Tray-Menü lässt sie sich öffnen und neu laden,
+den Hotkey ändert man dort über „Hotkey ändern …“.
 
 ```json
 {
