@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- LaunchStack: three stacked cards, the newest on top and in focus. -->
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232834"/>
+      <stop offset="1" stop-color="#14171F"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#base)" stroke="#323949" stroke-width="2"/>
+  <!-- bottom card first; the dark outline separates the overlapping cards -->
+  <g stroke="#181C24" stroke-width="8">
+    <rect x="68" y="142" width="120" height="64" rx="16" fill="#7C879C"/>
+    <rect x="54" y="98" width="148" height="68" rx="17" fill="#D8DEE9"/>
+    <rect x="40" y="50" width="176" height="72" rx="18" fill="#6FCF97"/>
+  </g>
+</svg>

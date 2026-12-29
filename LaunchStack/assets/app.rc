@@ -1,0 +1,10 @@
+// LaunchStack resources. Compile: windres app.rc -O coff -o app.res   (MSVC: rc.exe app.rc)
+// Explorer shows the icon group with the lowest ID as the .exe icon.
+#define IDI_APP_ICON 1
+
+IDI_APP_ICON ICON "app.ico"
+
+#define PRODUCT "LaunchStack"
+#define EXE_NAME "launchstack.exe"
+#define DESC "LaunchStack - Recently Used App Launcher"
+#include "versioninfo.rc"
