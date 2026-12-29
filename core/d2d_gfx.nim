@@ -177,6 +177,10 @@ proc fillRoundedRect*(rt: ptr ID2D1HwndRenderTarget, r: D2D1_ROUNDED_RECT, b: pt
   var r = r
   vt(rt, 19, proc(this: pointer, r: ptr D2D1_ROUNDED_RECT, b: pointer) {.stdcall.})(rt, r.addr, b)
 
+proc fillRoundedRect*(rt: ptr ID2D1HwndRenderTarget, r: D2D1_ROUNDED_RECT, b: ptr ID2D1BitmapBrush) =
+  var r = r
+  vt(rt, 19, proc(this: pointer, r: ptr D2D1_ROUNDED_RECT, b: pointer) {.stdcall.})(rt, r.addr, b)
+
 proc drawLine*(rt: ptr ID2D1HwndRenderTarget, a, b: D2D1_POINT_2F, br: ptr ID2D1SolidColorBrush, w: float32) =
   vt(rt, 15, proc(this: pointer, a, b: D2D1_POINT_2F, br: pointer, w: float32, s: pointer) {.stdcall.})(rt, a, b, br, w, nil)
 

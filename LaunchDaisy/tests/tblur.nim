@@ -1,4 +1,4 @@
-import blur
+import ../../core/glass
 
 # uniform image stays uniform (and becomes opaque)
 var u = newSeq[uint32](12 * 7)

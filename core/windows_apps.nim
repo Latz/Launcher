@@ -1,7 +1,7 @@
 ## Which program does a window belong to, what is it called, and when does the foreground change?
 import std/[os, strutils]
 import winim/lean, winim/inc/[shellapi, winver, objbase]
-import ../../core/focus
+import focus
 
 const
   AppsFolder = r"shell:AppsFolder\"
@@ -89,7 +89,7 @@ var
 
 proc onForegroundChange(hook: HWINEVENTHOOK, event: DWORD, window: HWND, objectId, childId: LONG,
                         eventThread, eventTime: DWORD) {.stdcall.} =
-  ## Only (re)starts a one-shot timer: flicking through Alt+Tab must not reorder the stack.
+  ## Only (re)starts a one-shot timer: flicking through Alt+Tab must not count as using the programs.
   SetTimer(notifyWindow, notifyTimer, notifyDelayMs, nil)
 
 proc startFocusHook*(window: HWND, timerId: UINT_PTR, delayMs: int) =

@@ -2,8 +2,8 @@
 ## a digit focuses or starts the program. At rest only RegisterHotKey, a WinEvent hook and GetMessage (0 % CPU).
 import std/[strutils, times]
 import winim/lean
-import config, render, stack, windows_apps
-import ../../core/[dpi_window, focus, launch_exec, tray, hooks, hotkey_dialog, state_machine, theme]
+import config, render, stack
+import ../../core/[dpi_window, focus, launch_exec, tray, hooks, hotkey_dialog, state_machine, theme, windows_apps]
 from ../../core/hotkey import parseHotkey, ok
 from ../../core/icon_cache import ResolvedTarget
 from ../../core/d2d_gfx import initCom

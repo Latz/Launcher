@@ -4,10 +4,10 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 
 | Ordner | Inhalt |
 |---|---|
-| `core/` | Gemeinsamer Kern: `spring`, `dpi_window`, `state_machine`, `d2d_gfx`, `icon_cache`, `launch_exec`, `focus` |
+| `core/` | Gemeinsamer Kern: `spring`, `dpi_window`, `state_machine`, `d2d_gfx`, `icon_cache`, `launch_exec`, `focus`, `windows_apps`, `glass` |
 | `src/core_smoke.nim` | Smoke-Test für `core/` (Logik, Zeichnen, Icon-Cache, Async-Start) |
 | `modes/` | Platzhalter für varianten-spezifisches Layout/Input |
-| `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne`, `LaunchStack` | Nim-Launcher; importieren `core/` über `../../core` |
+| `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne`, `LaunchStack`, `LaunchPulse` | Nim-Launcher; importieren `core/` über `../../core` |
 | `LaunchGate` | C++-Launcher, unabhängig vom Kern |
 
 ## Programme
@@ -58,6 +58,45 @@ den Hotkey ändert man dort direkt über „Hotkey ändern …“.
 Der Verlauf liegt daneben in `history.json` und enthält auch die letzten Fenstertitel. Startargumente fremder Programme
 kennt LaunchStack nicht; Neustarts laufen ohne Argumente, außer sie stehen in `seedItems`.
 
+## LaunchPulse
+
+Noch ohne Download, bitte selbst bauen (siehe unten). `Alt + P` zeigt deine Programme als Bubbles um ein Zentrum: je
+öfter und je kürzlicher genutzt, desto größer und weiter innen. Läuft das gewählte Programm schon, kommt sein Fenster
+nach vorn, sonst wird es gestartet. Mehr dazu in der [README von LaunchPulse](LaunchPulse/README.md) (Englisch).
+
+| Zone | Inhalt |
+|---|---|
+| Häufig (innen) | Die vier Programme mit dem höchsten Score |
+| Aktiv (Mitte) | Bis zu zehn weitere, zuletzt innerhalb einer Halbwertszeit genutzt; dazu alle angehefteten |
+| Selten (außen) | Der Rest, kleiner und blasser |
+
+Der Score ist `Nutzungen × 0,5 × Zerfall` plus ein kleiner Bonus am ersten Tag. Der Zerfall halbiert sich alle
+`halfLifeHours`. Den Winkel bestimmt der Programmpfad, deshalb bleibt ein Programm möglichst an seinem Platz.
+
+| Taste | Wirkung |
+|---|---|
+| Buchstabe oder Ziffer am Bubble | Programm sofort öffnen |
+| Pfeiltasten, `Tab` | Auswahl bewegen |
+| `Enter`, Linksklick | Programm öffnen |
+| `Umschalt + Enter`, Mittelklick | Neue Instanz starten |
+| Rechtsklick | Anheften oder lösen |
+| `Entf` | Programm entfernen; bei der nächsten Nutzung beginnt es wieder bei 1 |
+| `Esc`, Klick daneben | Schließen |
+
+Die Einstellungen stehen in `%APPDATA%\LaunchPulse\launchpulse.json`, die Nutzungsdaten daneben in `usage.json`. Das
+Tray-Menü öffnet die Einstellungen und lädt sie neu, den Hotkey ändert man dort über „Hotkey ändern …“.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `hotkey` | `"Alt+P"` | Tastenkombination zum Öffnen und Schließen |
+| `maxBubbles` | `24` | Höchstzahl der Bubbles, 4 bis 40 (Angeheftete erscheinen immer) |
+| `halfLifeHours` | `168` | Halbwertszeit des Scores in Stunden |
+| `passiveTracking` | `true` | Auch Programme zählen, die nicht über LaunchPulse geöffnet wurden |
+| `debounceMs` | `800` | So lange muss ein Programm im Vordergrund bleiben, bis es zählt |
+| `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
+| `ignoreProcesses` | Explorer, Suche, Startmenü … | Programme, die nicht automatisch gezählt werden |
+| `seedItems` | Editor, Paint, Eingabeaufforderung | Startliste, solange es keine Nutzungsdaten gibt: `path`, `name`, `key`, optional `args` und `workdir` |
+
 ## Screenshots
 
 | LaunchOne | LaunchGrid |
@@ -97,6 +136,7 @@ cd LaunchWheel && nim c src/launchwheel.nim
 cd LaunchGrid  && nim c src/launchgrid.nim
 cd LaunchOne   && nim c src/launchone.nim
 cd LaunchStack && nim c -o:launchstack.exe src/launchstack.nim
+cd LaunchPulse && nim c -o:launchpulse.exe src/launchpulse.nim
 ```
 
 Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dateien bzw. unter `tests/`).

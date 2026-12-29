@@ -86,7 +86,7 @@ LaunchStack uses the shared core in [`../core`](../core), so it has to be built 
 |---|---|
 | `src/stack.nim` | The stack: order, duplicates, limit, filter, JSON |
 | `src/config.nim` | Loading settings and history |
-| `src/windows_apps.nim` | Which program a window belongs to, foreground changes |
+| `../core/windows_apps.nim` | Which program a window belongs to, foreground changes |
 | `src/render.nim` | Direct2D drawing |
 | `src/launchstack.nim` | Window, hotkey, input, notification area |
 

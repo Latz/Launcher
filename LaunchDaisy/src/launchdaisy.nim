@@ -2,8 +2,8 @@
 ## config.json, Icon-Cache, Tray-Menü, optionaler Maus-Trigger.
 import std/[math, algorithm, os, strutils, unicode]
 import winim/lean, winim/inc/shellapi
-import ringmath, config, blur
-import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray, hooks, hotkey_dialog]
+import ringmath, config
+import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray, hooks, hotkey_dialog, glass]
 from ../../core/hotkey import Hotkey
 
 const
@@ -30,8 +30,6 @@ const
   TrackColor = 0x3B4252
   RimColor = 0xECEFF4
   AccentColor = 0x88C0D0
-  BackScale = 4                  # backdrop is captured at 1/4 resolution (cheap blur, smooth upscale)
-  BlurRadius = 3                 # in backdrop pixels, 3 box passes
   GlowTime = 0.12                # s for the hover glow to fade fully in or out
 
 var
@@ -221,27 +219,8 @@ proc close() =
   discard ctl.beginClose()
 
 proc captureBackdrop(x, y: int32) =
-  ## Screen behind the wheel, downscaled and blurred. Plain BitBlt/StretchBlt (no CAPTUREBLT)
-  ## skips layered windows, so the already shown wheel is not part of its own backdrop.
-  backW = max(1, sizePx div BackScale)
-  var bi = BITMAPINFO(bmiHeader: BITMAPINFOHEADER(biSize: DWORD sizeof(BITMAPINFOHEADER),
-    biWidth: int32 backW, biHeight: -int32 backW, biPlanes: 1, biBitCount: 32))
-  var bits: pointer
-  let scr = GetDC(0)
-  let dc = CreateCompatibleDC(scr)
-  let bmp = CreateDIBSection(dc, addr bi, DIB_RGB_COLORS, addr bits, 0, 0)
-  backdrop.setLen(0)
-  if bmp != 0:
-    let old = SelectObject(dc, bmp)
-    SetStretchBltMode(dc, COLORONCOLOR)            # fast; the blur hides the aliasing
-    if StretchBlt(dc, 0, 0, int32 backW, int32 backW, scr, x, y, sizePx, sizePx, SRCCOPY) != 0:
-      backdrop.setLen(backW * backW)
-      copyMem(addr backdrop[0], bits, backdrop.len * 4)
-      boxBlur(backdrop, backW, backW, BlurRadius)
-    SelectObject(dc, old)
-    DeleteObject(bmp)
-  DeleteDC(dc)
-  ReleaseDC(0, scr)
+  ## Blurred screen behind the wheel; the already shown wheel is layered and therefore not part of it.
+  (backdrop, backW, _) = captureBlurred(x, y, sizePx, sizePx)
   discardBackdrop()
 
 proc open() =
