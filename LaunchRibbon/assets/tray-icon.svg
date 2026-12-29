@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- LaunchRibbon: tray, three beads on a wave. Dark outline for light taskbars. -->
+  <path d="M4 23 C10 23 10 12 16 12 S22 23 28 23" fill="none" stroke="#181C24" stroke-width="6"/>
+  <path d="M4 23 C10 23 10 12 16 12 S22 23 28 23" fill="none" stroke="#A78BFA" stroke-width="3.5"/>
+  <g stroke="#181C24" stroke-width="1.5">
+    <rect x="1" y="18" width="9" height="9" rx="2.5" fill="#22D3EE"/>
+    <rect x="22" y="18" width="9" height="9" rx="2.5" fill="#E879F9"/>
+    <rect x="10" y="4" width="12" height="12" rx="3" fill="#FFFFFF"/>
+  </g>
+</svg>
