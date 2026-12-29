@@ -204,7 +204,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     rd.resize(LOWORD(lp).int32, HIWORD(lp).int32, GetDpiForWindow(h).int32)
     return 0
   of WM_PAINT:
-    ValidateRect(h, nil)
+    finishPaint(h)
     if ctl.state != osHidden: redraw()
     return 0
   of WM_ERASEBKGND: return 1

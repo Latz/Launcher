@@ -57,3 +57,11 @@ proc enablePerPixelAlpha*(hwnd: HWND) =
   ## Weiche Kanten: das Render Target (premultiplied) bestimmt die Deckkraft pro Pixel.
   var margins = [-1'i32, -1, -1, -1]
   discard DwmExtendFrameIntoClientArea(hwnd, margins.addr)
+
+proc finishPaint*(hwnd: HWND) =
+  ## Call first in WM_PAINT when drawing happens through Direct2D. ValidateRect is not enough: it leaves an
+  ## "internal paint" request pending, and the hidden overlay then gets WM_PAINT in an endless loop
+  ## (one core at 100 %, WM_TIMER starves).
+  var paintInfo: PAINTSTRUCT
+  BeginPaint(hwnd, paintInfo.addr)
+  EndPaint(hwnd, paintInfo.addr)

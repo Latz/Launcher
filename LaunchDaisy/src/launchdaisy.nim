@@ -428,7 +428,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   of WM_DPICHANGED: discard        # size/position are set explicitly in open()
   of WM_ERASEBKGND: return 1
   of WM_PAINT:
-    ValidateRect(h, nil)
+    finishPaint(h)
     if ctl.state != osHidden: render()
   of WM_APP_TRAY:
     if LOWORD(lp) in [WORD WM_RBUTTONUP, WM_LBUTTONUP]: trayMenu()
