@@ -4,6 +4,8 @@ import ../../core/launch_exec
 from ../../core/config_util import expandVars
 from ../../core/icon_cache import ResolvedTarget
 
+export resolvePath   # core/launch_exec
+
 const WM_LAUNCHFAIL* = WM_APP + 2   # wParam = Win32-Fehlercode, lParam = Tag (Binding-Index)
 
 proc expandEnv*(s: string): string = expandVars(s)   # core/config_util
@@ -25,26 +27,6 @@ proc wbufToStr*(buf: openArray[WCHAR]): string =
   var w = newWString(n)
   for i in 0 ..< n: w[i] = buf[i]
   $w
-
-proc appPath(name: string): string =
-  ## Registrierte "App Paths" (z. B. chrome.exe), wie ShellExecute sie auch findet.
-  let sub = +$(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" & name)
-  for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]:
-    var buf: array[1024, WCHAR]
-    var size = DWORD(sizeof(buf))
-    if RegGetValueW(root, &sub, nil, RRF_RT_REG_SZ, nil, buf[0].addr, size.addr) == ERROR_SUCCESS:
-      return expandEnv(wbufToStr(buf))
-
-proc resolvePath*(target: string): string =
-  ## Absoluter Dateipfad des Ziels; "" für URIs (ms-settings:) oder Unauffindbares.
-  let t = expandEnv(target).strip(chars = {'"', ' '})
-  if t.isAbsolute: return t
-  if ':' in t: return ""
-  var buf: array[MAX_PATH * 2, WCHAR]
-  let wt = +$t
-  let ext = +$".exe"
-  if SearchPathW(nil, &wt, &ext, buf.len.DWORD, buf[0].addr, nil) > 0: return wbufToStr(buf)
-  appPath(if t.contains('.'): t else: t & ".exe")
 
 template withLink(path: string, body: untyped) =
   ## Verknüpfung laden; `link` ist im Rumpf die geladene IShellLinkW. Bei jedem Fehler: return.

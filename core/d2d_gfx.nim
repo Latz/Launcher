@@ -19,6 +19,11 @@ type
   D2D1_ELLIPSE* = object
     point*: D2D1_POINT_2F
     radiusX*, radiusY*: float32
+  D2D1_BEZIER_SEGMENT* = object
+    point1*, point2*, point3*: D2D1_POINT_2F   # two control points, end point
+  D2D1_GRADIENT_STOP* = object
+    position*: float32                         # 0 .. 1
+    color*: D2D1_COLOR_F
   D2D1_MATRIX_3X2_F* = object
     m11*, m12*, m21*, m22*, dx*, dy*: float32
   D2D1_RENDER_TARGET_PROPERTIES = object
@@ -43,6 +48,14 @@ type
   ID2D1Bitmap* = object
     vtbl: Vtbl
   ID2D1BitmapBrush* = object
+    vtbl: Vtbl
+  ID2D1LinearGradientBrush* = object
+    vtbl: Vtbl
+  ID2D1GradientStopCollection = object
+    vtbl: Vtbl
+  ID2D1PathGeometry* = object
+    vtbl: Vtbl
+  ID2D1GeometrySink = object
     vtbl: Vtbl
   IDWriteFactory* = object
     vtbl: Vtbl
@@ -102,6 +115,15 @@ proc createTextFormat*(f: ptr IDWriteFactory, family: string, sizeDip: float32, 
   discard vt(result, 3, proc(this: pointer, a: uint32): HRESULT {.stdcall.})(result, align)
   discard vt(result, 4, proc(this: pointer, a: uint32): HRESULT {.stdcall.})(result, DWRITE_PARAGRAPH_ALIGNMENT_CENTER)
   discard vt(result, 5, proc(this: pointer, w: uint32): HRESULT {.stdcall.})(result, DWRITE_WORD_WRAPPING_NO_WRAP)
+
+proc trimWithEllipsis*(factory: ptr IDWriteFactory, textFormat: ptr IDWriteTextFormat) =
+  ## Text wider than its rectangle ends in "…" instead of running over. Without the sign it is merely cut off.
+  var ellipsisSign: ptr IDWriteTextFormat        # really IDWriteInlineObject; only handed on and released here
+  discard vt(factory, 20, proc(this, textFormat: pointer, sign: ptr ptr IDWriteTextFormat): HRESULT {.stdcall.})(
+    factory, textFormat, ellipsisSign.addr)
+  var trimming = [1'u32, 0, 0]                   # DWRITE_TRIMMING: per character, no delimiter
+  discard vt(textFormat, 9, proc(this, trimming, sign: pointer): HRESULT {.stdcall.})(textFormat, trimming.addr, ellipsisSign)
+  release ellipsisSign                           # the format holds its own reference
 
 # --- Render Target ------------------------------------------------------------
 
@@ -183,6 +205,39 @@ proc fillRoundedRect*(rt: ptr ID2D1HwndRenderTarget, r: D2D1_ROUNDED_RECT, b: pt
 
 proc drawLine*(rt: ptr ID2D1HwndRenderTarget, a, b: D2D1_POINT_2F, br: ptr ID2D1SolidColorBrush, w: float32) =
   vt(rt, 15, proc(this: pointer, a, b: D2D1_POINT_2F, br: pointer, w: float32, s: pointer) {.stdcall.})(rt, a, b, br, w, nil)
+
+proc createBezierPath*(f: ptr ID2D1Factory, start: D2D1_POINT_2F, segments: openArray[D2D1_BEZIER_SEGMENT],
+                       closed: bool): ptr ID2D1PathGeometry =
+  ## One figure of cubic Béziers: `closed` = filled outline, otherwise an open line for drawGeometry. nil on failure.
+  if segments.len == 0 or FAILED(vt(f, 10, proc(this: pointer, o: ptr ptr ID2D1PathGeometry): HRESULT {.stdcall.})(f, result.addr)): return nil
+  var sink: ptr ID2D1GeometrySink
+  if FAILED(vt(result, 17, proc(this: pointer, o: ptr ptr ID2D1GeometrySink): HRESULT {.stdcall.})(result, sink.addr)):
+    release result
+    return
+  vt(sink, 5, proc(this: pointer, start: D2D1_POINT_2F, figureBegin: uint32) {.stdcall.})(sink, start, if closed: 0 else: 1)   # 0 = filled
+  vt(sink, 7, proc(this, segments: pointer, count: uint32) {.stdcall.})(sink, segments[0].unsafeAddr, segments.len.uint32)
+  vt(sink, 8, proc(this: pointer, figureEnd: uint32) {.stdcall.})(sink, if closed: 1 else: 0)
+  if FAILED(vt(sink, 9, proc(this: pointer): HRESULT {.stdcall.})(sink)): release result
+  release sink
+
+proc drawGeometry*[Brush](rt: ptr ID2D1HwndRenderTarget, geometry: ptr ID2D1PathGeometry, b: ptr Brush, w: float32) =
+  vt(rt, 22, proc(this, geometry, b: pointer, w: float32, style: pointer) {.stdcall.})(rt, geometry, b, w, nil)
+
+proc fillGeometry*[Brush](rt: ptr ID2D1HwndRenderTarget, geometry: ptr ID2D1PathGeometry, b: ptr Brush) =
+  vt(rt, 23, proc(this, geometry, b, opacityBrush: pointer) {.stdcall.})(rt, geometry, b, nil)
+
+proc createLinearGradientBrush*(rt: ptr ID2D1HwndRenderTarget, start, finish: D2D1_POINT_2F,
+                                stops: openArray[D2D1_GRADIENT_STOP]): ptr ID2D1LinearGradientBrush =
+  var collection: ptr ID2D1GradientStopCollection
+  check vt(rt, 9, proc(this, stops: pointer, count, gamma, extend: uint32, o: ptr ptr ID2D1GradientStopCollection): HRESULT {.stdcall.})(
+    rt, stops[0].unsafeAddr, stops.len.uint32, 0, 0, collection.addr), "CreateGradientStopCollection"
+  defer: release collection                      # the brush holds its own reference
+  var points = [start, finish]                   # D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES
+  check vt(rt, 10, proc(this, points, props, collection: pointer, o: ptr ptr ID2D1LinearGradientBrush): HRESULT {.stdcall.})(
+    rt, points.addr, nil, collection, result.addr), "CreateLinearGradientBrush"
+
+proc setOpacity*(b: ptr ID2D1LinearGradientBrush, o: float32) =
+  vt(b, 4, proc(this: pointer, o: float32) {.stdcall.})(b, o)
 
 proc drawText*(rt: ptr ID2D1HwndRenderTarget, text: string, fmt: ptr IDWriteTextFormat, r: D2D1_RECT_F, b: ptr ID2D1SolidColorBrush,
                clip = false) =

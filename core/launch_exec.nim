@@ -30,6 +30,29 @@ proc defaultWorkdir*(path: string): string =
   ## Programme erwarten oft ihr eigenes Verzeichnis: Ordner einer vorhandenen Datei, sonst "".
   if path.isAbsolute and fileExists(path): path.parentDir else: ""
 
+# --- Path lookup ---------------------------------------------------------------
+
+proc appPath(name: string): string =
+  ## Registered "App Paths" (e.g. chrome.exe), the way ShellExecute finds them too.
+  let subKey = +$(r"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\" & name)
+  for root in [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]:
+    var pathBuffer: array[1024, WCHAR]
+    var size = DWORD(sizeof(pathBuffer))
+    if RegGetValueW(root, &subKey, nil, RRF_RT_REG_SZ, nil, pathBuffer[0].addr, size.addr) == ERROR_SUCCESS:
+      return expandEnv($cast[LPWSTR](pathBuffer[0].addr))
+
+proc resolvePath*(target: string): string =
+  ## Absolute file path of the target; "" for URIs (ms-settings:) and anything that cannot be found.
+  let expandedTarget = expandEnv(target).strip(chars = {'"', ' '})
+  if expandedTarget.isAbsolute: return expandedTarget
+  if ':' in expandedTarget: return ""
+  var pathBuffer: array[MAX_PATH * 2, WCHAR]
+  let wideTarget = +$expandedTarget
+  let defaultExtension = +$".exe"
+  if SearchPathW(nil, &wideTarget, &defaultExtension, pathBuffer.len.DWORD, pathBuffer[0].addr, nil) > 0:
+    return $cast[LPWSTR](pathBuffer[0].addr)
+  appPath(if expandedTarget.contains('.'): expandedTarget else: expandedTarget & ".exe")
+
 # --- asynchron (für UIs, die beim ShellExecute nicht einfrieren dürfen) ---------
 
 type Job = object
