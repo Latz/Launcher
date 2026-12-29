@@ -15,7 +15,7 @@ type
     warnings*: seq[string]
 
 const DefaultJson* = """{
-  "hotkey": "Alt+S",
+  "hotkey": "Win+Alt+S",
   "maxItems": 6,
   "debounceMs": 500,
   "theme": "auto",
@@ -40,7 +40,7 @@ proc parseConfig*(text: string): Config =
   ## Raises on invalid JSON. Missing keys get the defaults, numbers are clamped.
   let rootNode = parseJson(text)
   if rootNode.kind != JObject: raise newException(ValueError, "Objekt erwartet")
-  result.hotkey = rootNode{"hotkey"}.getStr("Alt+S")
+  result.hotkey = rootNode{"hotkey"}.getStr("Win+Alt+S")
   result.maxItems = clamp(rootNode{"maxItems"}.getInt(6), 3, 10)
   result.debounceMs = clamp(rootNode{"debounceMs"}.getInt(500), 0, 10_000)
   let themeName = rootNode{"theme"}.getStr("auto")

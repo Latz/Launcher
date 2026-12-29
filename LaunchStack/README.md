@@ -1,0 +1,94 @@
+# LaunchStack
+
+A native application launcher for Windows that remembers what you used last: press the hotkey and pick from a stack of
+your most recent programs, newest on top. No search box, nothing to assign.
+
+![LaunchStack](../docs/screenshots/launchstack.png)
+
+## Features
+
+- The stack fills itself: any program that stays in the foreground for half a second moves to the top, never twice
+- One key brings a running program to the front, or starts it if it is not running
+- `Win + Alt + S`, `Enter` jumps back to the previous program
+- Works with Store apps, and restores minimized windows
+- Light and dark mode following the Windows setting
+- Portable, runs invisibly in the background (notification area icon), 0 % CPU when idle
+
+The user interface is in German.
+
+## Getting started
+
+There is no download yet, so [build it](#building-and-testing) first.
+
+1. Start `launchstack.exe` and use your programs as usual.
+2. `Win + Alt + S` opens the stack on the monitor with the mouse pointer.
+3. Press the number shown on the right of a card.
+
+| Key | Action |
+|---|---|
+| `1`–`9`, `0` | Open entry 1 to 10 immediately |
+| `↑` `↓`, mouse wheel | Move the selection |
+| `Enter`, left click | Open the entry |
+| `Shift + Enter`, middle click | Start a new instance |
+| `Del`, `Backspace` | Remove the entry from the stack |
+| `Esc`, click outside | Close |
+
+If the top entry is the program you are working in, the second entry is preselected.
+
+## Configuration
+
+`%APPDATA%\LaunchStack\launchstack.json` is created on first start. The notification area icon opens and reloads it.
+
+```json
+{
+  "hotkey": "Win+Alt+S",
+  "maxItems": 6,
+  "debounceMs": 500,
+  "theme": "auto",
+  "ignoreProcesses": ["launchstack.exe", "explorer.exe"],
+  "seedItems": [
+    { "path": "%SystemRoot%\\System32\\notepad.exe", "name": "Editor" }
+  ]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `hotkey` | Modifiers `Alt`, `Ctrl`, `Shift`, `Win` plus one key |
+| `maxItems` | Size of the stack, 3 to 10 |
+| `debounceMs` | How long a program has to stay in the foreground before it counts |
+| `theme` | `auto` (follows Windows), `light` or `dark` |
+| `ignoreProcesses` | Programs that never appear. The list replaces the default one, which also covers the Windows search and start menu |
+| `seedItems` | Entries shown while the history is empty: `path`, `name`, optionally `args` and `workdir` |
+
+## Good to know
+
+- The history is stored in `history.json` next to the configuration. It includes the last window titles, for example
+  those of browser tabs. To clear it, exit LaunchStack and delete the file.
+- LaunchStack cannot see the arguments other programs were started with. It restarts them without arguments, unless
+  they come from `seedItems`.
+- Windows on other virtual desktops are not found; the program is started again instead.
+
+## Building and testing
+
+Requirements: Nim ≥ 2.0 and winim ≥ 3.9 (`nimble install winim`).
+
+```
+nim c -o:launchstack.exe src/launchstack.nim      # options are set in config.nims
+nimble test
+```
+
+LaunchStack uses the shared core in [`../core`](../core), so it has to be built from within the whole
+[repository](../README.md).
+
+| File | Content |
+|---|---|
+| `src/stack.nim` | The stack: order, duplicates, limit, filter, JSON |
+| `src/config.nim` | Loading settings and history |
+| `src/windows_apps.nim` | Which program a window belongs to, foreground changes |
+| `src/render.nim` | Direct2D drawing |
+| `src/launchstack.nim` | Window, hotkey, input, notification area |
+
+## License
+
+[MIT](../LICENSE)

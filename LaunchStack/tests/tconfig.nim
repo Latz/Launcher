@@ -1,12 +1,12 @@
 import std/os, config
 
 let defaults = parseConfig(DefaultJson)
-doAssert defaults.hotkey == "Alt+S" and defaults.maxItems == 6 and defaults.debounceMs == 500
+doAssert defaults.hotkey == "Win+Alt+S" and defaults.maxItems == 6 and defaults.debounceMs == 500
 doAssert defaults.theme == themeAuto and defaults.warnings.len == 0 and "explorer.exe" in defaults.ignoreProcesses
 
 # missing keys = defaults, but an empty ignore list is respected
 let empty = parseConfig("{}")
-doAssert empty.hotkey == "Alt+S" and empty.maxItems == 6 and empty.ignoreProcesses == defaults.ignoreProcesses and empty.seedItems.len == 0
+doAssert empty.hotkey == "Win+Alt+S" and empty.maxItems == 6 and empty.ignoreProcesses == defaults.ignoreProcesses and empty.seedItems.len == 0
 doAssert parseConfig("""{"ignoreProcesses": []}""").ignoreProcesses.len == 0
 
 let odd = parseConfig("""{"maxItems": 99, "debounceMs": -1, "theme": "pink", "ignoreProcesses": ["FOO.exe"]}""")

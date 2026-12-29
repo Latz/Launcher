@@ -28,15 +28,16 @@ eigenen Hotkey in der `config.json` ein (LaunchOne und LaunchGrid auch in den Ei
 
 ## LaunchStack
 
-Noch ohne Download, bitte selbst bauen (siehe unten). `Alt + S` öffnet die zuletzt genutzten Programme als
+Noch ohne Download, bitte selbst bauen (siehe unten). `Win + Alt + S` öffnet die zuletzt genutzten Programme als
 Kartenstapel, das neueste liegt oben. Läuft das gewählte Programm schon, kommt sein Fenster nach vorn, sonst wird es
 gestartet. Der Stapel füllt sich von selbst: Jedes Programm, das lange genug im Vordergrund bleibt, wandert nach oben.
+Mehr dazu in der [README von LaunchStack](LaunchStack/README.md) (Englisch).
 
 | Taste | Wirkung |
 |---|---|
 | `1`–`9`, `0` | Eintrag 1 bis 10 sofort öffnen |
 | `↑` `↓`, Mausrad | Auswahl bewegen |
-| `Enter`, Linksklick | Eintrag öffnen; `Alt + S`, `Enter` springt zum vorherigen Programm |
+| `Enter`, Linksklick | Eintrag öffnen; `Win + Alt + S`, `Enter` springt zum vorherigen Programm |
 | `Umschalt + Enter`, Mittelklick | Neue Instanz starten |
 | `Entf`, `Backspace` | Eintrag aus dem Stapel entfernen |
 | `Esc`, Klick daneben | Schließen |
@@ -45,7 +46,7 @@ Die Einstellungen stehen in `%APPDATA%\LaunchStack\launchstack.json`. Das Tray-M
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
-| `hotkey` | `"Alt+S"` | Tastenkombination zum Öffnen und Schließen |
+| `hotkey` | `"Win+Alt+S"` | Tastenkombination zum Öffnen und Schließen |
 | `maxItems` | `6` | Größe des Stapels, 3 bis 10 |
 | `debounceMs` | `500` | So lange muss ein Programm im Vordergrund bleiben, bis es zählt |
 | `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
