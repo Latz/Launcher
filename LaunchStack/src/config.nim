@@ -1,10 +1,11 @@
 ## launchstack.json (settings) and history.json (the stack). Pure Nim (no Win32), tested in tests/tconfig.nim.
-import std/[json, os, strutils]
+import std/[json, os]
 import ../../core/config_util
 import stack
 
+export Theme
+
 type
-  Theme* = enum themeAuto = "auto", themeLight = "light", themeDark = "dark"
   Config* = object
     hotkey*: string
     maxItems*: int
@@ -43,30 +44,18 @@ proc parseConfig*(text: string): Config =
   result.hotkey = rootNode{"hotkey"}.getStr("Win+Alt+S")
   result.maxItems = clamp(rootNode{"maxItems"}.getInt(6), 3, 10)
   result.debounceMs = clamp(rootNode{"debounceMs"}.getInt(500), 0, 10_000)
-  let themeName = rootNode{"theme"}.getStr("auto")
-  try: result.theme = parseEnum[Theme](themeName)
-  except ValueError: result.warnings.add "theme \"" & themeName & "\" ist unbekannt (auto, light, dark)"
-  let ignoreNode = if rootNode.hasKey("ignoreProcesses"): rootNode["ignoreProcesses"]
-                   else: parseJson(DefaultJson)["ignoreProcesses"]
-  for processNode in ignoreNode.getElems: result.ignoreProcesses.add processNode.getStr.toLowerAscii
+  result.theme = parseTheme(rootNode, result.warnings)
+  result.ignoreProcesses = parseIgnoreList(rootNode, DefaultJson)
   result.seedItems = parseEntries(rootNode{"seedItems"})
   for seedItem in result.seedItems.mitems:
     seedItem.path = expandVars(seedItem.path)      # must equal the path observed later, otherwise it shows up twice
     seedItem.args = expandVars(seedItem.args)
     seedItem.workdir = expandVars(seedItem.workdir)
 
-proc configPath*(): string = appDataConfigPath("LaunchStack").parentDir / "launchstack.json"
+proc configPath*(): string = programConfigPath("LaunchStack")
 proc historyPath(): string = configPath().parentDir / "history.json"
 
-proc loadConfig*(): tuple[cfg: Config, error: string] =
-  ## Writes the defaults on first start; a broken file is left untouched (defaults + error text).
-  let path = configPath()
-  let loadResult = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
-  result.cfg = loadResult.cfg
-  case loadResult.err
-  of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
-  of leBroken: result.error = path & ": " & loadResult.msg & "\nStandardwerte werden verwendet."
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)
 
 proc loadHistory*(): seq[StackEntry] =
   ## A broken history is no reason to bother the user: start empty, keep a copy as history.json.broken.

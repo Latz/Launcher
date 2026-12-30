@@ -31,11 +31,11 @@ let testDir = getTempDir() / "launchflora-test"
 removeDir(testDir)
 putEnv("APPDATA", testDir)
 doAssert loadConfig().error == "" and fileExists(configPath())
-doAssert loadUsage().len == 0
-saveUsage(seed)
-doAssert loadUsage() == seed
+doAssert loadUsage(usagePath()).len == 0
+saveUsage(usagePath(), seed)
+doAssert loadUsage(usagePath()) == seed
 writeFile(usagePath(), "{broken")
-doAssert loadUsage().len == 0 and fileExists(usagePath() & ".broken")
+doAssert loadUsage(usagePath()).len == 0 and fileExists(usagePath() & ".broken")
 writeFile(configPath(), "{broken")
 doAssert loadConfig().error.len > 0 and readFile(configPath()) == "{broken"
 removeDir(testDir)

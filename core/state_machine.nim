@@ -1,5 +1,6 @@
 ## Zustandsmaschine des Overlays, Frame-Uhr und Timer-Hilfen. Timer laufen nur, solange etwas animiert.
 import winim/lean
+from dpi_window import setOverlayAlpha
 
 type
   OverlayState* = enum osHidden, osOpening, osActive, osClosing
@@ -63,6 +64,24 @@ proc finishClose*(o: var OverlayController) =
   if o.state == osClosing:
     o.state = osHidden
     o.stopTimer()
+
+proc isInteractive*(o: OverlayController): bool = o.state in {osOpening, osActive}
+
+proc fade*(o: var OverlayController, progress: var float, step: float): bool =
+  ## One animation frame: moves `progress` between 0 (hidden) and 1 (open) and applies it as opacity.
+  ## false = the overlay has just disappeared; there is nothing left to draw.
+  if o.state == osClosing:
+    progress = max(0.0, progress - step)
+    if progress == 0:
+      o.finishClose()
+      setOverlayAlpha(o.hwnd, 0)
+      ShowWindow(o.hwnd, SW_HIDE)
+      return false
+  else:
+    progress = min(1.0, progress + step)
+    if progress == 1: o.settleOpen()
+  setOverlayAlpha(o.hwnd, byte(progress * 255))
+  true
 
 proc trimWorkingSet*() =
   ## Arbeitsset im Ruhezustand zurückgeben (Shell-/Icon-DLLs blähen es sonst dauerhaft auf).

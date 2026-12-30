@@ -1,22 +1,11 @@
 ## LaunchRibbon: programs on a curved ribbon that swells below the cursor. The hotkey opens it at the mouse pointer, a click
 ## or key focuses or starts the program. At rest only RegisterHotKey and GetMessage (0 % CPU).
-import std/strutils
+from std/strutils import cmpIgnoreCase
 import winim/lean
 import config, ribbon, render
-import ../../core/[dpi_window, focus, launch_exec, spring, tray, hotkey_dialog, state_machine, theme, windows_apps]
-from ../../core/hooks import installHotkey, removeHotkey
-from ../../core/hotkey import parseHotkey, ok
-from ../../core/icon_cache import ResolvedTarget, resolveShortcutOrPath
-from ../../core/d2d_gfx import initCom
+import ../../core/[app_shell, dpi_window, focus, launch_exec, overlay_renderer, spring, state_machine, theme, windows_apps]
 
 const
-  WM_APP_TRAY = WM_APP + 1
-  WM_APP_FAIL = WM_APP + 2
-  MenuReload = 1
-  MenuOpenConfig = 2
-  MenuExit = 3
-  MenuHotkey = 4
-  HotkeyId = 1
   AnimationTimer = 1
   FadeSeconds = 0.1
   SpringSpeed = 65'f32               # the wave arrives within about 120 ms
@@ -26,10 +15,8 @@ var
   view: View
   hwnd: HWND
   monitor: MonitorMetrics
-  windowSize: tuple[width, height: int32]
   overlay: OverlayController
   clock: FrameClock
-  trayIcon: Tray
   mousePosition: POINT               # see onMouseMove
   wheelRest: int
   waveSpring = Spring1D(omega: SpringSpeed)      # DIPs
@@ -37,12 +24,9 @@ var
   programPaths: seq[string]          # what a running window of the app reports as its path
   staysOpen: bool                    # closeOnLaunch = false: the next loss of focus comes from our own launch
 
-proc warn(text: string) =
-  MessageBoxW(0, +$text, L"LaunchRibbon", MB_ICONWARNING or MB_SETFOREGROUND)
-
 # --- Overlay -----------------------------------------------------------------------
 
-proc redraw() = draw(hwnd, windowSize.width, windowSize.height, monitor.dpi, view)
+proc redraw() = draw(hwnd, monitor.dpi, view)
 
 proc settledRibbon(): Ribbon =
   ## Where everything will be once the springs rest. Hit tests use this, so a moving card cannot be missed.
@@ -55,11 +39,10 @@ proc place() =
   let workArea = monitor.workPx
   view.ribbon = Ribbon(appCount: view.apps.len, liftAmount: cfg.liftAmount, waveRadius: cfg.waveRadius)
   view.ribbon.visibleCount = fitVisibleCount(view.apps.len, cfg.maxVisibleItems, monitor.scaleToDip(float32(workArea.right - workArea.left)).float)
-  windowSize = (monitor.dipToPx(windowWidth(view.ribbon)), monitor.dipToPx(windowHeight(view.ribbon)))
-  let position = clampRectToWork(monitor.cursor.x - windowSize.width div 2, monitor.cursor.y - monitor.dipToPx(baseline(view.ribbon)),
-                                 windowSize.width, windowSize.height, workArea)
-  captureGlass(position.x, position.y, windowSize.width, windowSize.height)
-  SetWindowPos(hwnd, HWND_TOPMOST, position.x, position.y, windowSize.width, windowSize.height, SWP_NOACTIVATE)
+  let (width, height) = (monitor.dipToPx(windowWidth(view.ribbon)), monitor.dipToPx(windowHeight(view.ribbon)))
+  let position = clampRectToWork(monitor.cursor.x - width div 2, monitor.cursor.y - monitor.dipToPx(baseline(view.ribbon)), width, height, workArea)
+  captureGlass(position.x, position.y, width, height)
+  moveOverlay(hwnd, (position.x, position.y, width, height))
   # The card below the cursor is focused from the first frame on.
   let cursorX = monitor.scaleToDip(float32(monitor.cursor.x - position.x)).float
   view.focused = nearestNode(view.ribbon, cursorX)
@@ -83,7 +66,7 @@ proc markRunning() =
 
 proc open() =
   if overlay.state != osHidden: return
-  view.dark = if cfg.theme == themeAuto: systemDark() else: cfg.theme == themeDark
+  view.dark = cfg.theme.isDark
   view.solid = not transparencyEnabled()
   staysOpen = false
   wheelRest = 0
@@ -100,7 +83,7 @@ proc wakeTimer() =
   overlay.startTimer()
 
 proc close() =
-  if overlay.state in {osOpening, osActive}:
+  if overlay.isInteractive:
     wakeTimer()
     discard overlay.beginClose()
 
@@ -112,52 +95,29 @@ proc stepTo(spring: var Spring1D, seconds, positionTolerance: float32): bool =
 
 proc animate() =
   let seconds = clock.tick()
-  let fadeStep = seconds / FadeSeconds
   let waveRests = waveSpring.stepTo(seconds, 0.3)
   let scrollRests = scrollSpring.stepTo(seconds, 0.003)
   view.ribbon.waveX = waveSpring.pos
   view.ribbon.scroll = scrollSpring.pos
-  if overlay.state == osClosing:
-    view.ribbon.swell = max(0.0, view.ribbon.swell - fadeStep)
-    if view.ribbon.swell == 0:
-      overlay.finishClose()
-      setOverlayAlpha(hwnd, 0)
-      ShowWindow(hwnd, SW_HIDE)
-      releaseGlass()
-      trimWorkingSet()
-      return
-  else:
-    view.ribbon.swell = min(1.0, view.ribbon.swell + fadeStep)
-    if view.ribbon.swell == 1: overlay.settleOpen()
-    if overlay.state == osActive:
-      if waveRests and scrollRests: overlay.stopTimer() else: overlay.startTimer()
-  setOverlayAlpha(hwnd, byte(view.ribbon.swell * 255))
+  if not overlay.fade(view.ribbon.swell, seconds / FadeSeconds):
+    releaseGlass()
+    trimWorkingSet()
+    return
+  if overlay.state == osActive:
+    if waveRests and scrollRests: overlay.stopTimer() else: overlay.startTimer()
   redraw()
-
-proc isInteractive(): bool = overlay.state in {osOpening, osActive}
 
 # --- Actions -----------------------------------------------------------------------
 
 proc openConfig() =
   close()
-  if not shellRun(0, "open", configPath(), "", ""):      # no program registered for .json
-    discard shellRun(0, "open", "notepad.exe", "\"" & configPath() & "\"", "")
+  openConfigFile(configPath())
 
 proc openApp(appIndex: int, forceNew: bool) =
-  ## Brings the running program to the front; starts it if it is not running or `forceNew` is set.
   if appIndex notin 0 .. view.apps.high: return
   let app = view.apps[appIndex]
-  let programPath = programPaths[appIndex]
-  let runningWindow = if forceNew: 0
-                      else: findWindow(proc (window: HWND): bool = cmpIgnoreCase(appPathOf(window), programPath) == 0, hwnd)
   if cfg.closeOnLaunch: close() else: staysOpen = true
-  if runningWindow != 0:
-    discard activate(runningWindow)
-    return
-  let workingDirectory = if app.workdir.len > 0: app.workdir else: defaultWorkdir(app.path)
-  if not executeTargetAsync(hwnd, ResolvedTarget(path: app.path, args: app.args, workdir: workingDirectory), lvOpenNormal,
-                            WM_APP_FAIL, tag = appIndex, trimIfHidden = true):
-    trayIcon.balloon("LaunchRibbon", "Start fehlgeschlagen: " & app.path)
+  focusOrStart(app.path, app.args, app.workdir, forceNew, windowPath = programPaths[appIndex])
 
 proc moveFocus(step: int) =
   ## Keys and mouse wheel: the wave travels to the card, the band rolls if the card is not visible yet.
@@ -168,7 +128,7 @@ proc moveFocus(step: int) =
   wakeTimer()
 
 proc onKey(virtualKey: int, isRepeat: bool) =
-  if not isInteractive(): return
+  if not overlay.isInteractive: return
   if virtualKey == VK_LEFT: moveFocus(-1); return
   if virtualKey == VK_RIGHT: moveFocus(1); return
   if isRepeat: return                                # keys of the hotkey may still be held; they must not start anything
@@ -182,26 +142,18 @@ proc onKey(virtualKey: int, isRepeat: bool) =
       if app.shortcut == shortcut: openApp(appIndex, forceNew = shiftHeld); return
   else: discard
 
-proc toDip(position: LPARAM): tuple[x, y: float] =
-  (monitor.scaleToDip(GET_X_LPARAM(position).float32).float, monitor.scaleToDip(GET_Y_LPARAM(position).float32).float)
-
 proc onMouseMove(position: LPARAM) =
-  ## Windows also sends this when a window appears below a resting cursor; that must not change the focus.
-  var currentPosition: POINT
-  GetCursorPos(currentPosition.addr)
-  if not isInteractive() or view.apps.len == 0 or
-     (currentPosition.x == mousePosition.x and currentPosition.y == mousePosition.y): return
-  mousePosition = currentPosition
+  if not overlay.isInteractive or view.apps.len == 0 or not mouseMoved(mousePosition): return
   let settled = settledRibbon()
-  let x = toDip(position).x
+  let x = monitor.toDip(position).x
   view.focused = nearestNode(settled, x)
   let firstVisible = settled.scroll.int
   waveSpring.target = clamp(x, nodeX(settled, firstVisible), nodeX(settled, firstVisible + settled.visibleCount - 1)).float32
   wakeTimer()
 
 proc onClick(position: LPARAM, forceNew: bool) =
-  if not isInteractive(): return
-  let (x, y) = toDip(position)
+  if not overlay.isInteractive: return
+  let (x, y) = monitor.toDip(position)
   let appIndex = nodeAtPoint(settledRibbon(), x, y)
   if appIndex >= 0: openApp(appIndex, forceNew)
   elif not insideBand(settledRibbon(), x, y): close()  # transparent rim: looks like outside, so it acts like it
@@ -210,8 +162,7 @@ proc onClick(position: LPARAM, forceNew: bool) =
 
 proc applyConfig() =
   let (loaded, error) = loadConfig()
-  if error.len > 0: warn(error)
-  if loaded.warnings.len > 0: warn(configPath() & ":\n" & loaded.warnings.join("\n"))
+  reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
   view.apps = cfg.apps
   view.running = newSeq[bool](cfg.apps.len)
@@ -224,20 +175,7 @@ proc applyConfig() =
     programPaths.add resolveShortcutOrPath(appPath).path      # a window reports the exe, not the .lnk
     view.iconSources.add appPath
   loadIcons(view)
-  let parsedHotkey = parseHotkey(cfg.hotkey)
-  if not parsedHotkey.ok: warn("Ungültiger Hotkey \"" & cfg.hotkey & "\" in " & configPath())
-  elif not installHotkey(hwnd, HotkeyId, parsedHotkey):
-    warn("Hotkey " & cfg.hotkey & " ist bereits belegt.\nAnderen Hotkey in " & configPath() & " eintragen und über das Tray-Menü neu laden.")
-
-proc trayMenu() =
-  case showMenu(hwnd, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
-                       (0, ""), (MenuExit, "Beenden")])
-  of MenuHotkey:
-    if changeHotkey(hwnd, HotkeyId, "LaunchRibbon", configPath(), cfg.hotkey): applyConfig()
-  of MenuReload: applyConfig()
-  of MenuOpenConfig: openConfig()
-  of MenuExit: DestroyWindow(hwnd)
-  else: discard
+  discard applyHotkey(cfg.hotkey, configPath())
 
 proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRESULT {.stdcall.} =
   case msg
@@ -246,57 +184,37 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   of WM_KEYDOWN, WM_SYSKEYDOWN:                     # SYS: Alt from the hotkey is still held
     if msg == WM_SYSKEYDOWN and wParam == VK_F4: close()
     else: onKey(int wParam, isRepeat = (lParam and (1 shl 30)) != 0)
-  of WM_CHAR, WM_SYSCHAR: discard                   # no beep for Alt+digit
-  of WM_SYSCOMMAND:
-    if (wParam and 0xFFF0) == SC_KEYMENU: return 0  # otherwise releasing Alt opens the menu mode
-    return DefWindowProcW(windowHandle, msg, wParam, lParam)
   of WM_MOUSEMOVE: onMouseMove(lParam)
   of WM_MOUSEWHEEL:
     let notches = accumulateWheel(wheelRest, GET_WHEEL_DELTA_WPARAM(wParam).int)
-    if notches != 0 and isInteractive(): moveFocus(-notches)
+    if notches != 0 and overlay.isInteractive: moveFocus(-notches)
   of WM_LBUTTONUP: onClick(lParam, forceNew = (wParam and MK_SHIFT) != 0)
   of WM_MBUTTONUP: onClick(lParam, forceNew = true)
   of WM_TIMER: animate()
   of WM_ACTIVATE:
     if LOWORD(wParam) == WA_INACTIVE:               # click outside, Alt+Tab, or the program we just opened
       if staysOpen: staysOpen = false else: close()
-  of WM_ERASEBKGND: return 1
   of WM_PAINT:
     finishPaint(windowHandle)
     if overlay.state != osHidden: redraw()
-  of WM_APP_FAIL:
-    if int(lParam) <= view.apps.high:               # the configuration may have been reloaded meanwhile
-      trayIcon.balloon("LaunchRibbon", "Start fehlgeschlagen (Fehler " & $wParam & "): " & view.apps[int lParam].path)
   of WM_APP_TRAY:
-    if LOWORD(lParam) in [WORD WM_RBUTTONUP, WM_LBUTTONUP]: trayMenu()
+    if isTrayClick(lParam): showProgramMenu(configPath(), cfg.hotkey, applyConfig)
   of WM_DESTROY:
-    removeHotkey(windowHandle, HotkeyId)
-    trayIcon.remove()
-    closeRenderer()
-    PostQuitMessage(0)
-  else:
-    if not trayIcon.onTaskbarCreated(msg):
-      return DefWindowProcW(windowHandle, msg, wParam, lParam)
+    closeGraphics()
+    closeShell()
+  else: return defaultMessage(windowHandle, msg, wParam, lParam)
   0
 
 proc main() =
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchRibbon.SingleInstance"):
-    warn("LaunchRibbon läuft bereits (Tray-Icon).")
+    warnAlreadyRunning("LaunchRibbon")
     return
-  initCom()
   initRenderer()
-  hwnd = createOverlayWindow(GetModuleHandleW(nil), L"LaunchRibbon", wndProc)
-  doAssert hwnd != 0
-  enablePerPixelAlpha(hwnd)                         # curved band with smooth edges
+  hwnd = startShell("LaunchRibbon", wndProc)
   overlay = initController(hwnd, AnimationTimer)
-  trayIcon = initTray(hwnd, WM_APP_TRAY, "LaunchRibbon", appIcon())
-  trayIcon.add()
   applyConfig()
   trimWorkingSet()
-  var message: MSG
-  while GetMessageW(addr message, 0, 0, 0) > 0:
-    TranslateMessage(addr message)
-    DispatchMessageW(addr message)
+  runMessageLoop()
 
 main()

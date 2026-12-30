@@ -1,6 +1,7 @@
 ## What was used how often and when: score, direct keys and JSON of the usage data. Pure Nim (no Win32), deterministic,
 ## tested in LaunchPulse/tests/tpulse.nim.
 import std/[algorithm, json, math, os, strutils, unicode]
+from config_util import loadConfigFile, saveTextAtomic
 
 type
   UsageEntry* = object
@@ -23,6 +24,22 @@ proc sameApp*(firstPath, secondPath: string): bool =
   cmpIgnoreCase(firstPath, secondPath) == 0
 
 # --- Scoring -----------------------------------------------------------------------
+
+proc isIgnored*(exeName, title: string, ignoreProcesses: openArray[string]): bool =
+  ## `ignoreProcesses` holds lowercase file names. Windows without a title are never programs worth listing.
+  title.strip.len == 0 or exeName.len == 0 or strutils.toLowerAscii(exeName) in ignoreProcesses
+
+type UseTracker* = object
+  ## Decides whether a program that comes to the front counts as a new use.
+  lastCountedPath: string      # coming back to the same program is not a new use
+  launchedPath*: string        ## opened and counted by the launcher; its window coming to the front is not a second use
+
+proc isNewUse*(tracker: var UseTracker, path: string): bool =
+  # While a program starts, the previous one is in front again for a moment: the launched path has to wait until then.
+  let wasLaunched = sameApp(path, tracker.launchedPath)
+  result = not wasLaunched and not sameApp(path, tracker.lastCountedPath)
+  if wasLaunched: tracker.launchedPath = ""
+  tracker.lastCountedPath = path
 
 proc ageHours(lastUsedUnix, now: int64): float =
   max(0'i64, now - lastUsedUnix).float / 3600       # a clock that was set back must not blow up the score
@@ -129,3 +146,12 @@ proc parseUsage*(text: string): seq[UsageEntry] =
   let rootNode = parseJson(text)
   if rootNode.kind != JArray: raise newException(ValueError, "Liste erwartet")
   parseEntries(rootNode)
+
+proc loadUsage*(path: string): seq[UsageEntry] =
+  ## Broken usage data is no reason to bother the user: start empty, keep a copy as <path>.broken.
+  loadConfigFile(path, "[]", parseUsage, proc (): seq[UsageEntry] = @[], backupBroken = true).cfg
+
+proc saveUsage*(path: string, entries: seq[UsageEntry]) =
+  ## Losing one update (disk full, file locked) must not end the program; the next change writes again.
+  try: saveTextAtomic(path, toJsonText(entries))
+  except CatchableError: discard

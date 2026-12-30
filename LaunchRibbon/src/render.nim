@@ -2,7 +2,7 @@
 import std/unicode
 import winim/lean
 import config, ribbon
-import ../../core/[d2d_gfx, glass, icon_cache]
+import ../../core/overlay_renderer
 
 type
   Palette = object
@@ -26,92 +26,27 @@ const
   LightPalette = Palette(panel: 0xE4E8EE, card: 0xFFFFFF, border: 0x000000, text: 0x1B1F27, dim: 0x5B6472)
 
 var
-  factory: ptr ID2D1Factory
-  dwriteFactory: ptr IDWriteFactory
   nameFormat, badgeFormat, letterFormat, tooltipFormat, arrowFormat: ptr IDWriteTextFormat
-  renderTarget: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
   threadBrush: ptr ID2D1LinearGradientBrush
-  renderTargetSize: (int32, int32)
-  renderTargetDpi: float32
-  icons: IconCache
-  backdrop: tuple[pixels: seq[uint32], width, height: int]
-  backdropBitmap: ptr ID2D1Bitmap
-  backdropBrush: ptr ID2D1BitmapBrush
 
 proc initRenderer*() =
-  icons = initIconCache()
-  factory = createD2DFactory()
-  dwriteFactory = createDWriteFactory()
-  nameFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  badgeFormat = dwriteFactory.createTextFormat("Segoe UI", 11, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
-  letterFormat = dwriteFactory.createTextFormat("Segoe UI", 24, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  tooltipFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
-  arrowFormat = dwriteFactory.createTextFormat("Segoe UI", 20, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  for textFormat in [nameFormat, tooltipFormat]: dwriteFactory.trimWithEllipsis(textFormat)
-
-proc discardBackdropBrush() =
-  release backdropBrush
-  release backdropBitmap
-
-proc discardTarget() =
-  discardBackdropBrush()
-  icons.invalidateBitmaps()
-  release threadBrush
-  release brush
-  release renderTarget
+  initGraphics()
+  onDiscardTarget = proc () = release threadBrush
+  nameFormat = textFormat(12, 600, DWRITE_TEXT_ALIGNMENT_CENTER, ellipsis = true)
+  badgeFormat = textFormat(11, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
+  letterFormat = textFormat(24, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
+  tooltipFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_CENTER, ellipsis = true)
+  arrowFormat = textFormat(20, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
 
 proc loadIcons*(view: View) =
   ## Extracting an icon can take 100 ms and more; done with the configuration, the hotkey does not have to wait for it.
   discardTarget()                                # the gradient depends on the length of the band
   icons.clear()
-  for iconSource in view.iconSources: discard icons.pixels(iconSource)
-
-proc closeRenderer*() =
-  discardTarget()
-  icons.close()
-  for textFormat in [nameFormat.addr, badgeFormat.addr, letterFormat.addr, tooltipFormat.addr, arrowFormat.addr]: release textFormat[]
-  release dwriteFactory
-  release factory
-
-# --- Glass -------------------------------------------------------------------------
-
-proc captureGlass*(x, y, widthPx, heightPx: int32) =
-  ## Remember what is behind the window; it is drawn blurred below the band.
-  backdrop = captureBlurred(x, y, widthPx, heightPx)
-  discardBackdropBrush()
-
-proc releaseGlass*() =
-  ## The copy of the screen is of no use while the overlay is hidden.
-  backdrop.pixels = @[]
-  discardBackdropBrush()
-
-proc prepareGlass(view: View): bool =
-  ## false = no backdrop: transparency switched off in Windows, or capture failed. The band is then opaque.
-  if view.solid or backdrop.pixels.len == 0: return false
-  if backdropBrush == nil:
-    try:
-      backdropBitmap = renderTarget.createBitmap(backdrop.width, backdrop.height, backdrop.pixels[0].addr)
-      backdropBrush = renderTarget.createBitmapBrush(backdropBitmap)
-    except OSError: discard
-    if backdropBrush == nil: return false
-    backdropBrush.setScale(float32(windowWidth(view.ribbon) / backdrop.width.float), float32(windowHeight(view.ribbon) / backdrop.height.float))
-  true
+  for iconSource in view.iconSources: preloadIcon(iconSource)
 
 # --- Drawing -------------------------------------------------------------------------
 
-proc toColor(color: int, alpha = 1.0): D2D1_COLOR_F =
-  D2D1_COLOR_F(r: float32((color shr 16) and 0xFF) / 255, g: float32((color shr 8) and 0xFF) / 255, b: float32(color and 0xFF) / 255, a: alpha.float32)
-
-proc paint(color: int, alpha = 1.0) = brush.setColor(toColor(color, alpha))
-
 proc toD2D(point: CurvePoint): D2D1_POINT_2F = D2D1_POINT_2F(x: point.x.float32, y: point.y.float32)
-
-proc rect(left, top, right, bottom: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: left.float32, top: top.float32, right: right.float32, bottom: bottom.float32)
-
-proc rounded(left, top, right, bottom, radius: float): D2D1_ROUNDED_RECT =
-  D2D1_ROUNDED_RECT(rect: rect(left, top, right, bottom), radiusX: radius.float32, radiusY: radius.float32)
 
 proc createPath(start: CurvePoint, segments: seq[Bezier], closed: bool): ptr ID2D1PathGeometry =
   var d2dSegments: seq[D2D1_BEZIER_SEGMENT]
@@ -138,7 +73,7 @@ proc drawBand(view: View, palette: Palette) =
   defer: release band
   for layer in 1 .. 7:
     paint(0x000000, 0.04 * (1 - layer / 8)); renderTarget.drawGeometry(band, brush, float32(2 * layer))
-  let hasGlass = prepareGlass(view)
+  let hasGlass = not view.solid and prepareGlass(windowWidth(view.ribbon), windowHeight(view.ribbon))
   if hasGlass: renderTarget.fillGeometry(band, backdropBrush)
   paint(palette.panel, if hasGlass: 0.66 else: 1.0); renderTarget.fillGeometry(band, brush)
   paint(palette.border, 0.14); renderTarget.drawGeometry(band, brush, 1)
@@ -184,7 +119,7 @@ proc drawCard(view: View, palette: Palette, card: Card) =
     renderTarget.drawText($app.shortcut, badgeFormat, rect(HalfWidth - 20, -HalfHeight + 3, HalfWidth - 4, -HalfHeight + 19), brush)
   if view.running[card.appIndex]:
     paint(RunningColor, opacity)
-    renderTarget.fillEllipse(D2D1_ELLIPSE(point: toD2D((-HalfWidth + 11, -HalfHeight + 11)), radiusX: 3.5, radiusY: 3.5), brush)
+    renderTarget.fillEllipse(circle(-HalfWidth + 11, -HalfHeight + 11, 3.5), brush)
   renderTarget.setTransform(D2D1_MATRIX_3X2_F(m11: 1, m22: 1))
 
 proc tooltipText(view: View): string =
@@ -223,24 +158,16 @@ proc drawArrows(ribbon: Ribbon, palette: Palette) =
   if ribbon.scroll > 0.5: arrow("‹", bandLeft(ribbon) + 14)
   if ribbon.scroll + ribbon.visibleCount.float < ribbon.appCount.float - 0.5: arrow("›", bandRight(ribbon) - 14)
 
-proc draw*(hwnd: HWND, widthPx, heightPx, dpi: int32, view: View) =
-  let size = (widthPx, heightPx)
-  if renderTarget != nil and (size != renderTargetSize or dpi.float32 != renderTargetDpi): discardTarget()
-  if renderTarget == nil:
-    renderTarget = createHwndRenderTarget(factory, hwnd, widthPx, heightPx, dpi.float32, rkDefault, premultiplied = true)
-    brush = createSolidBrush(renderTarget)
+proc draw*(hwnd: HWND, dpi: int32, view: View) =
+  if beginFrame(hwnd, dpi):
     var stops: seq[D2D1_GRADIENT_STOP]
     for stopIndex, color in ThreadColors:
       stops.add D2D1_GRADIENT_STOP(position: float32(stopIndex / ThreadColors.high), color: toColor(color))
     threadBrush = renderTarget.createLinearGradientBrush(toD2D((bandLeft(view.ribbon), 0.0)), toD2D((bandRight(view.ribbon), 0.0)), stops)
-    (renderTargetSize, renderTargetDpi) = (size, dpi.float32)
   let palette = if view.dark: DarkPalette else: LightPalette
-  renderTarget.beginDraw()
-  renderTarget.setTransform(D2D1_MATRIX_3X2_F(m11: 1, m22: 1))
-  renderTarget.clear(D2D1_COLOR_F())                            # transparent outside the band
   drawBand(view, palette)
   drawThread(view.ribbon)
   drawArrows(view.ribbon, palette)
   for card in calcRibbonGeometry(view.ribbon): drawCard(view, palette, card)
   drawTooltip(view, palette)
-  if icons.onEndDraw(renderTarget.endDraw()): discardTarget()
+  endFrame()

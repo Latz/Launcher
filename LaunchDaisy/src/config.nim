@@ -1,7 +1,6 @@
 ## config.json: parsing, defaults, hotkey/colour parsing. Pure Nim (no Win32), tested in tests/tconfig.nim.
 import std/[json, os, strutils]
 import ../../core/config_util
-import ../../core/hotkey as hkcore
 
 type
   SlotCfg* = object
@@ -13,12 +12,6 @@ type
     animationSpeed*: float
     openAtCursor*: bool
     mouseTrigger*: int           ## 0 = off, 1 = XButton1, 2 = XButton2
-
-const
-  ModAlt* = 1'u32
-  ModControl* = 2'u32
-  ModShift* = 4'u32
-  ModWin* = 8'u32
 
 const DefaultJson* = """{
   "hotkey": "Alt+Space",
@@ -42,11 +35,6 @@ proc parseColor*(s: string, fallback = 0x4C8BF5): int =
   ## "#RRGGBB" or "RRGGBB" -> 0xRRGGBB
   let c = parseHexColor(s)
   if c < 0: fallback else: c
-
-proc parseHotkey*(s: string): tuple[mods, vk: uint32] =
-  ## "Ctrl+Alt+Space", "Win+F1", "Alt+X" ... ; (0, 0) if invalid (a modifier is required).
-  let h = hkcore.parseHotkey(s)
-  if h.ok: (h.mods, h.vk) else: (0'u32, 0'u32)
 
 proc parseMouseTrigger*(s: string): int =
   ## "XButton1" / "XButton2" (thumb buttons); anything else disables the mouse hook.
@@ -75,13 +63,4 @@ proc parseConfig*(text: string): Config =
 
 proc configPath*(): string = appDataConfigPath("LaunchDaisy")
 
-proc loadConfig*(): tuple[cfg: Config, error: string] =
-  ## Writes the default file on first start. A broken file is never overwritten:
-  ## the defaults are used and the error is returned for display.
-  let path = configPath()
-  let r = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
-  result.cfg = r.cfg
-  case r.err
-  of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & r.msg
-  of leBroken: result.error = path & ": " & r.msg & "\nStandardkonfiguration wird verwendet."
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)

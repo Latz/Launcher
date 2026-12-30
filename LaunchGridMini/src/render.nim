@@ -2,7 +2,7 @@
 import std/unicode
 import winim/lean
 import numpad
-import ../../core/[d2d_gfx, glass, icon_cache]
+import ../../core/overlay_renderer
 
 type
   Palette = object
@@ -24,87 +24,25 @@ const
   LightPalette = Palette(panel: 0xE4E8EE, tile: 0xFFFFFF, border: 0x000000, text: 0x1B1F27, dim: 0x5B6472, accent: 0x2B6C86)
 
 var
-  factory: ptr ID2D1Factory
-  dwriteFactory: ptr IDWriteFactory
   nameFormat, subtitleFormat, badgeFormat, letterFormat: ptr IDWriteTextFormat
-  renderTarget: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
-  renderTargetSize: (int32, int32)
-  renderTargetDpi: float32
-  icons: IconCache
-  backdrop: tuple[pixels: seq[uint32], width, height: int]
-  backdropBitmap: ptr ID2D1Bitmap
-  backdropBrush: ptr ID2D1BitmapBrush
 
 proc initRenderer*() =
-  icons = initIconCache()
-  factory = createD2DFactory()
-  dwriteFactory = createDWriteFactory()
-  nameFormat = dwriteFactory.createTextFormat("Segoe UI", 13, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  subtitleFormat = dwriteFactory.createTextFormat("Segoe UI", 11, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
-  badgeFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
-  letterFormat = dwriteFactory.createTextFormat("Segoe UI", 24, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  for textFormat in [nameFormat, subtitleFormat]: dwriteFactory.trimWithEllipsis(textFormat)
-
-proc discardBackdropBrush() =
-  release backdropBrush
-  release backdropBitmap
-
-proc discardTarget() =
-  discardBackdropBrush()
-  icons.invalidateBitmaps()
-  release brush
-  release renderTarget
+  initGraphics()
+  nameFormat = textFormat(13, 600, DWRITE_TEXT_ALIGNMENT_CENTER, ellipsis = true)
+  subtitleFormat = textFormat(11, 400, DWRITE_TEXT_ALIGNMENT_CENTER, ellipsis = true)
+  badgeFormat = textFormat(12, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
+  letterFormat = textFormat(24, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
 
 proc loadIcons*(view: View) =
   ## Extracting an icon can take 100 ms and more; done with the configuration, the hotkey does not have to wait for it.
   icons.clear()
   for iconSource in view.iconSources:
-    if iconSource.len > 0: discard icons.pixels(iconSource)
-
-proc closeRenderer*() =
-  discardTarget()
-  icons.close()
-  for textFormat in [nameFormat.addr, subtitleFormat.addr, badgeFormat.addr, letterFormat.addr]: release textFormat[]
-  release dwriteFactory
-  release factory
-
-# --- Glass -------------------------------------------------------------------------
-
-proc captureGlass*(x, y, widthPx, heightPx: int32) =
-  ## Remember what is behind the window; it is drawn blurred below the panel.
-  backdrop = captureBlurred(x, y, widthPx, heightPx)
-  discardBackdropBrush()
-
-proc releaseGlass*() =
-  ## The copy of the screen is of no use while the overlay is hidden.
-  backdrop.pixels = @[]
-  discardBackdropBrush()
-
-proc prepareGlass(view: View): bool =
-  ## false = no backdrop: transparency switched off in Windows, or capture failed. The panel is then opaque.
-  if view.solid or backdrop.pixels.len == 0: return false
-  if backdropBrush == nil:
-    try:
-      backdropBitmap = renderTarget.createBitmap(backdrop.width, backdrop.height, backdrop.pixels[0].addr)
-      backdropBrush = renderTarget.createBitmapBrush(backdropBitmap)
-    except OSError: discard
-    if backdropBrush == nil: return false
-    backdropBrush.setScale(float32(WindowWidth / backdrop.width.float), float32(WindowHeight / backdrop.height.float))
-  true
+    if iconSource.len > 0: preloadIcon(iconSource)
 
 # --- Drawing -------------------------------------------------------------------------
 
-proc paint(color: int, alpha = 1.0) =
-  brush.setColor(D2D1_COLOR_F(r: float32((color shr 16) and 0xFF) / 255, g: float32((color shr 8) and 0xFF) / 255,
-                              b: float32(color and 0xFF) / 255, a: alpha.float32))
-
-proc rect(left, top, right, bottom: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: left.float32, top: top.float32, right: right.float32, bottom: bottom.float32)
-
 proc rounded(box: Box, radius: float, grow = 0.0): D2D1_ROUNDED_RECT =
-  D2D1_ROUNDED_RECT(rect: rect(box.left - grow, box.top - grow, box.right + grow, box.bottom + grow),
-                    radiusX: float32(radius + grow), radiusY: float32(radius + grow))
+  rounded(box.left - grow, box.top - grow, box.right + grow, box.bottom + grow, radius + grow)
 
 proc drawBadge(palette: Palette, digit: int, right, top, opacity: float) =
   ## The key cap in the upper right corner of a tile.
@@ -130,7 +68,7 @@ proc drawTile(view: View, palette: Palette, digit: int) =
 
   if isRunning:
     paint(palette.accent)
-    renderTarget.fillEllipse(D2D1_ELLIPSE(point: D2D1_POINT_2F(x: float32(box.left + 14), y: float32(box.top + 14)), radiusX: 3.5, radiusY: 3.5), brush)
+    renderTarget.fillEllipse(circle(box.left + 14, box.top + 14, 3.5), brush)
 
   # Icon, name and subtitle are one block; without a subtitle it moves down a little to stay centred.
   let hasSubtitle = view.showSubtitles and slot.subtitle.len > 0
@@ -156,30 +94,23 @@ proc drawFooter(palette: Palette) =
   paint(palette.dim)
   renderTarget.drawText("Konfiguration öffnen", subtitleFormat, rect(footer.left, footer.top, footer.right, footer.bottom - 1), brush)
 
-proc draw*(hwnd: HWND, widthPx, heightPx, dpi: int32, view: View) =
+proc draw*(hwnd: HWND, dpi: int32, view: View) =
   ## `dpi` includes the shrinking on small screens, so everything here stays in unscaled DIPs.
-  let size = (widthPx, heightPx)
-  if renderTarget != nil and (size != renderTargetSize or dpi.float32 != renderTargetDpi): discardTarget()
-  if renderTarget == nil:
-    renderTarget = createHwndRenderTarget(factory, hwnd, widthPx, heightPx, dpi.float32, rkDefault, premultiplied = true)
-    brush = createSolidBrush(renderTarget)
-    (renderTargetSize, renderTargetDpi) = (size, dpi.float32)
   let palette = if view.dark: DarkPalette else: LightPalette
-  renderTarget.beginDraw()
+  beginFrame(hwnd, dpi)
   # Opening: the panel grows slightly from its centre.
   let zoom = 0.95 + 0.05 * view.progress
   renderTarget.setTransform(D2D1_MATRIX_3X2_F(m11: zoom.float32, m22: zoom.float32, dx: float32(WindowWidth / 2 * (1 - zoom)),
                                               dy: float32(WindowHeight / 2 * (1 - zoom))))
-  renderTarget.clear(D2D1_COLOR_F())                            # transparent outside the panel
 
   let panel = panelBox()
   for layer in 1 .. 7:
     paint(0x000000, 0.05 * (1 - layer / 8)); renderTarget.drawRoundedRect(rounded(panel, PanelRadius, grow = layer.float), brush, 2)
-  let hasGlass = prepareGlass(view)
+  let hasGlass = not view.solid and prepareGlass(WindowWidth, WindowHeight)
   if hasGlass: renderTarget.fillRoundedRect(rounded(panel, PanelRadius), backdropBrush)
   paint(palette.panel, if hasGlass: 0.78 else: 1.0); renderTarget.fillRoundedRect(rounded(panel, PanelRadius), brush)
   paint(palette.border, 0.12); renderTarget.drawRoundedRect(rounded(panel, PanelRadius), brush, 1)
 
   for digit in 1 .. 9: drawTile(view, palette, digit)
   drawFooter(palette)
-  if icons.onEndDraw(renderTarget.endDraw()): discardTarget()
+  endFrame()

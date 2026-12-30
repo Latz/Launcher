@@ -2,7 +2,7 @@
 import std/[math, sequtils, times, unicode]
 import winim/lean
 import flora, ornaments
-import ../../core/[d2d_gfx, glass, icon_cache]
+import ../../core/overlay_renderer
 
 const
   # Geometry in DIPs
@@ -44,26 +44,13 @@ const
                          dormant: 0x7D9A96, side: 0x239C80, prime: 0x2FA04A, recent: 0xD96A20, highlight: 0x0A3A28, washOpacity: 0.88)
 
 var
-  factory: ptr ID2D1Factory
-  dwriteFactory: ptr IDWriteFactory
   titleFormat, centredFormat, letterFormat, keyFormat, cardNameFormat, cardFormat: ptr IDWriteTextFormat
   nameFormat, detailFormat: array[2, ptr IDWriteTextFormat]    # [names right of a leaf, names left of a leaf]
-  renderTarget: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
-  renderTargetSize: (int32, int32)
-  renderTargetDpi: float32
-  icons: IconCache
-  backdrop: tuple[pixels: seq[uint32], width, height: int]
-  backdropBitmap: ptr ID2D1Bitmap
-  backdropBrush: ptr ID2D1BitmapBrush
 
 proc initRenderer*() =
-  icons = initIconCache()
-  factory = createD2DFactory()
-  dwriteFactory = createDWriteFactory()
+  initGraphics()
   proc textFormat(size: float32, weight, alignment: uint32): ptr IDWriteTextFormat =
-    result = dwriteFactory.createTextFormat("Segoe UI", size, weight, alignment)
-    dwriteFactory.trimWithEllipsis(result)
+    overlay_renderer.textFormat(size, weight, alignment, ellipsis = true)
   titleFormat = textFormat(32, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
   centredFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
   letterFormat = textFormat(20, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
@@ -73,28 +60,6 @@ proc initRenderer*() =
   for formatIndex, alignment in [DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_TEXT_ALIGNMENT_TRAILING]:
     nameFormat[formatIndex] = textFormat(14, 600, alignment)
     detailFormat[formatIndex] = textFormat(11, 400, alignment)
-
-proc discardBackdropBrush() =
-  release backdropBrush
-  release backdropBitmap
-
-proc discardTarget() =
-  discardBackdropBrush()
-  icons.invalidateBitmaps()
-  release brush
-  release renderTarget
-
-proc preloadIcon*(path: string) =
-  ## Extracting an icon can take 100 ms and more; done while recording, the hotkey does not have to wait for it.
-  discard icons.pixels(path)
-
-proc closeRenderer*() =
-  discardTarget()
-  icons.close()
-  for textFormat in [titleFormat.addr, centredFormat.addr, letterFormat.addr, keyFormat.addr, cardNameFormat.addr, cardFormat.addr,
-                     nameFormat[0].addr, nameFormat[1].addr, detailFormat[0].addr, detailFormat[1].addr]: release textFormat[]
-  release dwriteFactory
-  release factory
 
 # --- Geometry --------------------------------------------------------------------
 
@@ -109,10 +74,6 @@ proc leafAtPoint*(view: View, x, y: float): int =
 
 # --- Drawing ---------------------------------------------------------------------
 
-proc paint(color: int, alpha = 1.0) =
-  brush.setColor(D2D1_COLOR_F(r: float32((color shr 16) and 0xFF) / 255, g: float32((color shr 8) and 0xFF) / 255,
-                              b: float32(color and 0xFF) / 255, a: alpha.float32))
-
 proc blend(first, second: int, share: float): int =
   for shift in [16, 8, 0]:
     let (firstPart, secondPart) = (float((first shr shift) and 0xFF), float((second shr shift) and 0xFF))
@@ -124,12 +85,6 @@ proc toD2D(curve: Curve): D2D1_BEZIER_SEGMENT =
   D2D1_BEZIER_SEGMENT(point1: curve.control1.toD2D, point2: curve.control2.toD2D, point3: curve.finish.toD2D)
 
 proc straight(start, finish: TreePoint): Curve = Curve(start: start, control1: start, control2: finish, finish: finish)
-
-proc rect(left, top, right, bottom: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: left.float32, top: top.float32, right: right.float32, bottom: bottom.float32)
-
-proc circle(x, y, radius: float): D2D1_ELLIPSE =
-  D2D1_ELLIPSE(point: (x, y).TreePoint.toD2D, radiusX: radius.float32, radiusY: radius.float32)
 
 proc withPath(curves: openArray[Curve], closed: bool, action: proc (path: ptr ID2D1PathGeometry)) =
   var segments: seq[D2D1_BEZIER_SEGMENT]
@@ -145,36 +100,13 @@ proc fillPath(curves: openArray[Curve]) =
 proc strokePath(curves: openArray[Curve], closed: bool, width: float) =
   withPath(curves, closed, proc (path: ptr ID2D1PathGeometry) = renderTarget.drawGeometry(path, brush, width.float32))
 
-proc captureGlass*(x, y, widthPx, heightPx: int32) =
-  ## Remember what is behind the window; it is drawn blurred below the tree.
-  backdrop = captureBlurred(x, y, widthPx, heightPx, radius = 1)
-  discardBackdropBrush()
-
-proc releaseGlass*() =
-  ## The copy of the screen is of no use while the overlay is hidden.
-  backdrop.pixels = @[]
-  discardBackdropBrush()
-
-proc prepareGlass(view: View): bool =
-  ## false = no backdrop: transparency switched off in Windows, or capture failed. The background is then opaque.
-  if view.solid or backdrop.pixels.len == 0: return false
-  if backdropBrush == nil:
-    try:
-      backdropBitmap = renderTarget.createBitmap(backdrop.width, backdrop.height, backdrop.pixels[0].addr)
-      backdropBrush = renderTarget.createBitmapBrush(backdropBitmap)
-    except OSError: discard
-    if backdropBrush == nil: return false
-    backdropBrush.setScale(float32(view.width / backdrop.width.float), float32(view.height / backdrop.height.float))
-  true
-
 proc moved(curve: Curve, offset: TreePoint): Curve =
   proc add(point: TreePoint): TreePoint = (point.x + offset.x, point.y + offset.y)
   Curve(start: add(curve.start), control1: add(curve.control1), control2: add(curve.control2), finish: add(curve.finish))
 
 proc fillGradient(curves: openArray[Curve], start, finish: TreePoint, startColor, finishColor: int, startOpacity, finishOpacity: float) =
   proc stop(position: float32, color: int, opacity: float): D2D1_GRADIENT_STOP =
-    D2D1_GRADIENT_STOP(position: position, color: D2D1_COLOR_F(r: float32((color shr 16) and 0xFF) / 255,
-      g: float32((color shr 8) and 0xFF) / 255, b: float32(color and 0xFF) / 255, a: opacity.float32))
+    D2D1_GRADIENT_STOP(position: position, color: toColor(color, opacity))
   var gradient = renderTarget.createLinearGradientBrush(start.toD2D, finish.toD2D,
     [stop(0, startColor, startOpacity), stop(1, finishColor, finishOpacity)])
   withPath(curves, true, proc (path: ptr ID2D1PathGeometry) = renderTarget.fillGeometry(path, gradient))
@@ -187,9 +119,6 @@ proc drawTextShaded(text: string, format: ptr IDWriteTextFormat, box: D2D1_RECT_
     renderTarget.drawText(text, format, rect(box.left + offsetX, box.top + offsetY, box.right + offsetX, box.bottom + offsetY), brush, clip = true)
   paint(color, opacity)
   renderTarget.drawText(text, format, box, brush, clip = true)
-
-proc rounded(box: D2D1_RECT_F, corner: float): D2D1_ROUNDED_RECT =
-  D2D1_ROUNDED_RECT(rect: box, radiusX: corner.float32, radiusY: corner.float32)
 
 # --- Wood ------------------------------------------------------------------------
 
@@ -433,20 +362,14 @@ proc drawTitle(view: View, palette: Palette) =
   drawTextShaded("Wachstums- und Vitalitätsbaum · " & view.hotkey, centredFormat, rect(x - 200, top + 84, x + 200, top + 102), palette.dim, palette)
   drawPill($view.leaves.len & (if view.leaves.len == 1: " AKTIVER TRIEB" else: " AKTIVE TRIEBE"), x, top + 119, 64, 10.5, 10.5, palette)
 
-proc draw*(hwnd: HWND, widthPx, heightPx, dpi: int32, view: View) =
+proc draw*(hwnd: HWND, dpi: int32, view: View) =
   ## `dpi` includes the shrinking on small screens, so everything here stays in unscaled DIPs.
-  let size = (widthPx, heightPx)
-  if renderTarget != nil and (size != renderTargetSize or dpi.float32 != renderTargetDpi): discardTarget()
-  if renderTarget == nil:
-    renderTarget = createHwndRenderTarget(factory, hwnd, widthPx, heightPx, dpi.float32, rkDefault)
-    brush = createSolidBrush(renderTarget)
-    (renderTargetSize, renderTargetDpi) = (size, dpi.float32)
   let palette = if view.dark: DarkPalette else: LightPalette
   let now = getTime().toUnix
   let foot = view.trunkFoot
-  renderTarget.beginDraw()
+  beginFrame(hwnd, dpi, transparent = false)
   let everything = rounded(rect(0, 0, view.width + 1, view.height + 1), 0)
-  let hasGlass = prepareGlass(view)
+  let hasGlass = not view.solid and prepareGlass(view.width, view.height)
   if hasGlass: renderTarget.fillRoundedRect(everything, backdropBrush)
   paint(palette.wash, if hasGlass: palette.washOpacity else: 1.0)
   renderTarget.fillRoundedRect(everything, brush)
@@ -464,4 +387,4 @@ proc draw*(hwnd: HWND, widthPx, heightPx, dpi: int32, view: View) =
   else:
     drawTextShaded("Noch kahl: Programme wachsen hier, sobald du sie benutzt.", centredFormat,
                    rect(foot.x - 200, foot.y - 300, foot.x + 200, foot.y - 280), palette.text, palette)
-  if icons.onEndDraw(renderTarget.endDraw()): discardTarget()
+  endFrame()

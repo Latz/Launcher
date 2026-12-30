@@ -733,9 +733,7 @@ proc main() =
   if not hotkeyOk and paramCount() == 0:
     MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "LaunchGrid", MB_ICONWARNING)
   if paramCount() > 0 and paramStr(1) == "--show": showOverlay()  # Test/Debug
-  var m: MSG
-  while GetMessageW(addr m, 0, 0, 0) > 0:
-    if not handleMsg(m): (TranslateMessage(addr m); DispatchMessageW(addr m))
+  runMessageLoop(handleMsg)                    # Tab/Enter/Esc im Kachel-Dialog
   trayIcon.remove()
 
 main()

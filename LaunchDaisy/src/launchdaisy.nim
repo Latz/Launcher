@@ -1,21 +1,14 @@
 ## LaunchDaisy: Overlay, Hotkey, Zustandsmaschine, Feder, Direct2D-Ring, Klick-Aktionen,
 ## config.json, Icon-Cache, Tray-Menü, optionaler Maus-Trigger.
 import std/[math, algorithm, os, strutils, unicode]
-import winim/lean, winim/inc/shellapi
+import winim/lean
 import ringmath, config
-import ../../core/[spring, dpi_window, state_machine, launch_exec, d2d_gfx, icon_cache, tray, hooks, hotkey_dialog, glass]
-from ../../core/hotkey import Hotkey
+import ../../core/[app_shell, dpi_window, hooks, launch_exec, overlay_renderer, spring, state_machine]
 
 const
-  WM_APP_TRIGGER = WM_APP + 1
-  WM_APP_TRAY = WM_APP + 2
-  WM_APP_CLOSE = WM_APP + 3
-  MenuReload = 1
-  MenuOpenConfig = 2
-  MenuExit = 3
-  MenuHotkey = 4
+  WM_APP_TRIGGER = WM_APP + 3
+  WM_APP_CLOSE = WM_APP + 4
   WM_DPICHANGED = 0x02E0
-  HotkeyId = 1
   FadeIn = 0.11                  # s
   FadeOut = 0.13                 # s
   Omega = 20.0                   # spring eigenfrequency
@@ -34,12 +27,8 @@ const
 
 var
   cfg: Config
-  backdrop: seq[uint32]              # blurred screen behind the wheel (BGRA, opaque), backW x backW
-  backW: int
   winPos: POINT                     # window origin; capture pending while backPending
   backPending = false
-  backBmp: ptr ID2D1Bitmap
-  backBrush: ptr ID2D1BitmapBrush
   hwnd: HWND
   ctl: OverlayController
   spinning = false                   # Rad dreht (zusätzlich zu osOpening/osActive)
@@ -51,53 +40,15 @@ var
   hoverIdx = -1                      # slot under the mouse, -1 = none
   mouse: POINT                       # last cursor position, client pixels
   mouseIn = false
-  dpi: UINT = 96
+  monitor: MonitorMetrics
   sizePx: int32
-  factory: ptr ID2D1Factory
-  dwrite: ptr IDWriteFactory
   fmtLabel, fmtLetter: ptr IDWriteTextFormat
-  rt: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
   labels, letters: seq[string]       # slot label / its first character (shown when there is no icon)
-  icons: IconCache                   # pixels + ID2D1Bitmap cache (core/icon_cache)
   iconKeys: seq[string]              # resolved target per slot
-  trayIcon: Tray
   hookButton: int                    # XBUTTON1/2 swallowed by the hook, 0 = off
 
 
 # ---------------------------------------------------------------- rendering
-
-proc discardBackdrop() =
-  if backBrush != nil: backBrush.release(); backBrush = nil
-  if backBmp != nil: backBmp.release(); backBmp = nil
-
-proc discardTarget() =
-  discardBackdrop()
-  icons.invalidateBitmaps()
-  release brush
-  release rt
-
-proc ensureTarget() =
-  if rt == nil:
-    rt = createHwndRenderTarget(factory, hwnd, sizePx, sizePx, dpi.float32, rkDefault, premultiplied = true)
-    brush = createSolidBrush(rt)
-  else:
-    rt.setDpi(dpi.float32)
-    rt.resize(sizePx, sizePx)
-
-proc col(hex: int, a = 1.0): D2D1_COLOR_F =
-  D2D1_COLOR_F(r: float32((hex shr 16) and 0xFF) / 255, g: float32((hex shr 8) and 0xFF) / 255,
-               b: float32(hex and 0xFF) / 255, a: a.float32)
-
-proc ellipse(x, y, r: float): D2D1_ELLIPSE =
-  D2D1_ELLIPSE(point: D2D1_POINT_2F(x: x.float32, y: y.float32), radiusX: r.float32, radiusY: r.float32)
-
-proc rect(l, t, r, b: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: l.float32, top: t.float32, right: r.float32, bottom: b.float32)
-
-proc paint(color: int, opacity = 1.0) =
-  brush.setColor(col(color))
-  brush.setOpacity(opacity.float32)
 
 type Slot = tuple[x, y, r, w: float]
 
@@ -118,8 +69,8 @@ proc layout(): (seq[Slot], seq[int]) =
 
 proc slotAt(xPx, yPx: int): int =
   ## Slot under a client point (highest focus first, as drawn on top), else -1.
-  let x = xPx.float * 96 / dpi.float
-  let y = yPx.float * 96 / dpi.float
+  let x = monitor.scaleToDip(xPx.float32).float
+  let y = monitor.scaleToDip(yPx.float32).float
   let (s, order) = layout()
   for j in countdown(N() - 1, 0):
     let i = order[j]
@@ -127,58 +78,48 @@ proc slotAt(xPx, yPx: int): int =
   -1
 
 proc render() =
-  ensureTarget()
-  rt.beginDraw()
-  rt.setTransform(D2D1_MATRIX_3X2_F(m11: 1, m22: 1))
-  rt.clear(D2D1_COLOR_F())                     # fully transparent outside the disc
-  var e = ellipse(Half, Half, Half - 2)
-  if backBrush == nil and backdrop.len > 0:
-    try:
-      backBmp = rt.createBitmap(backW, backW, addr backdrop[0])
-      backBrush = rt.createBitmapBrush(backBmp)
-    except OSError: discard
-  if backBrush != nil:
-    let k = float32(2 * Half / backW.float)          # backdrop pixels -> DIPs
-    backBrush.setScale(k, k)
-    rt.fillEllipse(e, backBrush)
-    paint(TintColor, 0.80); rt.fillEllipse(e, brush)
-    paint(BgColor, 0.25); rt.fillEllipse(e, brush)
+  beginFrame(hwnd, monitor.dpi)                    # fully transparent outside the disc
+  var e = circle(Half, Half, Half - 2)
+  if prepareGlass(2 * Half, 2 * Half):
+    renderTarget.fillEllipse(e, backdropBrush)
+    paint(TintColor, 0.80); renderTarget.fillEllipse(e, brush)
+    paint(BgColor, 0.25); renderTarget.fillEllipse(e, brush)
   else:
-    paint(BgColor, 0.88); rt.fillEllipse(e, brush)
-  paint(RimColor, 0.10); rt.drawEllipse(e, brush, 1)   # light glass edge
-  e = ellipse(Half, Half, RingR)
-  paint(TrackColor); rt.drawEllipse(e, brush, 2)
+    paint(BgColor, 0.88); renderTarget.fillEllipse(e, brush)
+  paint(RimColor, 0.10); renderTarget.drawEllipse(e, brush, 1)   # light glass edge
+  e = circle(Half, Half, RingR)
+  paint(TrackColor); renderTarget.drawEllipse(e, brush, 2)
   # fixed focus marker at 12 o'clock
-  e = ellipse(Half, Half - RingR, SlotR * 1.2 + 5)
-  paint(AccentColor, 0.9); rt.drawEllipse(e, brush, 2.5)
+  e = circle(Half, Half - RingR, SlotR * 1.2 + 5)
+  paint(AccentColor, 0.9); renderTarget.drawEllipse(e, brush, 2.5)
 
   let (s, order) = layout()
   for i in order:
     let (x, y, r, w) = s[i]
-    let icon = icons.bitmap(rt, iconKeys[i])
+    let icon = icons.bitmap(renderTarget, iconKeys[i])
     let g = glow[i]
     if g > 0.01:                                   # hover glow: soft accent halo fading outwards
       for k in 1 .. 8:
         let f = 1 - k / 9
-        e = ellipse(x, y, r + 1.6 * k.float)
-        paint(AccentColor, g * 0.7 * f * f); rt.drawEllipse(e, brush, 2.4)
-    e = ellipse(x, y, r)
+        e = circle(x, y, r + 1.6 * k.float)
+        paint(AccentColor, g * 0.7 * f * f); renderTarget.drawEllipse(e, brush, 2.4)
+    e = circle(x, y, r)
     paint(cfg.slots[i].color, min(1.0, (if icon != nil: 0.35 else: 0.55) + 0.45 * w + 0.3 * g))
-    rt.fillEllipse(e, brush)
+    renderTarget.fillEllipse(e, brush)
     if max(w, g) > 0.01:
-      paint(AccentColor, max(w, g)); rt.drawEllipse(e, brush, 2)
+      paint(AccentColor, max(w, g)); renderTarget.drawEllipse(e, brush, 2)
     if icon != nil:
       let a = r * 0.68                         # half side of the icon square, stays inside the circle
-      rt.drawBitmap(icon, rect(x - a, y - a, x + a, y + a), float32(0.6 + 0.4 * w))
+      renderTarget.drawBitmap(icon, rect(x - a, y - a, x + a, y + a), float32(0.6 + 0.4 * w))
     else:
       paint(0xFFFFFF, 0.6 + 0.4 * w)
-      rt.drawText(letters[i], fmtLetter, rect(x - r, y - r, x + r, y + r), brush)
+      renderTarget.drawText(letters[i], fmtLetter, rect(x - r, y - r, x + r, y + r), brush)
 
   let f = order[^1]
   paint(0xFFFFFF, 0.95)
-  rt.drawText(labels[f], fmtLabel, rect(Half - RingR + SlotR, Half - 20, Half + RingR - SlotR, Half + 20), brush)
+  renderTarget.drawText(labels[f], fmtLabel, rect(Half - RingR + SlotR, Half - 20, Half + RingR - SlotR, Half + 20), brush)
 
-  if icons.onEndDraw(rt.endDraw()): discardTarget()
+  endFrame()
 
 # ---------------------------------------------------------------- state machine
 
@@ -218,18 +159,12 @@ proc close() =
   if not ctl.timerOn: discard clock.tick()
   discard ctl.beginClose()
 
-proc captureBackdrop(x, y: int32) =
-  ## Blurred screen behind the wheel; the already shown wheel is layered and therefore not part of it.
-  (backdrop, backW, _) = captureBlurred(x, y, sizePx, sizePx)
-  discardBackdrop()
-
 proc open() =
-  let m = queryMonitorForCursor()
-  dpi = m.dpi.UINT
-  sizePx = int32(round(2 * Half * dpi.float / 96))
+  monitor = queryMonitorForCursor()
+  sizePx = monitor.dipToPx(2 * Half)
   # centred on the cursor (cursor untouched) or on the work area, clamped to the work area
-  let wa = m.workPx
-  let c = if cfg.openAtCursor: m.cursor
+  let wa = monitor.workPx
+  let c = if cfg.openAtCursor: monitor.cursor
           else: POINT(x: (wa.left + wa.right) div 2, y: (wa.top + wa.bottom) div 2)
   let (x, y) = (let p = clampRectToWork(c.x - sizePx div 2, c.y - sizePx div 2, sizePx, sizePx, wa); (p.x, p.y))
   alpha = 0
@@ -237,8 +172,7 @@ proc open() =
   # capture later (first tick): the screen readback costs ~20 ms and would delay the opening
   winPos = POINT(x: x, y: y)
   backPending = true
-  backdrop.setLen(0)
-  discardBackdrop()
+  releaseGlass()
   # round region slightly larger than the disc: outside stays click-through, anti-aliased edge intact
   SetWindowRgn(hwnd, CreateEllipticRgn(0, 0, sizePx + 1, sizePx + 1), FALSE)
   SetWindowPos(hwnd, HWND_TOPMOST, x, y, sizePx, sizePx, SWP_SHOWWINDOW)
@@ -252,7 +186,7 @@ proc open() =
 proc hitSlot(xPx, yPx: int): int =
   ## Slot under the click; else the dialled slot if inside the disc; else -1.
   result = slotAt(xPx, yPx)
-  if result < 0 and hypot(xPx.float * 96 / dpi.float - Half, yPx.float * 96 / dpi.float - Half) <= Half:
+  if result < 0 and hypot(monitor.scaleToDip(xPx.float32).float - Half, monitor.scaleToDip(yPx.float32).float - Half) <= Half:
     result = kTarget
 
 proc updateHover(): bool =
@@ -267,9 +201,6 @@ proc stepGlow(dt: float): bool =
     let t = if i == hoverIdx: 1.0 else: 0.0
     glow[i] = if t > glow[i]: min(t, glow[i] + dt / GlowTime) else: max(t, glow[i] - dt / GlowTime)
     if glow[i] != t: result = true
-
-proc warn(text: string) =
-  MessageBoxW(0, +$text, L"LaunchDaisy", MB_ICONWARNING or MB_SETFOREGROUND)
 
 proc runSlot(i: int, verb: LaunchVerb) =
   let s = cfg.slots[i]
@@ -294,8 +225,8 @@ proc onClick(msg: UINT, lp: LPARAM) =
 
 proc applyConfig() =
   ## Startup and "Konfiguration neu laden": slots, icons, hotkey, mouse hook.
-  let (loaded, err) = loadConfig()
-  if err.len > 0: warn(err)
+  let (loaded, error) = loadConfig()
+  reportConfigProblems(configPath(), error, [])
   cfg = loaded
   discardTarget()
   icons.clear()
@@ -316,32 +247,13 @@ proc applyConfig() =
   kTarget = min(kTarget, N() - 1)
   pVis = kTarget.float
 
-  removeHotkey(hwnd, HotkeyId)
-  let hk = parseHotkey(cfg.hotkey)
-  if hk.vk == 0:
-    warn("Ungültiger Hotkey \"" & cfg.hotkey & "\" in " & configPath())
-  elif not installHotkey(hwnd, HotkeyId, Hotkey(mods: hk.mods, vk: hk.vk)):   # mit Tastatur-Fallback
-    warn("Hotkey " & cfg.hotkey & " ist bereits belegt (z. B. von PowerToys Run).\n" &
-         "Anderen Hotkey in " & configPath() & " eintragen und über das Tray-Menü neu laden.")
-
+  discard applyHotkey(cfg.hotkey, configPath())
   hookButton = cfg.mouseTrigger
   updateHook()
 
-proc trayMenu() =
-  case showMenu(hwnd, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
-                       (0, ""), (MenuExit, "Beenden")])
-  of MenuHotkey:
-    if changeHotkey(hwnd, HotkeyId, "LaunchDaisy", configPath(), cfg.hotkey):
-      if ctl.state != osHidden: hide()
-      applyConfig()
-  of MenuReload:
-    if ctl.state != osHidden: hide()
-    applyConfig()
-  of MenuOpenConfig:
-    if ShellExecuteW(0, L"open", +$configPath(), nil, nil, SW_SHOWNORMAL) <= 32:   # no .json handler
-      ShellExecuteW(0, L"open", L"notepad.exe", +$("\"" & configPath() & "\""), nil, SW_SHOWNORMAL)
-  of MenuExit: DestroyWindow(hwnd)
-  else: discard
+proc reload() =
+  if ctl.state != osHidden: hide()
+  applyConfig()
 
 proc trigger() =
   case ctl.state
@@ -353,7 +265,7 @@ proc tick() =
   let dt = clock.tick().float
   if backPending:
     backPending = false
-    captureBackdrop(winPos.x, winPos.y)
+    captureGlass(winPos.x, winPos.y, sizePx, sizePx)
   if ctl.state == osClosing:
     alpha = max(0.0, alpha - dt / FadeOut)
     if alpha <= 0: hide(); return
@@ -410,19 +322,16 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     if LOWORD(wp) == WA_INACTIVE: close()
   of WM_KILLFOCUS: close()
   of WM_DPICHANGED: discard        # size/position are set explicitly in open()
-  of WM_ERASEBKGND: return 1
   of WM_PAINT:
     finishPaint(h)
     if ctl.state != osHidden: render()
   of WM_APP_TRAY:
-    if LOWORD(lp) in [WORD WM_RBUTTONUP, WM_LBUTTONUP]: trayMenu()
+    if isTrayClick(lp): showProgramMenu(configPath(), cfg.hotkey, reload)
   of WM_DESTROY:
-    trayIcon.remove()
     clearMouseHook()
-    PostQuitMessage(0)
-  else:
-    if not trayIcon.onTaskbarCreated(msg):   # explorer restarted: icon re-added
-      return DefWindowProcW(h, msg, wp, lp)
+    closeGraphics()
+    closeShell()
+  else: return defaultMessage(h, msg, wp, lp)
   0
 
 proc main() =
@@ -430,28 +339,15 @@ proc main() =
   clock = initClock()
   # single instance: a second start would only fail on the hotkey
   if not acquireSingleInstance("LaunchDaisy.SingleInstance"):
-    warn("LaunchDaisy läuft bereits (Tray-Icon).")
+    warnAlreadyRunning("LaunchDaisy")
     return
-  initCom()
-  icons = initIconCache()
-  factory = createD2DFactory()
-  dwrite = createDWriteFactory()
-  fmtLabel = dwrite.createTextFormat("Segoe UI", 15, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  fmtLetter = dwrite.createTextFormat("Segoe UI", 20, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-
-  let inst = GetModuleHandleW(nil)
-  hwnd = createOverlayWindow(inst, L"LaunchDaisy", wndProc)
+  initGraphics()
+  fmtLabel = textFormat(15, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
+  fmtLetter = textFormat(20, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
+  hwnd = startShell("LaunchDaisy", wndProc)
   ctl = initController(hwnd, 1, USER_TIMER_MINIMUM)
-  doAssert hwnd != 0
-  enablePerPixelAlpha(hwnd)                        # per-pixel alpha of the render target (soft edges)
-  # IDI_APP_ICON (assets/app.rc) at small-icon size: picks the 16/24 px tray frames
-  trayIcon = initTray(hwnd, WM_APP_TRAY, "LaunchDaisy", appIcon())
-  trayIcon.add()
   applyConfig()
   trimWorkingSet()
-  var m: MSG
-  while GetMessageW(addr m, 0, 0, 0) > 0:
-    TranslateMessage(addr m)
-    DispatchMessageW(addr m)
+  runMessageLoop()
 
 main()

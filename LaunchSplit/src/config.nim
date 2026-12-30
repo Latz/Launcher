@@ -73,12 +73,4 @@ proc parseConfig*(text: string): Config =
 
 proc configPath*(): string = appDataConfigPath("LaunchSplit")
 
-proc loadConfig*(): tuple[cfg: Config, error: string] =
-  ## Writes the default file on first start; a broken file is left untouched (defaults + error text).
-  let path = configPath()
-  let loadResult = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
-  result.cfg = loadResult.cfg
-  case loadResult.err
-  of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
-  of leBroken: result.error = path & ": " & loadResult.msg & "\nStandardkonfiguration wird verwendet."
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)

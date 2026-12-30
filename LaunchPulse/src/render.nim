@@ -2,7 +2,7 @@
 import std/[math, sequtils, strutils, times, unicode]
 import winim/lean
 import pulse
-import ../../core/[d2d_gfx, glass, icon_cache]
+import ../../core/overlay_renderer
 
 const
   # Geometry in DIPs
@@ -35,50 +35,16 @@ const
   ZoneOpacity: array[pulse.Zone, float] = [1.0, 0.95, 0.70]
 
 var
-  factory: ptr ID2D1Factory
-  dwriteFactory: ptr IDWriteFactory
   nameFormat, detailFormat, bubbleFormat, letterFormat, keyFormat, zoneFormat: ptr IDWriteTextFormat
-  renderTarget: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
-  renderTargetSize: (int32, int32)
-  renderTargetDpi: float32
-  icons: IconCache
-  backdrop: tuple[pixels: seq[uint32], width, height: int]
-  backdropBitmap: ptr ID2D1Bitmap
-  backdropBrush: ptr ID2D1BitmapBrush
 
 proc initRenderer*() =
-  icons = initIconCache()
-  factory = createD2DFactory()
-  dwriteFactory = createDWriteFactory()
-  nameFormat = dwriteFactory.createTextFormat("Segoe UI", 15, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  detailFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
-  bubbleFormat = dwriteFactory.createTextFormat("Segoe UI", 11, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
-  letterFormat = dwriteFactory.createTextFormat("Segoe UI", 20, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  keyFormat = dwriteFactory.createTextFormat("Segoe UI", 11, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
-  zoneFormat = dwriteFactory.createTextFormat("Segoe UI", 9, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-
-proc discardBackdropBrush() =
-  release backdropBrush
-  release backdropBitmap
-
-proc discardTarget() =
-  discardBackdropBrush()
-  icons.invalidateBitmaps()
-  release brush
-  release renderTarget
-
-proc preloadIcon*(path: string) =
-  ## Extracting an icon can take 100 ms and more; done while recording, the hotkey does not have to wait for it.
-  discard icons.pixels(path)
-
-proc closeRenderer*() =
-  discardTarget()
-  icons.close()
-  for textFormat in [nameFormat.addr, detailFormat.addr, bubbleFormat.addr, letterFormat.addr, keyFormat.addr, zoneFormat.addr]:
-    release textFormat[]
-  release dwriteFactory
-  release factory
+  initGraphics()
+  nameFormat = textFormat(15, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
+  detailFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
+  bubbleFormat = textFormat(11, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
+  letterFormat = textFormat(20, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
+  keyFormat = textFormat(11, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
+  zoneFormat = textFormat(9, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
 
 # --- Geometry --------------------------------------------------------------------
 
@@ -97,38 +63,6 @@ proc insidePanel*(view: View, x, y: float): bool =
     (abs(x - view.centre.x) <= CardWidth / 2 and y >= cardTop and y <= cardTop + CardHeight)
 
 # --- Drawing ---------------------------------------------------------------------
-
-proc paint(color: int, alpha = 1.0) =
-  brush.setColor(D2D1_COLOR_F(r: float32((color shr 16) and 0xFF) / 255, g: float32((color shr 8) and 0xFF) / 255,
-                              b: float32(color and 0xFF) / 255, a: alpha.float32))
-
-proc circle(x, y, radius: float): D2D1_ELLIPSE =
-  D2D1_ELLIPSE(point: D2D1_POINT_2F(x: x.float32, y: y.float32), radiusX: radius.float32, radiusY: radius.float32)
-
-proc rect(left, top, right, bottom: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: left.float32, top: top.float32, right: right.float32, bottom: bottom.float32)
-
-proc captureGlass*(x, y, widthPx, heightPx: int32) =
-  ## Remember what is behind the window; it is drawn blurred below the panel.
-  backdrop = captureBlurred(x, y, widthPx, heightPx)
-  discardBackdropBrush()
-
-proc releaseGlass*() =
-  ## The copy of the screen is of no use while the overlay is hidden.
-  backdrop.pixels = @[]
-  discardBackdropBrush()
-
-proc prepareGlass(view: View): bool =
-  ## false = no backdrop: transparency switched off in Windows, or capture failed. The panel is then opaque.
-  if view.solid or backdrop.pixels.len == 0: return false
-  if backdropBrush == nil:
-    try:
-      backdropBitmap = renderTarget.createBitmap(backdrop.width, backdrop.height, backdrop.pixels[0].addr)
-      backdropBrush = renderTarget.createBitmapBrush(backdropBitmap)
-    except OSError: discard
-    if backdropBrush == nil: return false
-    backdropBrush.setScale(float32(windowWidth(view) / backdrop.width.float), float32(windowHeight(view) / backdrop.height.float))
-  true
 
 proc drawGlow(x, y, radius, strength: float, palette: Palette) =
   ## Accent halo that fades outwards.
@@ -214,31 +148,23 @@ proc labelSpot(view: View, distance: float): tuple[x, y: float] =
     if view.bubbles.allIt(hypot(it.x - spot.x, it.y - spot.y) > it.radius + 22): return spot
   (0.0, -distance)
 
-proc draw*(hwnd: HWND, widthPx, heightPx, dpi: int32, view: View) =
+proc draw*(hwnd: HWND, dpi: int32, view: View) =
   ## `dpi` includes the shrinking on small screens, so everything here stays in unscaled DIPs.
-  let size = (widthPx, heightPx)
-  if renderTarget != nil and (size != renderTargetSize or dpi.float32 != renderTargetDpi): discardTarget()
-  if renderTarget == nil:
-    renderTarget = createHwndRenderTarget(factory, hwnd, widthPx, heightPx, dpi.float32, rkDefault, premultiplied = true)
-    brush = createSolidBrush(renderTarget)
-    (renderTargetSize, renderTargetDpi) = (size, dpi.float32)
   let palette = if view.dark: DarkPalette else: LightPalette
   let (centreX, centreY) = view.centre
   let radius = panelRadius(view)
-  renderTarget.beginDraw()
+  beginFrame(hwnd, dpi)
   # Opening: everything grows from the centre of the disc.
   let zoom = 0.94 + 0.06 * view.progress
   renderTarget.setTransform(D2D1_MATRIX_3X2_F(m11: zoom.float32, m22: zoom.float32, dx: float32(centreX * (1 - zoom)),
                                               dy: float32(centreY * (1 - zoom))))
-  renderTarget.clear(D2D1_COLOR_F())                            # transparent outside the disc and the card
 
   let disc = circle(centreX, centreY, radius)
   let cardTop = centreY + radius + CardGap
-  let card = D2D1_ROUNDED_RECT(rect: rect(centreX - CardWidth / 2, cardTop, centreX + CardWidth / 2, cardTop + CardHeight),
-                               radiusX: 14, radiusY: 14)
+  let card = rounded(centreX - CardWidth / 2, cardTop, centreX + CardWidth / 2, cardTop + CardHeight, 14)
   for layer in 1 .. 6:
     paint(0x000000, 0.05 * (1 - layer / 7)); renderTarget.drawEllipse(circle(centreX, centreY, radius + layer.float), brush, 2)
-  let hasGlass = prepareGlass(view)
+  let hasGlass = not view.solid and prepareGlass(windowWidth(view), windowHeight(view))
   if hasGlass:
     renderTarget.fillEllipse(disc, backdropBrush)
     renderTarget.fillRoundedRect(card, backdropBrush)
@@ -263,4 +189,4 @@ proc draw*(hwnd: HWND, widthPx, heightPx, dpi: int32, view: View) =
 
   for bubbleIndex in 0 ..< view.bubbles.len: drawBubble(view, palette, bubbleIndex)
   drawCard(view, palette, cardTop)
-  if icons.onEndDraw(renderTarget.endDraw()): discardTarget()
+  endFrame()

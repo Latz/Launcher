@@ -3,8 +3,9 @@ import std/[json, os, strutils]
 import ../../core/config_util
 import numpad
 
+export Theme
+
 type
-  Theme* = enum themeAuto = "auto", themeLight = "light", themeDark = "dark"
   Config* = object
     hotkey*: string
     theme*: Theme
@@ -58,21 +59,11 @@ proc parseConfig*(text: string): Config =
   let rootNode = parseJson(text)
   if rootNode.kind != JObject: raise newException(ValueError, "Objekt erwartet")
   result.hotkey = rootNode{"hotkey"}.getStr("Alt+N")
-  let themeName = rootNode{"theme"}.getStr("auto")
-  try: result.theme = parseEnum[Theme](themeName)
-  except ValueError: result.warnings.add "theme \"" & themeName & "\" ist unbekannt (auto, light, dark)"
+  result.theme = parseTheme(rootNode, result.warnings)
   result.showSubtitles = rootNode{"showSubtitles"}.getBool(true)
   result.closeOnLaunch = rootNode{"closeOnLaunch"}.getBool(true)
   result.slots = parseSlots(rootNode{"slots"}, result.warnings)
 
-proc configPath*(): string = appDataConfigPath("LaunchGridMini").parentDir / "launchgridmini.json"
+proc configPath*(): string = programConfigPath("LaunchGridMini")
 
-proc loadConfig*(): tuple[cfg: Config, error: string] =
-  ## Writes the defaults on first start; a broken file is left untouched (defaults + error text).
-  let path = configPath()
-  let loadResult = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
-  result.cfg = loadResult.cfg
-  case loadResult.err
-  of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
-  of leBroken: result.error = path & ": " & loadResult.msg & "\nStandardwerte werden verwendet."
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)

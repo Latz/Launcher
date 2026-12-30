@@ -51,14 +51,6 @@ proc parseConfig*(text: string): Config =
                           args: expandVars(itemNode{"args"}.getStr), workdir: expandVars(itemNode{"workdir"}.getStr), hint: hint)
   if result.items.len == 0: raise newException(ValueError, "keine gültigen Einträge in \"items\"")
 
-proc configPath*(): string = appDataConfigPath("LaunchHint").parentDir / "launchhint.json"
+proc configPath*(): string = programConfigPath("LaunchHint")
 
-proc loadConfig*(): tuple[cfg: Config, error: string] =
-  ## Writes the sample file on first start; a broken file is left untouched (defaults + error text).
-  let path = configPath()
-  let loadResult = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
-  result.cfg = loadResult.cfg
-  case loadResult.err
-  of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
-  of leBroken: result.error = path & ": " & loadResult.msg & "\nBeispielkonfiguration wird verwendet."
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)

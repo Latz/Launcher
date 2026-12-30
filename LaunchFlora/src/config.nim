@@ -1,10 +1,11 @@
 ## launchflora.json (settings) and usage.json (what was used how often). Pure Nim (no Win32), tested in tests/tconfig.nim.
-import std/[json, os, strutils]
+import std/[json, os]
 import ../../core/config_util
 import flora
 
+export Theme
+
 type
-  Theme* = enum themeAuto = "auto", themeLight = "light", themeDark = "dark"
   Config* = object
     hotkey*: string
     maxSprouts*: int
@@ -59,36 +60,15 @@ proc parseConfig*(text: string): Config =
   result.halfLifeHours = clamp(rootNode{"halfLifeHours"}.getFloat(168), 1.0, 87_600.0)     # up to ten years
   result.passiveTracking = rootNode{"passiveTracking"}.getBool(true)
   result.debounceMs = clamp(rootNode{"debounceMs"}.getInt(800), 0, 10_000)
-  let themeName = rootNode{"theme"}.getStr("auto")
-  try: result.theme = parseEnum[Theme](themeName)
-  except ValueError: result.warnings.add "theme \"" & themeName & "\" ist unbekannt (auto, light, dark)"
-  let ignoreNode = if rootNode.hasKey("ignoreProcesses"): rootNode["ignoreProcesses"]
-                   else: parseJson(DefaultJson)["ignoreProcesses"]
-  for processNode in ignoreNode.getElems: result.ignoreProcesses.add processNode.getStr.toLowerAscii
+  result.theme = parseTheme(rootNode, result.warnings)
+  result.ignoreProcesses = parseIgnoreList(rootNode, DefaultJson)
   result.seedItems = parseEntries(rootNode{"seedItems"})
   for seedItem in result.seedItems.mitems:
     seedItem.path = expandVars(seedItem.path)      # must equal the path observed later, otherwise it shows up twice
     seedItem.args = expandVars(seedItem.args)
     seedItem.workdir = expandVars(seedItem.workdir)
 
-proc configPath*(): string = appDataConfigPath("LaunchFlora").parentDir / "launchflora.json"
+proc configPath*(): string = programConfigPath("LaunchFlora")
 proc usagePath*(): string = configPath().parentDir / "usage.json"
 
-proc loadConfig*(): tuple[cfg: Config, error: string] =
-  ## Writes the defaults on first start; a broken file is left untouched (defaults + error text).
-  let path = configPath()
-  let loadResult = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
-  result.cfg = loadResult.cfg
-  case loadResult.err
-  of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
-  of leBroken: result.error = path & ": " & loadResult.msg & "\nStandardwerte werden verwendet."
-
-proc loadUsage*(): seq[UsageEntry] =
-  ## Broken usage data is no reason to bother the user: start empty, keep a copy as usage.json.broken.
-  loadConfigFile(usagePath(), "[]", parseUsage, proc (): seq[UsageEntry] = @[], backupBroken = true).cfg
-
-proc saveUsage*(entries: seq[UsageEntry]) =
-  ## Losing one update (disk full, file locked) must not end the program; the next change writes again.
-  try: saveTextAtomic(usagePath(), toJsonText(entries))
-  except CatchableError: discard
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)

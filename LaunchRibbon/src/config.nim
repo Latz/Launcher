@@ -2,8 +2,9 @@
 import std/[json, os, strutils]
 import ../../core/config_util
 
+export Theme
+
 type
-  Theme* = enum themeAuto = "auto", themeLight = "light", themeDark = "dark"
   App* = object
     name*, path*, args*, workdir*: string
     shortcut*: char                  ## '0'..'9', 'A'..'Z'; '\0' = none left
@@ -80,23 +81,13 @@ proc parseConfig*(text: string): Config =
   let rootNode = parseJson(text)
   if rootNode.kind != JObject: raise newException(ValueError, "Objekt erwartet")
   result.hotkey = rootNode{"hotkey"}.getStr("Alt+R")
-  let themeName = rootNode{"theme"}.getStr("auto")
-  try: result.theme = parseEnum[Theme](themeName)
-  except ValueError: result.warnings.add "theme \"" & themeName & "\" ist unbekannt (auto, light, dark)"
+  result.theme = parseTheme(rootNode, result.warnings)
   result.maxVisibleItems = clamp(rootNode{"maxVisibleItems"}.getInt(10), 3, 20)
   result.liftAmount = clamp(rootNode{"liftAmount"}.getFloat(25), 0.0, 60.0)
   result.waveRadius = clamp(rootNode{"waveRadius"}.getFloat(120), 40.0, 400.0)
   result.closeOnLaunch = rootNode{"closeOnLaunch"}.getBool(true)
   result.apps = parseApps(rootNode{"apps"}, result.warnings)
 
-proc configPath*(): string = appDataConfigPath("LaunchRibbon").parentDir / "launchribbon.json"
+proc configPath*(): string = programConfigPath("LaunchRibbon")
 
-proc loadConfig*(): tuple[cfg: Config, error: string] =
-  ## Writes the defaults on first start; a broken file is left untouched (defaults + error text).
-  let path = configPath()
-  let loadResult = loadConfigFile(path, DefaultJson, parseConfig, proc (): Config = parseConfig(DefaultJson))
-  result.cfg = loadResult.cfg
-  case loadResult.err
-  of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
-  of leBroken: result.error = path & ": " & loadResult.msg & "\nStandardwerte werden verwendet."
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)

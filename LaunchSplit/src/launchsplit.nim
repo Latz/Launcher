@@ -1,19 +1,11 @@
 ## LaunchSplit: the hotkey opens an overlay with two columns; each key halves the list, until one entry remains and launches.
 ## Rendering only happens on open and on a key press (no timer, 0 % CPU at rest).
-import std/[os, strutils, unicode]
-import winim/lean, winim/inc/shellapi
+import std/[strutils, unicode]
+import winim/lean
 import bisect_core, config
-import ../../core/[dpi_window, launch_exec, d2d_gfx, icon_cache, tray, hooks, hotkey_dialog, state_machine]
-from ../../core/hotkey import Hotkey, parseHotkey, ok
+import ../../core/[app_shell, dpi_window, overlay_renderer, state_machine]
 
 const
-  WM_APP_TRAY = WM_APP + 1
-  WM_APP_FAIL = WM_APP + 2
-  MenuReload = 1
-  MenuOpenConfig = 2
-  MenuExit = 3
-  MenuHotkey = 4
-  HotkeyId = 1
   # Geometrie in DIPs
   W = 620.0
   Pad = 10.0
@@ -40,38 +32,13 @@ var
   query = ""
   consumed = false                   # WM_KEYDOWN was navigation: do not take the following WM_CHAR as filter text
   hwnd: HWND
-  dpi: UINT = 96
+  monitor: MonitorMetrics
   rowH = MaxRow
   rows = 8                           # visible rows per column
   heightDip = 0.0
-  factory: ptr ID2D1Factory
-  dwriteFactory: ptr IDWriteFactory
   rowTextFormat, subTextFormat, headTextFormat, letterTextFormat: ptr IDWriteTextFormat
-  renderTarget: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
-  icons: IconCache
-  trayIcon: Tray
-
-proc warn(text: string) =
-  MessageBoxW(0, +$text, L"LaunchSplit", MB_ICONWARNING or MB_SETFOREGROUND)
 
 # ---------------------------------------------------------------- Rendering
-
-proc discardTarget() =
-  icons.invalidateBitmaps()
-  release brush
-  release renderTarget
-
-proc col(hexColor: int): D2D1_COLOR_F =
-  D2D1_COLOR_F(r: float32((hexColor shr 16) and 0xFF) / 255, g: float32((hexColor shr 8) and 0xFF) / 255,
-               b: float32(hexColor and 0xFF) / 255, a: 1)
-
-proc rect(left, top, right, bottom: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: left.float32, top: top.float32, right: right.float32, bottom: bottom.float32)
-
-proc paint(color: int, opacity = 1.0) =
-  brush.setColor(col(color))
-  brush.setOpacity(opacity.float32)
 
 proc glyph(virtualKey: uint32): string =
   case virtualKey
@@ -115,13 +82,8 @@ proc drawList(items: seq[int], left, top, width: float) =
     renderTarget.drawText("… +" & $(itemCount - shown), subTextFormat, rect(left + 8, top + shown.float * rowH, left + width, top + (shown + 1).float * rowH), brush)
 
 proc render() =
-  if renderTarget == nil:
-    let targetSize = (width: int32(W * dpi.float / 96 + 0.5), height: int32(heightDip * dpi.float / 96 + 0.5))
-    renderTarget = createHwndRenderTarget(factory, hwnd, targetSize.width, targetSize.height, dpi.float32, rkDefault)
-    brush = createSolidBrush(renderTarget)
-  renderTarget.beginDraw()
-  renderTarget.setTransform(D2D1_MATRIX_3X2_F(m11: 1, m22: 1))
-  renderTarget.clear(col(BorderColor))
+  beginFrame(hwnd, monitor.dpi, transparent = false)
+  renderTarget.clear(toColor(BorderColor))
   paint(BgColor); renderTarget.fillRect(rect(1, 1, W - 1, heightDip - 1), brush)
   let top = Pad + Head
   let bodyHeight = heightDip - Pad - Foot - top
@@ -155,7 +117,7 @@ proc render() =
   if bisectState.depth > 0 or filterMode:
     renderTarget.drawText((if filterMode: "⌫ löschen · ⏎ starten" else: "⌫ zurück · Schritt " & $bisectState.depth), subTextFormat,
                 rect(W / 2, heightDip - Foot, W - Pad - 4, heightDip - 2), brush)
-  if icons.onEndDraw(renderTarget.endDraw()): discardTarget()
+  endFrame()
 
 # ---------------------------------------------------------------- Zustand
 
@@ -168,35 +130,26 @@ proc hide() =
   trimWorkingSet()
 
 proc open() =
-  let monitorMetrics = queryMonitorForCursor()
-  dpi = monitorMetrics.dpi.UINT
-  let workArea = monitorMetrics.workPx
-  let workDip = (workArea.bottom - workArea.top).float * 96 / dpi.float
+  monitor = queryMonitorForCursor()
+  let workDip = monitor.scaleToDip(float32(monitor.workPx.bottom - monitor.workPx.top)).float
   let avail = workDip * 0.8 - Pad - Head - Foot
   let wanted = max((cfg.items.len + 1) div 2, min(cfg.items.len, 8))
   rows = max(2, min(wanted, int(avail / MinRow)))
   rowH = min(MaxRow, avail / rows.float)
   heightDip = Pad + Head + rows.float * rowH + Foot
-  let widthPx = int32(W * dpi.float / 96 + 0.5)
-  let heightPx = int32(heightDip * dpi.float / 96 + 0.5)
-  let position = clampRectToWork((workArea.left + workArea.right - widthPx) div 2, (workArea.top + workArea.bottom - heightPx) div 2, widthPx, heightPx, workArea)
-  discardTarget()                                      # size/DPI may have changed
   setOverlayAlpha(hwnd, 255)
-  SetWindowPos(hwnd, HWND_TOPMOST, position.x, position.y, widthPx, heightPx, SWP_SHOWWINDOW)
+  moveOverlay(hwnd, monitor.centredBounds(W, heightDip))
   render()
   showAndFocus(hwnd)
 
 proc launch(itemIndex: int) =
   let item = cfg.items[itemIndex]
-  let workingDirectory = if item.workdir.len > 0: item.workdir else: defaultWorkdir(item.target)
   hide()
-  if not executeTargetAsync(hwnd, ResolvedTarget(path: item.target, args: item.args, workdir: workingDirectory), lvOpenNormal, WM_APP_FAIL, itemIndex):
-    trayIcon.balloon("LaunchSplit", "Start fehlgeschlagen: " & item.target)
+  startProgram(item.target, item.args, item.workdir)
 
 proc applyConfig() =
-  let (loaded, err) = loadConfig()
-  if err.len > 0: warn(err)
-  if loaded.warnings.len > 0: warn("Tasten in " & configPath() & ":\n" & loaded.warnings.join("\n"))
+  let (loaded, error) = loadConfig()
+  reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
   discardTarget()
   icons.clear()
@@ -209,10 +162,7 @@ proc applyConfig() =
         if item.workdir.len == 0: item.workdir = resolved.workdir
   bisectState = initBisect(cfg.items.len)
   path.setLen 0
-  let parsedHotkey = parseHotkey(cfg.hotkey)
-  if not parsedHotkey.ok: warn("Ungültiger Hotkey \"" & cfg.hotkey & "\" in " & configPath())
-  elif not installHotkey(hwnd, HotkeyId, parsedHotkey):
-    warn("Hotkey " & cfg.hotkey & " ist bereits belegt.\nAnderen Hotkey in " & configPath() & " eintragen und über das Tray-Menü neu laden.")
+  discard applyHotkey(cfg.hotkey, configPath())
 
 proc choose(side: Side) =
   let launchIndex = bisectState.choose(side)
@@ -255,18 +205,6 @@ proc onChar(character: Rune) =
     query = characterText
     render()
 
-proc trayMenu() =
-  case showMenu(hwnd, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"), (MenuOpenConfig, "Konfiguration öffnen"),
-                       (0, ""), (MenuExit, "Beenden")])
-  of MenuHotkey:
-    if changeHotkey(hwnd, HotkeyId, "LaunchSplit", configPath(), cfg.hotkey): applyConfig()
-  of MenuReload: applyConfig()
-  of MenuOpenConfig:
-    if ShellExecuteW(0, L"open", +$configPath(), nil, nil, SW_SHOWNORMAL) <= 32:
-      ShellExecuteW(0, L"open", L"notepad.exe", +$("\"" & configPath() & "\""), nil, SW_SHOWNORMAL)
-  of MenuExit: DestroyWindow(hwnd)
-  else: discard
-
 proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRESULT {.stdcall.} =
   case msg
   of WM_HOTKEY:
@@ -275,46 +213,30 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   of WM_CHAR: onChar(Rune(wParam.int))
   of WM_ACTIVATE:
     if LOWORD(wParam) == WA_INACTIVE and IsWindowVisible(windowHandle) != 0: hide()
-  of WM_ERASEBKGND: return 1
   of WM_PAINT:
     finishPaint(windowHandle)
     if IsWindowVisible(windowHandle) != 0: render()
-  of WM_APP_FAIL:
-    if lParam >= 0 and lParam < cfg.items.len:
-      trayIcon.balloon("LaunchSplit", "Start fehlgeschlagen (Fehler " & $wParam & "): " & cfg.items[lParam].target)
   of WM_APP_TRAY:
-    if LOWORD(lParam) in [WORD WM_RBUTTONUP, WM_LBUTTONUP]: trayMenu()
+    if isTrayClick(lParam): showProgramMenu(configPath(), cfg.hotkey, applyConfig)
   of WM_DESTROY:
-    trayIcon.remove()
-    removeHotkey(windowHandle, HotkeyId)
-    PostQuitMessage(0)
-  else:
-    if not trayIcon.onTaskbarCreated(msg):
-      return DefWindowProcW(windowHandle, msg, wParam, lParam)
+    closeGraphics()
+    closeShell()
+  else: return defaultMessage(windowHandle, msg, wParam, lParam)
   0
 
 proc main() =
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchSplit.SingleInstance"):
-    warn("LaunchSplit läuft bereits (Tray-Icon).")
+    warnAlreadyRunning("LaunchSplit")
     return
-  initCom()
-  icons = initIconCache()
-  factory = createD2DFactory()
-  dwriteFactory = createDWriteFactory()
-  rowTextFormat = dwriteFactory.createTextFormat("Segoe UI", 14, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
-  subTextFormat = dwriteFactory.createTextFormat("Segoe UI", 11, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
-  headTextFormat = dwriteFactory.createTextFormat("Segoe UI", 13, 600, DWRITE_TEXT_ALIGNMENT_LEADING)
-  letterTextFormat = dwriteFactory.createTextFormat("Segoe UI", 13, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  hwnd = createOverlayWindow(GetModuleHandleW(nil), L"LaunchSplit", wndProc)
-  doAssert hwnd != 0
-  trayIcon = initTray(hwnd, WM_APP_TRAY, "LaunchSplit", appIcon())
-  trayIcon.add()
+  initGraphics()
+  rowTextFormat = textFormat(14, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
+  subTextFormat = textFormat(11, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
+  headTextFormat = textFormat(13, 600, DWRITE_TEXT_ALIGNMENT_LEADING)
+  letterTextFormat = textFormat(13, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
+  hwnd = startShell("LaunchSplit", wndProc, perPixelAlpha = false)
   applyConfig()
   trimWorkingSet()
-  var message: MSG
-  while GetMessageW(addr message, 0, 0, 0) > 0:
-    TranslateMessage(addr message)
-    DispatchMessageW(addr message)
+  runMessageLoop()
 
 main()

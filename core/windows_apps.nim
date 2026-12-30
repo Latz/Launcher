@@ -2,6 +2,7 @@
 import std/[os, strutils]
 import winim/lean, winim/inc/[shellapi, winver, objbase]
 import focus
+from usage import isIgnored
 
 const
   AppsFolder = r"shell:AppsFolder\"
@@ -47,6 +48,10 @@ proc appPathOf*(window: HWND): string =
     if GetApplicationUserModelId(process, idLength.addr, idBuffer[0].addr) == ERROR_SUCCESS:
       return AppsFolder & $cast[LPWSTR](idBuffer[0].addr)
   exePathOf(contentWindow)
+
+proc findProgramWindow*(path: string, skip: HWND = 0): HWND =
+  ## Topmost window of the program with this path (see appPathOf), 0 if it is not running.
+  findWindow(proc (window: HWND): bool = cmpIgnoreCase(appPathOf(window), path) == 0, skip)
 
 # --- Display name ----------------------------------------------------------------
 
@@ -102,6 +107,23 @@ proc startFocusHook*(window: HWND, timerId: UINT_PTR, delayMs: int) =
 
 proc stopFocusHook*() =
   if focusHook != 0: (UnhookWinEvent(focusHook); focusHook = 0)
+
+const MaxFrameRetries = 10
+var frameRetries: int
+
+proc trackedProgram*(window: HWND, delayMs: int, ignoreProcesses: openArray[string]): tuple[path, title: string] =
+  ## The program to record for the window in front, after startFocusHook reported it. Empty path = nothing to record.
+  let exeName = exeNameOf(window)
+  # A starting Store app first shows an empty frame; the app moves in seconds later without another event.
+  # Look again a limited number of times.
+  if cmpIgnoreCase(exeName, FrameHostExe) == 0 and frameRetries < MaxFrameRetries:
+    inc frameRetries
+    SetTimer(notifyWindow, notifyTimer, UINT max(delayMs, 300), nil)
+    return
+  frameRetries = 0
+  let title = titleOf(window)
+  if not isAppWindow(window, owned = true) or isIgnored(exeName, title, ignoreProcesses): return
+  (appPathOf(window), title)
 
 proc transparencyEnabled*(): bool =
   ## Windows setting "transparency effects"; a missing value means on.

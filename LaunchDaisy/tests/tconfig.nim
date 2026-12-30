@@ -5,12 +5,6 @@ doAssert parseColor("00ff00") == 0x00FF00
 doAssert parseColor("#XYZ", 7) == 7
 doAssert parseColor("", 7) == 7
 
-doAssert parseHotkey("Alt+Space") == (ModAlt, 0x20'u32)
-doAssert parseHotkey("ctrl + shift + x") == (ModControl or ModShift, uint32(ord('X')))
-doAssert parseHotkey("Win+F12") == (ModWin, 0x7B'u32)
-doAssert parseHotkey("Alt+F25").vk == 0
-doAssert parseHotkey("Hyper+Space").vk == 0
-doAssert parseHotkey("").vk == 0
 
 doAssert parseMouseTrigger("XButton1") == 1 and parseMouseTrigger(" xbutton2 ") == 2
 doAssert parseMouseTrigger("") == 0 and parseMouseTrigger("Middle") == 0

@@ -1,5 +1,7 @@
 ## The stack itself: order, duplicates, limit, filter, JSON. Pure Nim (no Win32), tested in tests/tstack.nim.
-import std/[json, os, strutils]
+import std/[json, os]
+from ../../core/usage import sameApp, isIgnored, relativeTime
+export sameApp, isIgnored, relativeTime
 
 type
   StackEntry* = object
@@ -8,10 +10,6 @@ type
     args*, workdir*: string   ## only known for entries that come from seedItems
     title*: string            ## window title when last used
     lastUsed*: int64          ## Unix time in seconds, 0 = never (seed entry)
-
-proc sameApp*(firstPath, secondPath: string): bool =
-  ## Windows paths are case-insensitive.
-  cmpIgnoreCase(firstPath, secondPath) == 0
 
 proc push*(entries: var seq[StackEntry], entry: StackEntry, maxItems: int) =
   ## Puts `entry` on top. An existing entry for the same program moves up instead of appearing twice.
@@ -25,10 +23,6 @@ proc push*(entries: var seq[StackEntry], entry: StackEntry, maxItems: int) =
   entries.insert topEntry, 0
   if entries.len > maxItems: entries.setLen maxItems
 
-proc isIgnored*(exeName, title: string, ignoreProcesses: openArray[string]): bool =
-  ## `ignoreProcesses` holds lowercase file names. Windows without a title are never programs worth listing.
-  title.strip.len == 0 or exeName.len == 0 or exeName.toLowerAscii in ignoreProcesses
-
 proc initialSelection*(entries: openArray[StackEntry], foregroundPath: string): int =
   ## Like Alt+Tab: if the top entry is the program in front, preselect the one before it.
   if entries.len > 1 and sameApp(entries[0].path, foregroundPath): 1 else: 0
@@ -36,13 +30,6 @@ proc initialSelection*(entries: openArray[StackEntry], foregroundPath: string): 
 proc digitToIndex*(digit: int): int =
   ## Keys 1..9 are entries 0..8, key 0 is the tenth entry.
   if digit == 0: 9 else: digit - 1
-
-proc relativeTime*(elapsedSeconds: int64): string =
-  if elapsedSeconds < 60: "gerade eben"               # also covers a clock that was set back
-  elif elapsedSeconds < 3600: "vor " & $(elapsedSeconds div 60) & " min"
-  elif elapsedSeconds < 86400: "vor " & $(elapsedSeconds div 3600) & " h"
-  elif elapsedSeconds < 2 * 86400: "vor 1 Tag"
-  else: "vor " & $(elapsedSeconds div 86400) & " Tagen"
 
 proc toJsonText*(entries: seq[StackEntry]): string = pretty(%entries)
 

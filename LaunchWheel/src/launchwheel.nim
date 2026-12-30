@@ -1,18 +1,11 @@
 ## LaunchWheel – vertikales Seiten-Rad (make.md, Meilenstein 1).
 ## Alt+Space blendet das Rad am Bildschirmrand ein; Mausrad dreht, Esc / Klick / Fokusverlust schließt.
 ## Das Tray-Icon bietet: Konfiguration neu laden / öffnen, Beenden.
-import std/[math, strutils], winim/lean, winim/inc/shellapi
-import ../../core/[spring, dpi_window, state_machine, icon_cache, launch_exec, tray, hooks, hotkey_dialog]
-from ../../core/hotkey import Hotkey
+import std/math, winim/lean
+import ../../core/[app_shell, spring, dpi_window, state_machine, icon_cache, launch_exec, hooks]
 import wheel, place, render, config
 
 const
-  HotkeyId = 1
-  WmTray = WM_APP + 1
-  CmdReload = 1
-  CmdOpen = 2
-  CmdExit = 3
-  CmdHotkey = 4
   OpenDur = 0.11
   CloseDur = 0.12
 
@@ -34,7 +27,6 @@ var
   wheelAccum = 0
   fadeT = 0.0              # Sekunden seit dem Einblenden
   closeT = 0.0
-  trayIcon: Tray
 
 proc setOpacity(a: float) = setOverlayAlpha(hwnd, byte(clamp(a, 0.0, 1.0) * 255 + 0.5))
 
@@ -136,13 +128,6 @@ proc applyConfig(c: Config) =
   kTarget = 0
   pvis = 0
 
-proc registerHotkey(): bool =
-  let (mods, vk) = parseHotkey(cfg.hotkey)
-  installHotkey(hwnd, HotkeyId, Hotkey(mods: mods, vk: vk))   # mit Tastatur-Fallback
-
-proc warn(text: string) =
-  MessageBoxW(0, +$text, +$"LaunchWheel", MB_ICONWARNING)
-
 proc reload() =
   if ctl.state != osHidden:
     pending = -1
@@ -151,28 +136,15 @@ proc reload() =
   if err.len > 0:
     warn("Konfiguration: " & err & "\nDie bisherige Konfiguration bleibt aktiv.")
     return
-  removeHotkey(hwnd, HotkeyId)
   applyConfig(c)
-  if not registerHotkey(): warn("Hotkey " & cfg.hotkey & " ist bereits belegt.")
-
-proc trayMenu() =
-  case showMenu(hwnd, [(CmdHotkey, "Hotkey ändern …"), (CmdReload, "Konfiguration neu laden"), (CmdOpen, "Konfiguration öffnen"),
-                       (0, ""), (CmdExit, "Beenden")])
-  of CmdHotkey:
-    if changeHotkey(hwnd, HotkeyId, "LaunchWheel", configPath(), cfg.hotkey): reload()
-  of CmdReload: reload()
-  of CmdOpen:
-    if not (shellRun(0, "open", configPath(), "", "") or shellRun(0, "open", "notepad.exe", "\"" & configPath() & "\"", "")): warn("Konfiguration konnte nicht geöffnet werden: " & configPath())
-  of CmdExit: DestroyWindow(hwnd)
-  else: discard
+  discard applyHotkey(cfg.hotkey, configPath())
 
 proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
-  if trayIcon.onTaskbarCreated(msg): return 0   # Explorer neu gestartet: Tray-Icon neu angelegt
   case msg
-  of WmTray:
+  of WM_APP_TRAY:
     case (lp and 0xFFFF).UINT
     of WM_LBUTTONUP: (if ctl.state == osHidden: show())
-    of WM_RBUTTONUP: trayMenu()
+    of WM_RBUTTONUP: showProgramMenu(configPath(), cfg.hotkey, reload)
     else: discard
     return 0
   of WM_HOTKEY:
@@ -210,36 +182,27 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     finishPaint(h)
     if ctl.state != osHidden: redraw()
     return 0
-  of WM_ERASEBKGND: return 1
   of WM_DESTROY:
-    trayIcon.remove()
-    PostQuitMessage(0)
+    closeShell()
     return 0
   else: discard
-  DefWindowProcW(h, msg, wp, lp)
+  defaultMessage(h, msg, wp, lp)
 
 proc main() =
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchWheel.SingleInstance"): return   # auch der Installer erkennt daran, dass es läuft
-  let inst = GetModuleHandleW(nil)
-  let cls = +$"LaunchWheelWnd"
-  hwnd = createOverlayWindow(inst, &cls, wndProc)
+  hwnd = startShell("LaunchWheel", wndProc, perPixelAlpha = false)
   ctl = initController(hwnd)
   clock = initClock()
   let (c, err) = loadConfig()
-  if err.len > 0: warn("Konfiguration: " & err & "\nStandardwerte werden verwendet.")
   rd.init()
   rd.attach(hwnd)
   applyConfig(c)
-  if not registerHotkey():
-    MessageBoxW(0, +$("Hotkey " & cfg.hotkey & " ist bereits belegt (läuft LaunchWheel schon?)."), +$"LaunchWheel", MB_ICONERROR)
+  if err.len > 0: warn("Konfiguration: " & err & "\nStandardwerte werden verwendet.")
+  if not applyHotkey(cfg.hotkey, configPath()):     # ohne Hotkey nicht bedienbar
+    DestroyWindow(hwnd)
     return
-  trayIcon = initTray(hwnd, WmTray, "LaunchWheel", appIcon())
-  trayIcon.add()
   trimWorkingSet()
-  var m: MSG
-  while GetMessageW(m.addr, 0, 0, 0) > 0:
-    TranslateMessage(m.addr)
-    DispatchMessageW(m.addr)
+  runMessageLoop()
 
 main()

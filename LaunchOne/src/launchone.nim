@@ -398,10 +398,7 @@ proc main() =
   reloadConfig(initial = true)
   trimWorkingSet()
 
-  var m: MSG
-  while GetMessageW(m.addr, 0, 0, 0) > 0:
-    TranslateMessage(m.addr)
-    DispatchMessageW(m.addr)
+  runMessageLoop()
 
 try:
   main()

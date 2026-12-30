@@ -3,7 +3,7 @@
 import std/[math, os]
 import winim/lean
 import config, leader
-import ../../core/d2d_gfx
+import ../../core/overlay_renderer
 
 const
   W* = 720.0               # Breite in DIPs
@@ -22,61 +22,30 @@ const
   Accent = 0x5CE1E6
 
 var
-  factory: ptr ID2D1Factory
-  dwriteFactory: ptr IDWriteFactory
   pathTextFormat, infoTextFormat, badgeTextFormat, labelTextFormat, footerTextFormat: ptr IDWriteTextFormat
-  renderTarget: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
-  renderTargetSize: (int32, int32)
-  renderTargetDpi: float32
 
 proc initRenderer*() =
-  factory = createD2DFactory()
-  dwriteFactory = createDWriteFactory()
+  initGraphics()
   # Cascadia Mono only exists from Windows 11; a missing name would fall back to a proportional font
   let monospaceFont = if fileExists(getEnv("WINDIR") / "Fonts" / "CascadiaMono.ttf"): "Cascadia Mono" else: "Consolas"
-  pathTextFormat = dwriteFactory.createTextFormat(monospaceFont, 16, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
-  infoTextFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 400, DWRITE_TEXT_ALIGNMENT_TRAILING)
-  badgeTextFormat = dwriteFactory.createTextFormat(monospaceFont, 15, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
-  labelTextFormat = dwriteFactory.createTextFormat("Segoe UI", 15, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
-  footerTextFormat = dwriteFactory.createTextFormat("Segoe UI", 12.5, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
-
-proc discardTarget*() =
-  release brush
-  release renderTarget
+  pathTextFormat = textFormat(16, 400, DWRITE_TEXT_ALIGNMENT_LEADING, family = monospaceFont)
+  infoTextFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_TRAILING)
+  badgeTextFormat = textFormat(15, 400, DWRITE_TEXT_ALIGNMENT_CENTER, family = monospaceFont)
+  labelTextFormat = textFormat(15, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
+  footerTextFormat = textFormat(12.5, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
 
 proc heightFor*(items, columns: int): float =
   ## Height in DIPs for a level with `items` entries.
   Head + 2 * GridPad + ceil(items / columns).float * RowH + Foot
 
-proc col(hexColor: int, alpha = 1.0): D2D1_COLOR_F =
-  D2D1_COLOR_F(r: float32((hexColor shr 16) and 0xFF) / 255, g: float32((hexColor shr 8) and 0xFF) / 255,
-               b: float32(hexColor and 0xFF) / 255, a: alpha.float32)
-
-proc rect(left, top, right, bottom: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: left.float32, top: top.float32, right: right.float32, bottom: bottom.float32)
-
-proc rounded(rectangle: D2D1_RECT_F, radius: float): D2D1_ROUNDED_RECT =
-  D2D1_ROUNDED_RECT(rect: rectangle, radiusX: radius.float32, radiusY: radius.float32)
-
-proc paint(color: int, alpha = 1.0) = brush.setColor(col(color, alpha))
-
 proc hline(lineY, totalHeight: float) =
   paint(White, 0.06)
   renderTarget.drawLine(D2D1_POINT_2F(x: Side.float32, y: lineY.float32), D2D1_POINT_2F(x: float32(W - Side), y: lineY.float32), brush, 1)
 
-proc draw*(hwnd: HWND, dpi: int, leader: Leader, cfg: Config) =
+proc draw*(hwnd: HWND, dpi: int32, leader: Leader, cfg: Config) =
   let currentLevel = leader.level
   let totalHeight = heightFor(currentLevel.children.len, cfg.columns)
-  let size = (int32(W * dpi.float / 96 + 0.5), int32(totalHeight * dpi.float / 96 + 0.5))
-  if renderTarget != nil and (size != renderTargetSize or dpi.float32 != renderTargetDpi): discardTarget()
-  if renderTarget == nil:
-    renderTarget = createHwndRenderTarget(factory, hwnd, size[0], size[1], dpi.float32, rkDefault, premultiplied = true)
-    brush = createSolidBrush(renderTarget)
-    (renderTargetSize, renderTargetDpi) = (size, dpi.float32)
-  renderTarget.beginDraw()
-  renderTarget.setTransform(D2D1_MATRIX_3X2_F(m11: 1, m22: 1))
-  renderTarget.clear(D2D1_COLOR_F())                            # transparent: only the rounded box is visible
+  beginFrame(hwnd, dpi)                                         # transparent: only the rounded box is visible
   let box = rounded(rect(0.5, 0.5, W - 0.5, totalHeight - 0.5), Radius)
   paint(Bg, 0.92); renderTarget.fillRoundedRect(box, brush)
   paint(White, 0.08); renderTarget.drawRoundedRect(box, brush, 1)
@@ -109,4 +78,4 @@ proc draw*(hwnd: HWND, dpi: int, leader: Leader, cfg: Config) =
   footerText.add "[Esc] Cancel"
   if leader.stack.len == 1 and leader.recent.len > 0: footerText.add "      [Space] Recent Apps"
   paint(DimColor); renderTarget.drawText(footerText, footerTextFormat, rect(Side, footerY, W - Side, totalHeight), brush)
-  if renderTarget.endDraw() == D2DERR_RECREATE_TARGET: discardTarget()
+  endFrame()

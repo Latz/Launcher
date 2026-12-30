@@ -65,3 +65,47 @@ proc finishPaint*(hwnd: HWND) =
   var paintInfo: PAINTSTRUCT
   BeginPaint(hwnd, paintInfo.addr)
   EndPaint(hwnd, paintInfo.addr)
+
+# --- Placement and mouse -----------------------------------------------------------
+
+type WindowBounds* = tuple[x, y, width, height: int32]   ## screen pixels
+
+proc shrinkToFit*(monitor: var MonitorMetrics, widthDip, heightDip: float) =
+  ## If the content is larger than the work area, reduces the dpi: drawing, window and hit test then shrink alike.
+  let work = monitor.workPx
+  let fittingScale = min(monitor.scaleToDip(float32(work.right - work.left)) / widthDip,
+                         monitor.scaleToDip(float32(work.bottom - work.top)) / heightDip)
+  if fittingScale < 1: monitor.dpi = int32(monitor.dpi.float * fittingScale)
+
+proc centredBounds*(monitor: MonitorMetrics, widthDip, heightDip: float, verticalShare = 0.5): WindowBounds =
+  ## Centred horizontally; the middle of the window lies at `verticalShare` of the height of the work area.
+  let work = monitor.workPx
+  (result.width, result.height) = (monitor.dipToPx(widthDip.float32), monitor.dipToPx(heightDip.float32))
+  let centreY = work.top + int32((work.bottom - work.top).float * verticalShare)
+  let position = clampRectToWork((work.left + work.right - result.width) div 2, centreY - result.height div 2,
+                                 result.width, result.height, work)
+  (result.x, result.y) = (position.x, position.y)
+
+proc moveOverlay*(hwnd: HWND, bounds: WindowBounds) =
+  SetWindowPos(hwnd, HWND_TOPMOST, bounds.x, bounds.y, bounds.width, bounds.height, SWP_NOACTIVATE)
+
+proc toDip*(monitor: MonitorMetrics, position: LPARAM): tuple[x, y: float] =
+  ## Position of a mouse message.
+  (monitor.scaleToDip(GET_X_LPARAM(position).float32).float, monitor.scaleToDip(GET_Y_LPARAM(position).float32).float)
+
+proc mouseMoved*(lastPosition: var POINT): bool =
+  ## Windows also sends WM_MOUSEMOVE when a window appears below a resting cursor; that must not change a selection.
+  var currentPosition: POINT
+  GetCursorPos(currentPosition.addr)
+  result = currentPosition.x != lastPosition.x or currentPosition.y != lastPosition.y
+  lastPosition = currentPosition
+
+# --- Message loop ------------------------------------------------------------------
+
+proc runMessageLoop*(handled: proc (message: var MSG): bool = nil) =
+  ## Until WM_QUIT. `handled` may take a message away from the windows by returning true.
+  var message: MSG
+  while GetMessageW(message.addr, 0, 0, 0) > 0:
+    if handled != nil and handled(message): continue
+    TranslateMessage(message.addr)
+    DispatchMessageW(message.addr)

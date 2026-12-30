@@ -4,7 +4,7 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 
 | Ordner | Inhalt |
 |---|---|
-| `core/` | Gemeinsamer Kern: `spring`, `dpi_window`, `state_machine`, `d2d_gfx`, `icon_cache`, `launch_exec`, `focus`, `windows_apps`, `glass`, `usage`, `arrow_nav` |
+| `core/` | Gemeinsamer Kern. Rahmen eines Programms: `app_shell` (Fenster, Tray-Menü, Hotkey, Meldungen, „Fokus oder Start“), `overlay_renderer` (Direct2D-Grundgerüst, Glas, Zeichenhilfen), `state_machine` (Zustände, Ein- und Ausblenden), `dpi_window` (Platzierung, Nachrichtenschleife), `config_util` (Konfiguration laden, Theme). Bausteine: `spring`, `d2d_gfx`, `icon_cache`, `launch_exec`, `focus`, `windows_apps`, `glass`, `theme`, `tray`, `hooks`, `hotkey`, `hotkey_dialog`, `autostart`, `usage`, `arrow_nav` |
 | `src/core_smoke.nim` | Smoke-Test für `core/` (Logik, Zeichnen, Icon-Cache, Async-Start) |
 | `modes/` | Platzhalter für varianten-spezifisches Layout/Input |
 | `LaunchDaisy`, `LaunchWheel`, `LaunchGrid`, `LaunchOne`, `LaunchStack`, `LaunchPulse`, `LaunchGridMini`, `LaunchRibbon`, `LaunchFlora` | Nim-Launcher; importieren `core/` über `../../core` |

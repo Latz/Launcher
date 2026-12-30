@@ -1,5 +1,6 @@
 ## Smoke-Test für core/: kompiliert alle Module und prüft die reine Logik per assert. Aufruf: siehe Plan/README.
-import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme, focus, hotkey_dialog]
+import ../core/[spring, dpi_window, state_machine, d2d_gfx, icon_cache, launch_exec, hotkey, config_util, tray, hooks, theme, focus, hotkey_dialog,
+                app_shell, overlay_renderer, usage, windows_apps]
 import std/[os, json]
 import winim/lean
 import std/strutils
@@ -33,6 +34,30 @@ oc.finishClose()
 assert oc.state == osHidden and not oc.timerOn and oc.beginOpen()
 var clk = initClock()
 assert clk.tick() <= 0.05'f32
+
+# fade: opens, closes, then reports that nothing is left to draw
+block:
+  var progress = 0.0
+  var fading = initController(0)
+  assert fading.beginOpen() and fading.isInteractive
+  assert fading.fade(progress, 0.6) and progress == 0.6 and fading.state == osOpening
+  assert fading.fade(progress, 0.6) and progress == 1.0 and fading.state == osActive and not fading.timerOn
+  assert fading.beginClose() and not fading.isInteractive
+  assert fading.fade(progress, 0.6) and not fading.fade(progress, 0.6) and fading.state == osHidden
+
+# placement: centred, at a share of the height, shrunk only if too large
+block:
+  var monitor = MonitorMetrics(workPx: work, dpi: 96)
+  assert monitor.centredBounds(400, 200) == (760'i32, 420'i32, 400'i32, 200'i32)
+  assert monitor.centredBounds(400, 200, verticalShare = 0.95).y == 840       # stays inside the work area
+  monitor.shrinkToFit(400, 200)
+  assert monitor.dpi == 96
+  monitor.shrinkToFit(400, 2080)
+  assert monitor.dpi == 48
+  var mouse: POINT
+  GetCursorPos(mouse.addr)
+  mouse.x -= 1
+  assert mouseMoved(mouse)
 
 # launch_exec / icon_cache
 assert isUrlOrProtocol("https://x.de") and isUrlOrProtocol("ms-settings:display")
@@ -111,6 +136,25 @@ assert cache.onEndDraw(D2DERR_RECREATE_TARGET) and cache.bitmap(rt, "notepad.exe
 release bb; release bmp; release br; release rt
 cache.close()
 
+# overlay_renderer: the target survives a frame and is rebuilt after a change of size
+block:
+  initGraphics()
+  discard textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_CENTER, ellipsis = true)
+  var discarded = 0
+  onDiscardTarget = proc () = inc discarded
+  assert beginFrame(probe, 96)
+  assert not prepareGlass(128, 128)                 # nothing captured
+  paint(0x2040C0, 0.5)
+  renderTarget.fillRoundedRect(rounded(4, 4, 60, 60, 8), brush)
+  endFrame()
+  assert not beginFrame(probe, 96)
+  endFrame()
+  SetWindowPos(probe, 0, 0, 0, 64, 64, SWP_NOACTIVATE)
+  captureGlass(0, 0, 64, 64)
+  assert beginFrame(probe, 96) and discarded == 1 and prepareGlass(64, 64) and backdropBrush != nil
+  endFrame()
+  closeGraphics()
+
 # hotkey
 block:
   let a = parseHotkey("Alt+Space")
@@ -178,5 +222,31 @@ block:
   writeFile(f, "kaputt")
   r = loadConfigFile(f, "{}", parse, defs, backupBroken = true)   # kaputt: Standardwerte, Datei bleibt
   assert r.err == leBroken and r.cfg == 7 and readFile(f) == "kaputt" and readFile(f & ".broken") == "kaputt"
+  type Settings = object
+    theme: Theme
+    ignored, warnings: seq[string]
+  const DefaultJson = """{"ignoreProcesses": ["a.exe"]}"""
+  proc parseSettings(text: string): Settings =
+    let rootNode = parseJson(text)
+    result.theme = parseTheme(rootNode, result.warnings)
+    result.ignored = parseIgnoreList(rootNode, DefaultJson)
+  removeFile f
+  assert loadConfigOrDefaults(f, DefaultJson, parseSettings) == (Settings(ignored: @["a.exe"]), "") and readFile(f) == DefaultJson
+  writeFile(f, """{"theme": "pink", "ignoreProcesses": []}""")
+  let odd = loadConfigOrDefaults(f, DefaultJson, parseSettings)
+  assert odd.error == "" and odd.cfg.theme == themeAuto and odd.cfg.warnings.len == 1 and odd.cfg.ignored.len == 0
+  writeFile(f, "kaputt")
+  assert loadConfigOrDefaults(f, DefaultJson, parseSettings).error.startsWith(f) and readFile(f) == "kaputt"
   removeDir dir
+assert programConfigPath("LaunchX") == getEnv("APPDATA") / "LaunchX" / "launchx.json"
+assert themeDark.isDark and not themeLight.isDark
+# usage: what counts as a new use
+block:
+  var tracker: UseTracker
+  assert tracker.isNewUse("C:\\a.exe") and not tracker.isNewUse("c:\\A.exe")
+  tracker.launchedPath = "C:\\b.exe"                  # counted by the launcher already
+  assert tracker.isNewUse("C:\\c.exe") and not tracker.isNewUse("C:\\b.exe") and tracker.launchedPath == ""
+  assert tracker.isNewUse("C:\\a.exe") and tracker.isNewUse("C:\\b.exe")
+  assert isIgnored("A.exe", "Titel", ["a.exe"]) and isIgnored("b.exe", " ", []) and not isIgnored("b.exe", "Titel", ["a.exe"])
+  assert findProgramWindow("C:\\nirgendwo\\x.exe") == 0
 echo "core_smoke: ok"

@@ -88,3 +88,31 @@ proc loadConfigFile*[T](path, defaultText: string; parse: proc (text: string): T
       try: copyFile(path, path & ".broken")
       except CatchableError: discard
     result.cfg = defaults()
+
+# --- Shared by the launchers with their own <program>.json ----------------------
+
+type Theme* = enum themeAuto = "auto", themeLight = "light", themeDark = "dark"
+
+proc programConfigPath*(program: string): string =
+  ## %APPDATA%\LaunchX\launchx.json
+  getEnv("APPDATA") / program / program.toLowerAscii & ".json"
+
+proc loadConfigOrDefaults*[T](path, defaultJson: string, parse: proc (text: string): T): tuple[cfg: T, error: string] =
+  ## Writes the defaults on first start; a broken file is left untouched (defaults + error text for the user).
+  let loadResult = loadConfigFile(path, defaultJson, parse, proc (): T = parse(defaultJson))
+  result.cfg = loadResult.cfg
+  case loadResult.err
+  of leNone: discard
+  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
+  of leBroken: result.error = path & ": " & loadResult.msg & "\nStandardwerte werden verwendet."
+
+proc parseTheme*(rootNode: JsonNode, warnings: var seq[string]): Theme =
+  let themeName = rootNode{"theme"}.getStr("auto")
+  try: result = parseEnum[Theme](themeName)
+  except ValueError: warnings.add "theme \"" & themeName & "\" ist unbekannt (auto, light, dark)"
+
+proc parseIgnoreList*(rootNode: JsonNode, defaultJson: string): seq[string] =
+  ## Lowercase file names. A missing key means the list in `defaultJson`, an empty list is respected.
+  let ignoreNode = if rootNode.hasKey("ignoreProcesses"): rootNode["ignoreProcesses"]
+                   else: parseJson(defaultJson)["ignoreProcesses"]
+  for processNode in ignoreNode.getElems: result.add processNode.getStr.toLowerAscii

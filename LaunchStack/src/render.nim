@@ -2,7 +2,7 @@
 import std/[strutils, times, unicode]
 import winim/lean
 import stack
-import ../../core/[d2d_gfx, icon_cache]
+import ../../core/overlay_renderer
 
 const
   # Geometry in DIPs
@@ -33,48 +33,17 @@ const
                          dim: 0x5B6472, accent: 0x2B6C86, onAccent: 0xFFFFFF)
 
 var
-  factory: ptr ID2D1Factory
-  dwriteFactory: ptr IDWriteFactory
   nameFormat, detailFormat, numberFormat, timeFormat, keyFormat, badgeFormat, messageFormat: ptr IDWriteTextFormat
-  renderTarget: ptr ID2D1HwndRenderTarget
-  brush: ptr ID2D1SolidColorBrush
-  renderTargetSize: (int32, int32)
-  renderTargetDpi: float32
-  icons: IconCache
 
 proc initRenderer*() =
-  icons = initIconCache()
-  factory = createD2DFactory()
-  dwriteFactory = createDWriteFactory()
-  nameFormat = dwriteFactory.createTextFormat("Segoe UI", 15, 600, DWRITE_TEXT_ALIGNMENT_LEADING)
-  detailFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
-  numberFormat = dwriteFactory.createTextFormat("Consolas", 14, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
-  timeFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 400, DWRITE_TEXT_ALIGNMENT_TRAILING)
-  keyFormat = dwriteFactory.createTextFormat("Segoe UI", 13, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
-  badgeFormat = dwriteFactory.createTextFormat("Segoe UI", 10, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
-  messageFormat = dwriteFactory.createTextFormat("Segoe UI", 12, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
-
-proc discardTarget() =
-  icons.invalidateBitmaps()
-  release brush
-  release renderTarget
-
-proc preloadIcon*(path: string) =
-  ## Extracting an icon can take 100 ms and more; done while recording, the hotkey does not have to wait for it.
-  discard icons.pixels(path)
-
-proc closeRenderer*() =
-  discardTarget()
-  icons.close()
-  release nameFormat
-  release detailFormat
-  release numberFormat
-  release timeFormat
-  release keyFormat
-  release badgeFormat
-  release messageFormat
-  release dwriteFactory
-  release factory
+  initGraphics()
+  nameFormat = textFormat(15, 600, DWRITE_TEXT_ALIGNMENT_LEADING)
+  detailFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
+  numberFormat = textFormat(14, 400, DWRITE_TEXT_ALIGNMENT_CENTER, family = "Consolas")
+  timeFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_TRAILING)
+  keyFormat = textFormat(13, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
+  badgeFormat = textFormat(10, 700, DWRITE_TEXT_ALIGNMENT_CENTER)
+  messageFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_CENTER)
 
 # --- Geometry --------------------------------------------------------------------
 
@@ -104,16 +73,6 @@ proc insidePanel*(view: View, x, y: float): bool =
   x >= Margin and x <= WindowWidth - Margin and y >= Margin and y <= windowHeight(view.entries.len, view.step) - Margin
 
 # --- Drawing ---------------------------------------------------------------------
-
-proc paint(color: int, alpha = 1.0) =
-  brush.setColor(D2D1_COLOR_F(r: float32((color shr 16) and 0xFF) / 255, g: float32((color shr 8) and 0xFF) / 255,
-                              b: float32(color and 0xFF) / 255, a: alpha.float32))
-
-proc rect(left, top, right, bottom: float): D2D1_RECT_F =
-  D2D1_RECT_F(left: left.float32, top: top.float32, right: right.float32, bottom: bottom.float32)
-
-proc rounded(left, top, right, bottom, radius: float): D2D1_ROUNDED_RECT =
-  D2D1_ROUNDED_RECT(rect: rect(left, top, right, bottom), radiusX: radius.float32, radiusY: radius.float32)
 
 proc softShadow(left, top, right, bottom, radius: float, layers: int, alpha: float) =
   ## Stacked translucent outlines, each one DIP larger and all shifted down a little.
@@ -145,7 +104,7 @@ proc drawCard(view: View, palette: Palette, entryIndex: int, now: int64) =
   if icon != nil: renderTarget.drawBitmap(icon, iconBox, 1)
   else:
     paint(palette.accent, 0.3)
-    renderTarget.fillRoundedRect(D2D1_ROUNDED_RECT(rect: iconBox, radiusX: 6, radiusY: 6), brush)
+    renderTarget.fillRoundedRect(rounded(iconBox, 6), brush)
     paint(palette.text)
     renderTarget.drawText(if entry.name.len > 0: $entry.name.runeAt(0) else: "?", keyFormat, iconBox, brush)
 
@@ -176,18 +135,11 @@ proc drawCard(view: View, palette: Palette, entryIndex: int, now: int64) =
     paint(palette.dim)
     renderTarget.drawText(entry.title, detailFormat, rect(textLeft, top + 31, textRight, top + 50), brush, clip = true)
 
-proc draw*(hwnd: HWND, dpi: int, view: View) =
+proc draw*(hwnd: HWND, dpi: int32, view: View) =
   let totalHeight = windowHeight(view.entries.len, view.step)
-  let size = (int32(WindowWidth * dpi.float / 96 + 0.5), int32(totalHeight * dpi.float / 96 + 0.5))
-  if renderTarget != nil and (size != renderTargetSize or dpi.float32 != renderTargetDpi): discardTarget()
-  if renderTarget == nil:
-    renderTarget = createHwndRenderTarget(factory, hwnd, size[0], size[1], dpi.float32, rkDefault, premultiplied = true)
-    brush = createSolidBrush(renderTarget)
-    (renderTargetSize, renderTargetDpi) = (size, dpi.float32)
   let palette = if view.dark: DarkPalette else: LightPalette
-  renderTarget.beginDraw()
+  beginFrame(hwnd, dpi)
   renderTarget.setTransform(D2D1_MATRIX_3X2_F(m11: 1, m22: 1, dy: float32(-SlideDistance * (1 - view.progress))))
-  renderTarget.clear(D2D1_COLOR_F())                            # transparent: only the panel is visible
   let panelBottom = totalHeight - Margin
   softShadow(Margin, Margin, WindowWidth - Margin, panelBottom, 14, 8, 0.025)
   let panel = rounded(Margin, Margin, WindowWidth - Margin, panelBottom, 14)
@@ -206,4 +158,4 @@ proc draw*(hwnd: HWND, dpi: int, view: View) =
                           rect(CardLeft, CardLeft, CardRight, CardLeft + CardHeight), brush)
   renderTarget.drawText("Enter öffnen   ·   Umschalt+Enter neue Instanz   ·   Entf entfernen   ·   Esc schließen", messageFormat,
                         rect(CardLeft, panelBottom - FooterHeight - 5, CardRight, panelBottom - 3), brush)
-  if icons.onEndDraw(renderTarget.endDraw()): discardTarget()
+  endFrame()
