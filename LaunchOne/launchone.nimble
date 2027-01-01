@@ -1,4 +1,4 @@
-version       = "0.1.1"
+version       = "0.2.0"
 author        = "LaunchOne"
 description   = "Single-Tile Kinetic Key-Launcher für Windows"
 license       = "MIT"
