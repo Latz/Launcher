@@ -3,13 +3,15 @@
 ## Enter = OK, Esc = Abbrechen, Tab = nächstes Feld (über IsDialogMessage in der Hauptschleife).
 import winim/lean
 import winim/inc/commdlg
-import std/os
+import std/[os, unicode]
+import gettext_i18n
 import config, d2d, theme, shadow
 import ../../core/dpi_window
 
+useDomain "launchgrid"
+
 const
   Cls = "LaunchGridTileEdit"
-  Labels = ["Name", "Programm / Datei / Ordner / Adresse", "Argumente", "Arbeitsverzeichnis"]
   W = 460
   Pad = 24
   RowY = 64        # erste Beschriftung
@@ -40,6 +42,8 @@ var
   rt, brush, fTitle, fLabel, fBtn: pointer
   scale = 1'f32
   cb: proc(t: Tile) {.nimcall.}
+
+proc labels(): array[4, string] = [tr"Name", tr"Program / file / folder / address", tr"Arguments", tr"Working directory"]
 
 proc H(): int = RowY + 4 * RowH + 2 * 44 + Pad   # Admin-Zeile, Knöpfe, Rand
 
@@ -78,7 +82,7 @@ proc rgb(c: int): COLORREF = COLORREF(((c and 255) shl 16) or (c and 0xFF00) or 
 proc browse() =
   var buf: array[1024, WCHAR]
   var flt: seq[WCHAR]   # Filter-Liste ist NUL-getrennt, deshalb zeichenweise
-  for c in "Programme und Dateien\0*.exe;*.lnk;*.bat;*.cmd;*.msc\0Alle Dateien\0*.*\0\0": flt.add WCHAR c
+  for c in runes(tr"Programs and files" & "\0*.exe;*.lnk;*.bat;*.cmd;*.msc\0" & tr"All files" & "\0*.*\0\0"): flt.add WCHAR c
   var ofn = OPENFILENAMEW(lStructSize: DWORD sizeof(OPENFILENAMEW), hwndOwner: hw, lpstrFilter: cast[LPCWSTR](addr flt[0]),
     lpstrFile: cast[LPWSTR](addr buf[0]), nMaxFile: 1024, Flags: OFN_FILEMUSTEXIST or OFN_PATHMUSTEXIST or OFN_NOCHANGEDIR or OFN_EXPLORER)
   if GetOpenFileNameW(addr ofn) != 0:
@@ -102,19 +106,20 @@ proc paint() =
   var panel = RRect(rc: RectF(l: 0.5, t: 0.5, r: float32(rc.right) - 0.5, b: float32(rc.bottom) - 0.5),
                     rx: Radius * scale, ry: Radius * scale)
   fill(CBg); fillRR(rt, panel, brush)
-  var tr = sr(RectF(l: Pad, t: 16, r: W - Pad, b: 48))
-  fill(CText); drawText(rt, "Kachel bearbeiten", fTitle, tr, brush)
+  var textRect = sr(RectF(l: Pad, t: 16, r: W - Pad, b: 48))
+  fill(CText); drawText(rt, tr"Edit tile", fTitle, textRect, brush)
+  let labels = labels()
   for i in 0 .. 3:
     let y = float32(RowY + i * RowH)
     var lr = sr(RectF(l: Pad, t: y, r: W - Pad, b: y + 18))
-    fill(CMuted); drawText(rt, Labels[i], fLabel, lr, brush)
+    fill(CMuted); drawText(rt, labels[i], fLabel, lr, brush)
     var f = rr(fieldRect(i), 8)
     fill(CField); fillRR(rt, f, brush)
     if GetFocus() == edits[i]: (fill(Cyan); drawRR(rt, f, brush, 1.5 * scale))   # aktives Feld
   block:   # Admin-Schalter wie im Einstellungsdialog
     let a = adminRect()
     var lr = sr(RectF(l: Pad, t: a.t, r: a.l - 8, b: a.b))
-    fill(CText); drawText(rt, "Als Administrator starten", fLabel, lr, brush)
+    fill(CText); drawText(rt, tr"Run as administrator", fLabel, lr, brush)
     var t = rr(a, 11)
     fill(if admin: Cyan else: CHi); fillRR(rt, t, brush)
     fill(if admin: COnAccent else: CText)
@@ -125,7 +130,7 @@ proc paint() =
     if id == IDOK: fill(if hov: CCyanHov else: Cyan) else: fill(if hov: CHi else: CHov)
     fillRR(rt, b, brush)
     fill(if id == IDOK: COnAccent else: CText)
-    drawText(rt, (if id == IDOK: "OK" elif id == IDCANCEL: "Abbrechen" else: "Durchsuchen …"), fBtn, b.rc, brush)
+    drawText(rt, (if id == IDOK: "OK" elif id == IDCANCEL: tr"Cancel" else: tr"Browse …"), fBtn, b.rc, brush)
   fill(CHov); drawRR(rt, panel, brush, 1)
   if endDraw(rt) == RecreateTarget: (release brush; release rt)
 
@@ -200,7 +205,7 @@ proc openTileEdit*(t: Tile, onOk: proc(t: Tile) {.nimcall.}) =
   template s(v: SomeNumber): int32 = int32(float32(v) * scale + 0.5)
   let (w, h) = (s(W), s(H()))
   let wa = mm.workPx
-  hw = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, Cls, "Kachel bearbeiten", WS_POPUP or WS_CLIPCHILDREN,
+  hw = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, Cls, tr"Edit tile", WS_POPUP or WS_CLIPCHILDREN,
     (wa.left + wa.right - w) div 2, (wa.top + wa.bottom - h) div 2, w, h, 0, 0, inst, nil)
   # Alpha nur am Rand (weiche Ecken); innen deckend, sonst würde der GDI-Text der Textfelder durchsichtig
   extendFrame(hw, true, s(Radius))

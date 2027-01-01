@@ -4,11 +4,14 @@ import winim/lean
 import winim/inc/shellapi
 import std/os
 import std/strutils
-import layout, config, d2d, settings, tiledit, shell, icons, hooks, theme, shadow, popup
+import gettext_i18n
+import layout, config, d2d, settings, tiledit, shell, icons, hooks, theme, shadow, popup, language
 import ../../core/dpi_window
 import ../../core/tray
 from ../../core/config_util import appDataConfigPath
 from ../../core/state_machine import trimWorkingSet
+
+useDomain "launchgrid"
 
 const
   WmTray = WM_APP + 1
@@ -114,8 +117,8 @@ proc paint() =
         var sr = RectF(l: ic.rc.r - s(14), t: ic.rc.b - s(14), r: ic.rc.r + s(2), b: ic.rc.b + s(2))
         drawBitmap(rt, sh, sr, a * fa)
     if cfg.hideLabels: return
-    var tr = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
-    fill(if gone: CMuted else: CText, a); drawText(rt, ellipsize(name), fmtName, tr, brush)
+    var textRect = RectF(l: L + s(4), t: B - s(28), r: R - s(4), b: B - s(6))
+    fill(if gone: CMuted else: CText, a); drawText(rt, ellipsize(name), fmtName, textRect, brush)
   beginDraw(rt)
   clear(rt, bg)
   block:
@@ -147,7 +150,7 @@ proc paint() =
     if cfg.pages[page].tiles[dropSlot].locked:
       fill(CBg, 0.8); fillRR(rt, dr, brush)
       fill(CMuted); drawRR(rt, dr, brush, s(2))
-      drawText(rt, "Geschützt", fmtName, dr.rc, brush)
+      drawText(rt, tr"Protected", fmtName, dr.rc, brush)
     else:
       fill(cAccent, 0.22); fillRR(rt, dr, brush)
       fill(cAccent); drawRR(rt, dr, brush, s(2))
@@ -170,8 +173,8 @@ proc paint() =
     if showHelp:
       var hp = RRect(rc: RectF(l: s(8), t: s(8), r: float32(w) - s(8), b: float32(h) - s(8)), rx: s(12), ry: s(12))
       fill(CBg, 0.97); fillRR(rt, hp, brush)
-      var tr = RectF(l: s(28), t: s(16), r: float32(w) - s(20), b: float32(h) - s(16))
-      fill(CText); drawText(rt, "Tastenkürzel\n\nTaste der Kachel – starten\nUmschalt + Taste – starten, offen lassen\nStrg + Taste – als Administrator\nPfeile, Enter – Fokus, starten\nTab, 1–4 – Seite wechseln\nF2 – Einstellungen\nRechtsklick – Kachel bearbeiten\nLang klicken + ziehen – verschieben\nStrg + Z – rückgängig\n? oder F1 – diese Hilfe\nEsc – schließen", fmtLeft, tr, brush)
+      var textRect = RectF(l: s(28), t: s(16), r: float32(w) - s(20), b: float32(h) - s(16))
+      fill(CText); drawText(rt, tr("Keyboard shortcuts\n\nTile key – launch\nShift + key – launch, keep open\nCtrl + key – as administrator\nArrows, Enter – select, launch\nTab, 1–4 – switch page\nF2 – settings\nRight click – edit tile\nHold + drag – move tile\nCtrl + Z – undo\n? or F1 – this help\nEsc – close"), fmtLeft, textRect, brush)
   if moving and dragFrom in 0 ..< grid.slots:   # schwebende Kachel folgt dem Zeiger, zuoberst
     let r = tileRect(grid, dragFrom, dpi)
     let (L, T) = (float32(dragX - grabDx), float32(dragY - grabDy))
@@ -214,7 +217,7 @@ proc notify(title, text: string) =
   trayIcon.balloon(title, text)
 
 proc reportMissing() =
-  if missing.len > 0: notify("LaunchGrid", "Ziel nicht gefunden: " & missing.join(", "))
+  if missing.len > 0: notify("LaunchGrid", tr("Target not found: $1", [missing.join(", ")]))
 
 proc grabFocus() =
   ## Fokus trotz Foreground-Lock per Thread-Input-Anbindung holen (nötig, wenn der Auslöser kein RegisterHotKey ist).
@@ -333,7 +336,7 @@ proc launch(slot: int, keepOpen, admin: bool) =
   if not shellRun(if admin or t.admin: "runas" else: "open", t.path, t.args, t.dir):
     MessageBeep(MB_ICONERROR)
     if GetLastError() != ERROR_CANCELLED:   # UAC-Abbruch ist keine Störung
-      notify("Start fehlgeschlagen", t.name & ": " & t.path)
+      notify(tr"Launch failed", t.name & ": " & t.path)
 
 proc setBlur(want: bool) =
   ## Glas-Effekt = halbtransparente Fläche. Kein Acrylic-Blur: der ignoriert unter Windows 10 die
@@ -345,6 +348,7 @@ proc applyHotkey() = hotkeyOk = installHotkey(hwnd, IdHotkey, cfg.hotkey)
 proc applyHook() = installMouse(hwnd, cfg.mouseTrigger)
 
 proc applyConfig() =
+  applyLanguage(cfg.language)
   grid = Grid(cols: cfg.cols, rows: cfg.rows, tw: cfg.tileW, th: cfg.tileH, gap: cfg.gap)
   focus = 0   # Slot-Anzahl kann sich geändert haben
   cAccent = (case cfg.accent
@@ -409,19 +413,19 @@ proc tileMenu(i: int) =
   var m: seq[MenuItem]
   let empty = t.path.len == 0
   if not empty:
-    m.add item(201, "Als Administrator starten")
-    m.add item(206, "Immer als Administrator", t.admin)
-    m.add item(207, "Kachel schützen", t.locked)
-  m.add item(204, if empty: "Kachel anlegen …" else: "Kachel bearbeiten …")
+    m.add item(201, tr"Run as administrator")
+    m.add item(206, tr"Always run as administrator", t.admin)
+    m.add item(207, tr"Protect tile", t.locked)
+  m.add item(204, if empty: tr"Create tile …" else: tr"Edit tile …")
   if not empty:
-    m.add item(203, "Kachel leeren")
+    m.add item(203, tr"Clear tile")
     if cfg.pages.len > 1:
       var sub: seq[MenuItem]
       for p, pg in cfg.pages:
-        if p != page: sub.add item(210 + p, if pg.name.len > 0: pg.name else: "Seite " & $(p + 1))
-      m.add submenu("Auf Seite verschieben", sub)
+        if p != page: sub.add item(210 + p, if pg.name.len > 0: pg.name else: tr("Page $1", [$(p + 1)]))
+      m.add submenu(tr"Move to page", sub)
   m.add sep()
-  m.add item(205, "Konfiguration …")
+  m.add item(205, tr"Settings …")
   inMenu = true   # Menü darf den Fokusverlust-Hide nicht auslösen
   let cmd = popupMenu(m, cfg.translucent)
   inMenu = false
@@ -467,9 +471,9 @@ proc themeChanged() =
 
 proc trayMenu() =
   SetForegroundWindow(hwnd)  # Vordergrundrecht für das Menüfenster
-  case popupMenu(@[item(103, "Einstellungen …"), item(101, "Konfigurationsdatei öffnen"), item(102, "Neu laden"),
-                   item(104, "Dunkles Design", dark),   # Testschalter, nicht gespeichert
-                   sep(), item(IdQuit, "Beenden")], cfg.translucent)
+  case popupMenu(@[item(103, tr"Settings …"), item(101, tr"Open configuration file"), item(102, tr"Reload"),
+                   item(104, tr"Dark mode", dark),   # Testschalter, nicht gespeichert
+                   sep(), item(IdQuit, tr"Quit")], cfg.translucent)
   of IdQuit: DestroyWindow(hwnd)
   of 101: discard shellRun("open", "notepad.exe", "\"" & cfgPath & "\"", "")
   of 102: reloadConfig()
@@ -584,14 +588,14 @@ proc wndProcImpl(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT =
     if tiles.len == 0 or slot < 0: MessageBeep(MB_ICONERROR)
     elif cfg.pages[page].tiles[slot].locked:
       MessageBeep(MB_ICONWARNING)
-      notify("Kachel geschützt", "„" & cfg.pages[page].tiles[slot].name & "“ wird nicht ersetzt (Rechtsklick → Kachel schützen).")
+      notify(tr"Tile protected", tr("“$1” will not be replaced (right click → Protect tile).", [cfg.pages[page].tiles[slot].name]))
     else:
       let old = cfg.pages[page].tiles[slot]
       var ok = true
       if old.path.len > 0:
         let oldName = if old.name.len > 0: old.name else: old.path.extractFilename
         inMenu = true   # Dialog darf den Fokusverlust-Hide nicht auslösen
-        ok = MessageBoxW(h, "„" & oldName & "“ durch „" & tiles[0].name & "“ ersetzen?", "LaunchGrid",
+        ok = MessageBoxW(h, tr("Replace “$1” with “$2”?", [oldName, tiles[0].name]), "LaunchGrid",
                          MB_YESNO or MB_ICONQUESTION) == IDYES
         inMenu = false
       if ok:
@@ -700,11 +704,12 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
 
 proc main() =
   enablePerMonitorDpiV2()
+  applyLanguage("auto")   # until the config is loaded; also decides the names of the sample tiles
   if not acquireSingleInstance("LaunchGridSingleton"):   # läuft schon: das vorhandene Overlay ein-/ausblenden statt still zu beenden
     PostMessageW(FindWindowW("LaunchGridWnd", nil), WmToggle, 0, 0)
     return
   if not initGfx():
-    MessageBoxW(0, "Direct2D/DirectWrite nicht verfügbar", "LaunchGrid", MB_ICONERROR)
+    MessageBoxW(0, tr"Direct2D/DirectWrite is not available", "LaunchGrid", MB_ICONERROR)
     return
   let inst = GetModuleHandleW(nil)
   var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
@@ -731,7 +736,7 @@ proc main() =
   SetTimer(hwnd, 5, 300_000, nil)
   reportMissing()
   if not hotkeyOk and paramCount() == 0:
-    MessageBoxW(0, "Hotkey \"" & cfg.hotkey & "\" ist belegt (config.json: \"hotkey\" ändern)", "LaunchGrid", MB_ICONWARNING)
+    MessageBoxW(0, tr("The hotkey “$1” is already in use (change “hotkey” in config.json).", [cfg.hotkey]), "LaunchGrid", MB_ICONWARNING)
   if paramCount() > 0 and paramStr(1) == "--show": showOverlay()  # Test/Debug
   runMessageLoop(handleMsg)                    # Tab/Enter/Esc im Kachel-Dialog
   trayIcon.remove()

@@ -2,8 +2,11 @@
 ## "Speichern" übergibt sie per Callback, ESC verwirft.
 import winim/lean
 import std/[strutils, unicode]
+import gettext_i18n
 import config, d2d, theme, shadow
 import ../../core/dpi_window
+
+useDomain "launchgrid"
 
 template Cyan: int = (if dark: 0x3DD6F5 else: 0x0891B2)
 template CCyanHov: int = (if dark: 0x6FE3F8 else: 0x0E7490)
@@ -36,12 +39,13 @@ const
   IdNumpad = 53
   IdAuto = 54
   IdLast = 55
+  IdLang = 64      # 64..66
   IdPageName = 70  # 70..73
   IdPageDel = 80   # 80..83
   IdPageAdd = 90
   IdReset = 60
   IdSave = 61
-  AccentNames = ["Blau", "Cyan", "Amber", "Slate"]
+  LanguageNames = ["Auto", "English", "Deutsch"]   # every language by its own name, order as in config.Languages
   GridNames = ["3×3", "4×3", "5×3", "6×2"]
 
 type
@@ -66,6 +70,8 @@ var
   baseScale = 1'f32  # DPI-Skalierung vor der Höhenanpassung
   workArea: RECT
   hoverId: int
+
+proc accentNames(): array[4, string] = [tr"Blue", tr"Cyan", tr"Amber", tr"Slate"]   # not a constant: follows the language
 
 proc rf(x, y, w, h: float32): RectF = RectF(l: x, t: y, r: x + w, b: y + h)
 
@@ -95,51 +101,52 @@ proc build(): (seq[Widget], float32) =
     add kStep, rf(right - 26 - 84 - 26, y + 3, 26, 26), "−", id0
 
   add kDot, rf(Pad, y + 12, 8, 8)
-  add kTitle, rf(Pad + 20, y, 300, 32), "Einstellungen"
+  add kTitle, rf(Pad + 20, y, 300, 32), tr"Settings"
   add kClose, rf(BaseW - Pad - 52, y + 3, 52, 26), "ESC", IdClose
   y += 36
   add kLine, rf(0, y, BaseW, 1)
   y += 10
 
-  section "RASTER & GEOMETRIE"
+  section tr"GRID & GEOMETRY"
   var sel = -1
   for i, (c, r) in Presets:
     if (c, r) == (draft.cols, draft.rows): sel = i
-  row "Matrix-Layout"; seg(GridNames, 50, IdGrid, sel); endRow()
-  row "Kachelgröße"; stepper(IdTile, $draft.tileW & " × " & $draft.tileH); endRow()
-  row "Abstand (Gap)"; stepper(IdGap, $draft.gap & " px"); endRow()
+  row tr"Grid layout"; seg(GridNames, 50, IdGrid, sel); endRow()
+  row tr"Tile size"; stepper(IdTile, $draft.tileW & " × " & $draft.tileH); endRow()
+  row tr"Gap"; stepper(IdGap, $draft.gap & " px"); endRow()
   y += 2
-  section "DARSTELLUNG & FOKUS"
-  row "Glas-Effekt"; toggle(IdAlpha, draft.translucent); endRow()
-  row "Beschriftungen einblenden"; toggle(IdHide, not draft.hideLabels); endRow()
-  row "Starttasten einblenden"; toggle(IdKeys, not draft.hideKeys); endRow()
-  row "Fokus-Glow"; toggle(IdGlow, draft.glow); endRow()
+  section tr"APPEARANCE & FOCUS"
+  row tr"Glass effect"; toggle(IdAlpha, draft.translucent); endRow()
+  row tr"Show labels"; toggle(IdHide, not draft.hideLabels); endRow()
+  row tr"Show launch keys"; toggle(IdKeys, not draft.hideKeys); endRow()
+  row tr"Focus glow"; toggle(IdGlow, draft.glow); endRow()
   sel = Accents.find(draft.accent)
-  row "Akzentfarbe"; seg(AccentNames, 56, IdAccent, sel); endRow()
+  row tr"Accent colour"; seg(accentNames(), 56, IdAccent, sel); endRow()
+  row tr"Language"; seg(LanguageNames, 64, IdLang, Languages.find(draft.language)); endRow()
   y += 2
   if draft.pages.len < 4: add kStep, rf(right - 26, y - 3, 26, 22), "+", IdPageAdd
-  section "SEITEN"
+  section tr"PAGES"
   for i, pg in draft.pages:
-    row "Seite " & $(i + 1)
+    row tr("Page $1", [$(i + 1)])
     let editing = nameEdit == i
     add kChip, rf(right - (if draft.pages.len > 1: 34 else: 0) - 200, y + 3, 200, 26), pg.name & (if editing: "▏" else: ""), IdPageName + i, editing
     if draft.pages.len > 1: add kStep, rf(right - 26, y + 3, 26, 26), "×", IdPageDel + i
     endRow()
   y += 2
-  section "BEDIENUNG & HOTKEYS"
-  row "Globaler Hotkey"
-  add kChip, rf(right - 160, y + 3, 160, 26), (if capturing: "Tastenkombination …" else: draft.hotkey), IdHotkey, capturing
+  section tr"CONTROLS & HOTKEYS"
+  row tr"Global hotkey"
+  add kChip, rf(right - 160, y + 3, 160, 26), (if capturing: tr"Press a shortcut …" else: draft.hotkey), IdHotkey, capturing
   endRow()
-  row "Einzeltasten-Start"; toggle(IdQuick, draft.quickLaunch); endRow()
-  row "Maus-Daumentaste (XButton1)"; toggle(IdMouse, draft.mouseTrigger); endRow()
-  row "Ziffernblock-Tasten (nur 3×3)"; toggle(IdNumpad, draft.numpad); endRow()
-  row "Zuletzt gestartete Kachel vorwählen"; toggle(IdLast, draft.rememberLast); endRow()
-  row "Mit Windows starten"; toggle(IdAuto, draft.autostart); endRow()
+  row tr"Single-key launch"; toggle(IdQuick, draft.quickLaunch); endRow()
+  row tr"Mouse thumb button (XButton1)"; toggle(IdMouse, draft.mouseTrigger); endRow()
+  row tr"Numpad keys (3×3 only)"; toggle(IdNumpad, draft.numpad); endRow()
+  row tr"Preselect the last launched tile"; toggle(IdLast, draft.rememberLast); endRow()
+  row tr"Start with Windows"; toggle(IdAuto, draft.autostart); endRow()
   y += 2
   add kLine, rf(0, y, BaseW, 1)
   y += 10
-  add kBtn, rf(Pad, y, 190, 34), "Standard zurücksetzen", IdReset
-  add kBtn, rf(BaseW - Pad - 140, y, 140, 34), "Speichern", IdSave, true, true
+  add kBtn, rf(Pad, y, 190, 34), tr"Reset to defaults", IdReset
+  add kBtn, rf(BaseW - Pad - 140, y, 140, 34), tr"Save", IdSave, true, true
   (ws, y + 34 + Pad)
 
 proc sr(r: RectF): RectF =
@@ -230,7 +237,7 @@ proc closeDlg() =
 
 proc commitName() =
   if nameEdit in 0 ..< draft.pages.len and draft.pages[nameEdit].name.strip.len == 0:
-    draft.pages[nameEdit].name = "Seite " & $(nameEdit + 1)
+    draft.pages[nameEdit].name = tr("Page $1", [$(nameEdit + 1)])
   nameEdit = -1
 
 proc placeShadow() =
@@ -283,6 +290,7 @@ proc activate(id: int) =
     if draft.pages.len > n: origin.add -1
     fit()
   of IdAccent .. IdAccent + 3: draft.accent = Accents[id - IdAccent]
+  of IdLang .. IdLang + 2: draft.language = Languages[id - IdLang]
   of IdHotkey: capturing = not capturing
   of IdQuick: draft.quickLaunch = not draft.quickLaunch
   of IdMouse: draft.mouseTrigger = not draft.mouseTrigger
@@ -376,7 +384,7 @@ proc openSettings*(cur: Config, onSave: proc(c: Config, origin: seq[int]) {.nimc
     var wc = WNDCLASSEXW(cbSize: UINT sizeof(WNDCLASSEXW), lpfnWndProc: wndProc, hInstance: inst,
       hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: ClsName)
     RegisterClassExW(addr wc)
-    hw = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, ClsName, "Einstellungen", WS_POPUP, 0, 0, 100, 100, 0, 0, inst, nil)
+    hw = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW, ClsName, tr"Settings", WS_POPUP, 0, 0, 100, 100, 0, 0, inst, nil)
     extendFrame(hw, true)
     shadowWnd = newShadow()
   let mm = queryMonitorForCursor()

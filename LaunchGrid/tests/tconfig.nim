@@ -1,5 +1,8 @@
 import std/[json, os]
+import gettext_i18n
 import ../src/config
+
+setLocale "en"   # names of the sample pages do not depend on the system
 
 let d = defaultConfig()
 doAssert d.pages.len == 3 and d.pages[0].tiles[0].path == "explorer.exe"
@@ -42,13 +45,16 @@ doAssert not d.hideKeys and fromJson(parseJson("""{"hide_keys": true}""")).hideK
 doAssert ca.hideLabels and not ca.translucent and not ca.quickLaunch and ca.accent == "amber"
 doAssert fromJson(parseJson("""{"accent": "pink"}""")).accent == "blue"
 doAssert fromJson(ca.toJson) == ca
+doAssert d.language == "auto" and fromJson(parseJson("""{"language": "xx"}""")).language == "auto"
+let german = fromJson(parseJson("""{"language": "de"}"""))
+doAssert german.language == "de" and fromJson(german.toJson) == german
 var rs = ca; rs.cols = 5; rs.hotkey = "Ctrl+F1"; rs.pages[0].tiles[0] = Tile(name: "A", path: "a.exe")
 resetSettings(rs)
 doAssert rs.cols == 3 and rs.hotkey == "Alt+Space" and rs.accent == "blue" and rs.pages[0].tiles[0].name == "A"
 
 # Seitenverwaltung + "Zuletzt gestartet"
 var pc = defaultConfig()
-addPage(pc); doAssert pc.pages.len == 4 and pc.pages[3].name == "Seite 4"
+addPage(pc); doAssert pc.pages.len == 4 and pc.pages[3].name == "Page 4"
 addPage(pc); doAssert pc.pages.len == 4                  # max. 4 Seiten
 removePage(pc, 0); doAssert pc.pages.len == 3 and pc.pages[0].name == "Dev"
 removePage(pc, 9); doAssert pc.pages.len == 3            # ungültiger Index

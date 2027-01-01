@@ -5,8 +5,8 @@ English | [Deutsch](MANUAL.de.md)
 LaunchGrid is a small application launcher for Windows that stays in the background. Press the hotkey, choose a tile
 (usually with **one** key), done. There is no search box and nothing to type.
 
-The user interface is in German. This manual quotes every label as it appears on screen, followed by its meaning,
-for example *Kachel leeren* (clear tile).
+The user interface is available in English and German. This manual uses the English labels; see [Language](#language)
+for how to switch.
 
 ## Contents
 
@@ -41,12 +41,12 @@ Both variants keep their settings in `%APPDATA%\LaunchGrid\config.json`. The por
 itself. If an old `config.json` lies next to the exe and there is none in `%APPDATA%` yet, LaunchGrid copies it there
 once.
 
-**Starting with Windows:** switch on *Mit Windows starten* (start with Windows) in the [settings](#8-settings).
+**Starting with Windows:** switch on *Start with Windows* in the [settings](#8-settings).
 
-**Updating:** quit LaunchGrid (tray icon → *Beenden*), then run the new installer or replace the exe. Your tiles and
+**Updating:** quit LaunchGrid (tray icon → *Quit*), then run the new installer or replace the exe. Your tiles and
 settings are kept.
 
-**Uninstalling:** uninstall it in the Windows settings. For the portable exe, switch off *Mit Windows starten* first,
+**Uninstalling:** uninstall it in the Windows settings. For the portable exe, switch off *Start with Windows* first,
 then quit LaunchGrid and delete the file. Your configuration stays in `%APPDATA%\LaunchGrid`; delete that folder if you
 no longer need it.
 
@@ -64,7 +64,7 @@ it, look behind the small `^` arrow.
 
 ![LaunchGrid overlay with nine tiles, each with its launch key in the top left corner](docs/images/overlay-dark.png)
 
-On first launch there are three sample pages called *Alltag* (everyday), *Dev* and *System*, filled with Windows
+On first launch there are three sample pages called *Everyday*, *Dev* and *System*, filled with Windows
 programs. You can change or delete all of them.
 
 ## 3. Opening and closing
@@ -108,7 +108,7 @@ is not in the bottom row. The numeric keypad mode below avoids this.
 
 ![A 5×3 grid with the launch keys Q to T, A to G and Y to B](docs/images/grid-5x3.png)
 
-If *Einzeltasten-Start* (single-key launch) is switched off, the launch key only **selects** the tile, and **Enter**
+If *Single-key launch* is switched off, the launch key only **selects** the tile, and **Enter**
 launches it.
 
 ### Selecting tiles and changing pages
@@ -128,7 +128,7 @@ launches it.
 
 ### Numeric keypad mode
 
-With *Ziffernblock-Tasten (nur 3×3)* (numeric keypad keys, 3×3 only) the tiles are arranged like the keypad:
+With *Numpad keys (3×3 only)* switched on, the tiles are arranged like the keypad:
 
 ```
 7 8 9
@@ -176,19 +176,19 @@ or folder. While you drag, the tile under the pointer is highlighted. The change
 
 ### Tile editor
 
-Right-click a tile and choose *Kachel bearbeiten …* (edit tile), or *Kachel anlegen …* (create tile) on an empty one.
+Right-click a tile and choose *Edit tile …*, or *Create tile …* on an empty one.
 
 ![Tile editor with name, target, arguments and working directory](docs/images/tile-editor.png)
 
 | Field | Meaning |
 |---|---|
 | *Name* | Text on the tile. If empty, LaunchGrid uses the file name. |
-| *Programm / Datei / Ordner / Adresse* | Target: a program, file, folder or address such as `https://…`. *Durchsuchen …* (browse) selects a file. |
-| *Argumente* | Command line arguments, optional |
-| *Arbeitsverzeichnis* | Working directory, optional |
-| *Als Administrator starten* | Always launch as administrator |
+| *Program / file / folder / address* | The target, for example a program or an address such as `https://…`. *Browse …* selects a file. |
+| *Arguments* | Command line arguments, optional |
+| *Working directory* | Folder in which the program starts, optional |
+| *Run as administrator* | Always launch as administrator |
 
-**Enter** or *OK* saves, **Esc** or *Abbrechen* (cancel) discards, **Tab** moves to the next field. Saving with an empty
+**Enter** or *OK* saves, **Esc** or *Cancel* discards, **Tab** moves to the next field. Saving with an empty
 target clears the tile.
 
 Programs that Windows finds on its search path, such as `notepad.exe`, need no full path. Use the full path for
@@ -200,19 +200,19 @@ everything else. Environment variables such as `%USERPROFILE%` are **not** expan
 
 | Entry | Meaning |
 |---|---|
-| *Als Administrator starten* | Launch as administrator this time |
-| *Immer als Administrator* | Always launch as administrator (check mark = on) |
-| *Kachel schützen* | Protect the tile (check mark = on) |
-| *Kachel bearbeiten …* / *Kachel anlegen …* | Open the tile editor |
-| *Kachel leeren* | Clear the tile |
-| *Auf Seite verschieben* | Move to the first free tile of another page (only if there are several pages) |
-| *Konfiguration …* | Open the settings |
+| *Run as administrator* | Launch as administrator this time |
+| *Always run as administrator* | Do so on every launch (check mark = on) |
+| *Protect tile* | Dropped files no longer replace the tile (check mark = on) |
+| *Edit tile …* / *Create tile …* | Open the tile editor |
+| *Clear tile* | Remove the assignment |
+| *Move to page* | Move to the first free tile of another page (only if there are several pages) |
+| *Settings …* | Open the settings |
 
-On an empty tile the menu contains only *Kachel anlegen …* and *Konfiguration …*. The menu can also be used with the
+On an empty tile the menu contains only *Create tile …* and *Settings …*. The menu can also be used with the
 arrow keys, Enter and Esc.
 
-**What protection does:** files dropped from Explorer can no longer replace a protected tile; it shows *Geschützt*
-(protected) instead. You can still edit, clear and move it.
+**What protection does:** files dropped from Explorer can no longer replace a protected tile; it shows *Protected*
+instead. You can still edit, clear and move it.
 
 ### What the symbols mean
 
@@ -235,13 +235,13 @@ Only **one** step can be undone. Saving the settings or reloading the configurat
 ## 7. Pages
 
 LaunchGrid has one to four pages. The dots at the bottom show which page is open, with its name on the left. Manage pages
-in the settings (**F2**) under *SEITEN* (pages):
+in the settings (**F2**) under *PAGES*:
 
 - **Add:** click `+` next to the heading.
 - **Rename:** click the name and type, up to 24 characters. Enter confirms, Esc restores the old name.
 - **Delete:** click `×`. The last remaining page cannot be deleted.
 
-Changes take effect only when you click *Speichern* (save).
+Changes take effect only when you click *Save*.
 
 > **Careful:** deleting a page also deletes its tiles, and Ctrl + Z does not bring them back. Until you save, Esc cancels
 > the deletion. After that, the only way back is the [backup copy](#backup-and-broken-files).
@@ -251,51 +251,61 @@ longer fit are only hidden. They reappear when you choose a larger grid.
 
 ## 8. Settings
 
-Open the settings with **F2** in the overlay, with *Einstellungen …* in the tray menu or with *Konfiguration …* in the
-tile menu. Changes take effect when you click ***Speichern*** (save). **Esc** discards them. Drag the window by its
+Open the settings with **F2** in the overlay, or with *Settings …* in the tray menu or the
+tile menu. Changes take effect when you click ***Save***. **Esc** discards them. Drag the window by its
 header to move it.
 
 ![Settings window with its four sections](docs/images/settings.png)
 
 (The screenshot shows a custom hotkey and page names.)
 
-**RASTER & GEOMETRIE** (grid and geometry)
+**GRID & GEOMETRY**
 
 | Option | Meaning | Default |
 |---|---|---|
-| *Matrix-Layout* | Grid size: 3×3, 4×3, 5×3 or 6×2 | 3×3 |
-| *Kachelgröße* | Tile size, 80 to 200 pixels | 112 × 104 |
-| *Abstand (Gap)* | Space between tiles, 0 to 32 pixels | 10 |
+| *Grid layout* | Columns × rows: 3×3, 4×3, 5×3 or 6×2 | 3×3 |
+| *Tile size* | Width × height, 80 to 200 pixels | 112 × 104 |
+| *Gap* | Space between tiles, 0 to 32 pixels | 10 |
 
-**DARSTELLUNG & FOKUS** (appearance and focus)
-
-| Option | Meaning | Default |
-|---|---|---|
-| *Glas-Effekt* | Glass effect: overlay and menus are slightly transparent | on |
-| *Beschriftungen einblenden* | Show tile names | on |
-| *Starttasten einblenden* | Show launch keys; they work even when hidden | on |
-| *Fokus-Glow* | Selected tile glows; if off, it gets a thin border instead | on |
-| *Akzentfarbe* | Accent colour: Blau (blue), Cyan, Amber or Slate | Blau |
-
-**SEITEN** (pages): see [Pages](#7-pages).
-
-**BEDIENUNG & HOTKEYS** (operation and hotkeys)
+**APPEARANCE & FOCUS**
 
 | Option | Meaning | Default |
 |---|---|---|
-| *Globaler Hotkey* | Key combination that opens and closes the overlay | Alt + Space |
-| *Einzeltasten-Start* | Launch key starts the tile at once; if off, it only selects it | on |
-| *Maus-Daumentaste (XButton1)* | Thumb button opens and closes the overlay; it then no longer works as "Back" in other programs | off |
-| *Ziffernblock-Tasten (nur 3×3)* | [Numeric keypad mode](#numeric-keypad-mode) | off |
-| *Zuletzt gestartete Kachel vorwählen* | Preselect the tile launched last, so Enter repeats it. It is forgotten when LaunchGrid quits. | off |
-| *Mit Windows starten* | Start with Windows | off |
+| *Glass effect* | Overlay and menus are slightly transparent | on |
+| *Show labels* | Show the tile names | on |
+| *Show launch keys* | Show them on the tiles; they work even when hidden | on |
+| *Focus glow* | Selected tile glows; if off, it gets a thin border instead | on |
+| *Accent colour* | Blue, Cyan, Amber or Slate | Blue |
+| *Language* | Auto, English or Deutsch, see [Language](#language) | Auto |
+
+**PAGES:** see [Pages](#7-pages).
+
+**CONTROLS & HOTKEYS**
+
+| Option | Meaning | Default |
+|---|---|---|
+| *Global hotkey* | Key combination that opens and closes the overlay | Alt + Space |
+| *Single-key launch* | Launch key starts the tile at once; if off, it only selects it | on |
+| *Mouse thumb button (XButton1)* | Thumb button opens and closes the overlay; it then no longer works as "Back" in other programs | off |
+| *Numpad keys (3×3 only)* | [Numeric keypad mode](#numeric-keypad-mode) | off |
+| *Preselect the last launched tile* | Enter then launches it again. The tile is forgotten when LaunchGrid quits. | off |
+| *Start with Windows* | Start LaunchGrid when you sign in | off |
 
 **Changing the hotkey:** click the field and press the new combination. It needs at least one of Ctrl, Alt, Shift or Win,
 plus Space, a letter, a digit or F1 to F12. Esc cancels. Windows intercepts some combinations, especially with Win; enter
 those in the [configuration file](#10-configuration-file).
 
-***Standard zurücksetzen*** (reset to defaults) resets all options, including hotkey and autostart. Pages and tiles are
-kept. This, too, takes effect only after *Speichern*.
+***Reset to defaults*** resets all options, including hotkey, language and autostart. Pages and tiles are kept. This, too,
+takes effect only after *Save*.
+
+### Language
+
+With *Auto*, LaunchGrid follows the display language of Windows: German on a German Windows, English on any other. Choose
+*English* or *Deutsch* to set the language yourself. It changes as soon as you click *Save*, without a restart.
+
+- On first launch, the sample pages and tiles get names in the current language. These names are your data, so they stay
+  the same when you change the language later.
+- The buttons of Windows dialogs, such as *Yes* and *No*, always follow Windows.
 
 ## 9. Tray menu and light/dark mode
 
@@ -305,14 +315,14 @@ Right-click the tray icon to open the menu. A left click opens the overlay.
 
 | Entry | Meaning |
 |---|---|
-| *Einstellungen …* | Open the settings |
-| *Konfigurationsdatei öffnen* | Open the configuration file in Notepad |
-| *Neu laden* | Reload the configuration file |
-| *Dunkles Design* | Switch between dark and light for now |
-| *Beenden* | Quit LaunchGrid |
+| *Settings …* | Open the settings |
+| *Open configuration file* | Open it in Notepad |
+| *Reload* | Read the configuration file again |
+| *Dark mode* | Switch between dark and light for now |
+| *Quit* | Quit LaunchGrid |
 
 LaunchGrid follows the Windows app mode (*Settings → Personalization → Colors*) and switches along with it while running.
-*Dunkles Design* is meant for trying out the other mode: it is not saved, and the next change of the Windows mode
+*Dark mode* is meant for trying out the other mode: it is not saved, and the next change of the Windows mode
 overrides it.
 
 ![The overlay in light mode](docs/images/overlay-light.png)
@@ -322,9 +332,9 @@ overrides it.
 Everything is stored in `%APPDATA%\LaunchGrid\config.json`. You rarely need to edit it yourself, except for
 `open_at_cursor` and unusual hotkeys.
 
-1. Choose *Konfigurationsdatei öffnen* in the tray menu.
+1. Choose *Open configuration file* in the tray menu.
 2. Edit and save the file.
-3. Choose *Neu laden* in the tray menu. No restart is needed.
+3. Choose *Reload* in the tray menu. No restart is needed.
 
 > **Reload right after editing.** Until then LaunchGrid works with the old version. If you change a tile or save the
 > settings in the meantime, it overwrites your edits.
@@ -346,6 +356,7 @@ Example:
   "autostart": false,
   "remember_last": false,
   "accent": "blue",
+  "language": "auto",
   "tile_w": 112,
   "tile_h": 104,
   "gap": 10,
@@ -382,6 +393,7 @@ In JSON, every backslash must be doubled: `C:\\Tools\\app.exe`.
 | `autostart` | `true`, `false` | `false` | Start with Windows. Use the settings window to switch it off: changing the file to `false` does not remove the existing Windows entry. |
 | `remember_last` | `true`, `false` | `false` | Preselect the tile launched last |
 | `accent` | `"blue"`, `"cyan"`, `"amber"`, `"slate"` | `"blue"` | Accent colour |
+| `language` | `"auto"`, `"en"`, `"de"` | `"auto"` | Language of the user interface; `auto` follows Windows |
 | `tile_w`, `tile_h` | 80 to 200 | `112`, `104` | Tile width and height; values outside the range are adjusted |
 | `gap` | 0 to 32 | `10` | Space between tiles; adjusted likewise |
 | `pages` | 1 to 4 pages | sample pages | Each page has a `name` and up to 15 `tiles` |
@@ -406,9 +418,9 @@ Tiles are listed row by row, from left to right. `{}` is an empty tile.
 ### Backup and broken files
 
 - **`config.json.bak`** is the previous version. LaunchGrid replaces it each time it saves, so copy it soon if you need it.
-  To restore it, rename it to `config.json` and choose *Neu laden*.
+  To restore it, rename it to `config.json` and choose *Reload*.
 - **Broken file:** if the file contains a syntax error, LaunchGrid shows the sample tiles and uses the default settings. It
-  leaves your file alone and puts a copy next to it as `config.json.broken`. Correct the file and choose *Neu laden*
+  leaves your file alone and puts a copy next to it as `config.json.broken`. Correct the file and choose *Reload*
   **before** changing anything in LaunchGrid, because the next save replaces it.
 
 ## 11. Recipes
@@ -426,7 +438,7 @@ Enter these values in the [tile editor](#tile-editor), or as `path`, `args` and 
 | Services | `services.msc` | |
 | Edit the registry | `regedit.exe` | |
 
-Put paths with spaces inside *Argumente* in quotation marks. The *target* itself needs none.
+Put paths with spaces inside *Arguments* in quotation marks. The *target* itself needs none.
 
 **Starting a set of programs:** put them on one page, hold **Shift** and press their launch keys one after another.
 Press Esc when you are done.
@@ -441,19 +453,18 @@ terminal for each project.
 | The overlay does not appear | Check in Task Manager whether `launchgrid.exe` is running. Click the tray icon: if the overlay opens, the hotkey is the problem, so choose another one. |
 | The hotkey does nothing while a certain program is in front | That program may be running as administrator while another program owns the hotkey. Choose a hotkey nobody else uses. |
 | No tray icon | Look behind the `^` arrow and drag the icon to the taskbar. |
-| A launch key changes nothing but the selection | *Einzeltasten-Start* is off. Press Enter or switch it on. |
-| The keypad does not launch tiles | Num Lock must be on, the grid must be 3×3 and *Ziffernblock-Tasten* must be on. |
+| A launch key changes nothing but the selection | *Single-key launch* is off. Press Enter or switch it on. |
+| The keypad does not launch tiles | Num Lock must be on, the grid must be 3×3 and *Numpad keys* must be on. |
 | A tile is grey with `!` | The target was moved or deleted. Edit the tile and use the full path. |
-| *Start fehlgeschlagen* (launch failed) | Windows could not start the target. Check target and working directory in the tile editor. |
+| *Launch failed* | Windows could not start the target. Check target and working directory in the tile editor. |
 | Launching as administrator does nothing | The Windows confirmation prompt was declined or is behind another window. |
-| A file cannot be dropped on a tile | The tile is protected. Right-click it and uncheck *Kachel schützen*. |
-| Changes to `config.json` have no effect | Choose *Neu laden* in the tray menu. |
+| A file cannot be dropped on a tile | The tile is protected. Right-click it and uncheck *Protect tile*. |
+| Changes to `config.json` have no effect | Choose *Reload* in the tray menu. |
 | Suddenly only the sample tiles are there | The configuration file contains an error, see [Backup and broken files](#backup-and-broken-files). |
-| "Back" on the mouse no longer works | *Maus-Daumentaste (XButton1)* reserves this button. Switch it off. |
+| "Back" on the mouse no longer works | *Mouse thumb button (XButton1)* reserves this button. Switch it off. |
 
 ## 13. Known limitations
 
-- The user interface is available in German only.
 - Launch keys follow the QWERTZ layout and cannot be assigned individually.
 - Tiles always show the icon of their target; custom icons are not supported.
 - For targets on network drives, LaunchGrid does not check whether they exist. A missing one is not marked with `!`.

@@ -2,3 +2,4 @@
 *.exe binary
 *.ico binary
 *.res binary
+*.mo binary

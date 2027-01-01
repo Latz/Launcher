@@ -4,7 +4,7 @@
 
 Ein kleiner, resident laufender Programmstarter für Windows. Hotkey drücken, Kachel wählen (meist mit **einer** Taste), fertig – ohne Tippen und ohne Suchfeld.
 
-![Overlay mit neun Kacheln](docs/images/overlay-dark.png)
+![Overlay mit neun Kacheln](docs/images/de/overlay-dark.png)
 
 ## 1. Start und Installation
 
@@ -42,7 +42,7 @@ Jede Kachel zeigt oben links ihre **Starttaste**.
 | **?** oder **F1** | Tastenübersicht ein-/ausblenden (Esc oder Klick schließt sie) |
 | **Esc** | Schließen |
 
-![Tastenübersicht](docs/images/help.png)
+![Tastenübersicht](docs/images/de/help.png)
 
 Tastenbelegung je nach Raster (die ersten Spalten der Zeilen):
 
@@ -52,7 +52,7 @@ ASDFGH
 YXCVBN
 ```
 
-![Raster 5×3 mit Starttasten](docs/images/grid-5x3.png)
+![Raster 5×3 mit Starttasten](docs/images/de/grid-5x3.png)
 
 - 3×3: `Q W E / A S D / Y X C`, 4×3: `Q W E R / A S D F / Y X C V` usw.
 - **Ziffernblock-Modus** (nur 3×3): `7 8 9 / 4 5 6 / 1 2 3`. Dann gehören die Ziffern den Kacheln; Seiten wechselst du mit Tab/Leertaste.
@@ -69,12 +69,12 @@ YXCVBN
 | Mausrad | Seite wechseln |
 | Klick auf einen Seitenpunkt (unten) | Direkt zu dieser Seite |
 | Lang auf Kachel klicken (Cursor wird zum Verschiebe-Kreuz), dann auf andere Kachel ziehen | Kacheln tauschen (auf eine leere Kachel = verschieben). Beim Ziehen kurz über einem Seitenpunkt verweilen (oder Mausrad) wechselt die Seite, so lässt sich die Kachel auf eine andere Seite legen. |
-| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Immer als Administrator* (Häkchen: Kachel startet künftig immer mit Admin-Rechten, Schild am Icon), *Kachel schützen* (Häkchen: eine auf die Kachel gezogene Datei ersetzt sie nicht mehr), *Kachel bearbeiten …*, *Kachel leeren*, *Auf Seite verschieben* (erste freie Kachel der Seite), *Konfiguration …* (Einstellungen) |
-| Rechtsklick auf leere Kachel | *Kachel anlegen …*, *Konfiguration …* |
+| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Immer als Administrator* (Häkchen: Kachel startet künftig immer mit Admin-Rechten, Schild am Icon), *Kachel schützen* (Häkchen: eine auf die Kachel gezogene Datei ersetzt sie nicht mehr), *Kachel bearbeiten …*, *Kachel leeren*, *Auf Seite verschieben* (erste freie Kachel der Seite), *Einstellungen …* |
+| Rechtsklick auf leere Kachel | *Kachel anlegen …*, *Einstellungen …* |
 
-![Kachel beim Verschieben](docs/images/move-tile.png)
+![Kachel beim Verschieben](docs/images/de/move-tile.png)
 
-![Menü einer Kachel](docs/images/tile-menu.png)
+![Menü einer Kachel](docs/images/de/tile-menu.png)
 
 ## 5. Kacheln belegen (Drag & Drop)
 
@@ -88,11 +88,11 @@ Mehrere Dateien auf einmal: Die erste landet auf der Kachel unter dem Zeiger, di
 
 Kacheln, deren Ziel nicht mehr existiert, erscheinen grau mit „!“. Kacheln mit „Als Administrator“ tragen ein kleines Schild am Icon.
 
-![Kachel mit Admin-Schild und Kachel mit fehlendem Ziel](docs/images/tile-states.png)
+![Kachel mit Admin-Schild und Kachel mit fehlendem Ziel](docs/images/de/tile-states.png)
 
 **Kachel bearbeiten:** Rechtsklick → *Kachel bearbeiten …* (oder *Kachel anlegen …* auf einer leeren Kachel) öffnet ein Fenster mit Name, Ziel (Datei, Ordner oder Adresse wie `https://…`; **Durchsuchen …** wählt eine Datei aus), Argumente, Arbeitsverzeichnis und „Als Administrator“. Enter = OK, Esc = Abbrechen; ein leeres Ziel leert die Kachel.
 
-![Kachel-Editor](docs/images/tile-editor.png)
+![Kachel-Editor](docs/images/de/tile-editor.png)
 
 Ist die Kachel schon belegt, fragt LaunchGrid vor dem Ersetzen nach.
 
@@ -104,16 +104,18 @@ Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeig
 
 ## 7. Einstellungen
 
-Öffnen: Tray-Icon → Rechtsklick → *Einstellungen …*, Rechtsklick auf eine Kachel → *Konfiguration …* oder **F2** im Overlay. Änderungen gelten erst nach **Speichern**; **ESC** verwirft sie.
+Öffnen: Tray-Icon → Rechtsklick → *Einstellungen …*, Rechtsklick auf eine Kachel → *Einstellungen …* oder **F2** im Overlay. Änderungen gelten erst nach **Speichern**; **ESC** verwirft sie.
 
-![Einstellungsdialog](docs/images/settings.png)
+![Einstellungsdialog](docs/images/de/settings.png)
 
 | Bereich | Option |
 |---|---|
 | Raster & Geometrie | Matrix-Layout (3×3, 4×3, 5×3, 6×2), Kachelgröße (80–200 px), Abstand (0–32 px) |
-| Darstellung & Fokus | Glas-Effekt (halbtransparente Fläche), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow (zeigt die fokussierte Kachel; ausgeschaltet stattdessen ein Akzentrahmen), Akzentfarbe (Blau, Cyan, Amber, Slate) |
+| Darstellung & Fokus | Glas-Effekt (halbtransparente Fläche), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow (zeigt die fokussierte Kachel; ausgeschaltet stattdessen ein Akzentrahmen), Akzentfarbe (Blau, Cyan, Amber, Slate), Sprache (Auto, English, Deutsch) |
 | Seiten | Seiten anlegen (`+`), löschen (`×`, samt Kacheln) und umbenennen |
 | Bedienung & Hotkeys | Globaler Hotkey (Feld anklicken, Kombination drücken; mind. ein Modifier), Einzeltasten-Start, Maus-Daumentaste, Ziffernblock-Tasten, Zuletzt gestartete Kachel vorwählen, Mit Windows starten (Autostart) |
+
+**Sprache:** *Auto* folgt der Anzeigesprache von Windows (deutsches Windows: Deutsch, sonst Englisch). Die Umstellung gilt sofort nach **Speichern**. Namen von Seiten und Kacheln bleiben dabei unverändert.
 
 **Standard zurücksetzen** setzt nur die Einstellungen zurück; deine Kacheln bleiben erhalten.
 
@@ -142,6 +144,7 @@ Tray → *Neu laden* liest die geänderte Datei ein, ohne Neustart.
   "quick_launch": true,
   "remember_last": false,
   "accent": "blue",
+  "language": "auto",
   "tile_w": 112, "tile_h": 104, "gap": 10,
   "pages": [
     { "name": "Alltag", "tiles": [
@@ -158,6 +161,7 @@ Tray → *Neu laden* liest die geänderte Datei ein, ohne Neustart.
 - **open_at_cursor:** Overlay erscheint am Mauszeiger statt in der Bildschirmmitte.
 - **translucent:** Glas-Effekt: Overlay und Menüs halbtransparent. **glow:** Schein um die fokussierte Kachel. **autostart:** Start mit Windows (Eintrag unter `HKCU\…\Run`; ausgeschaltet wird er nur über den Einstellungsdialog entfernt).
 - **remember_last:** `true` wählt beim Öffnen die zuletzt gestartete Kachel vor.
+- **language:** `auto` (wie Windows), `en` oder `de`.
 - **keys:** `qwertz` oder `numpad`.
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
 - **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
@@ -168,11 +172,11 @@ Tray → *Neu laden* liest die geänderte Datei ein, ohne Neustart.
 
 Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *Neu laden*, *Dunkles Design*, *Beenden*. Linksklick öffnet das Overlay.
 
-![Tray-Menü](docs/images/tray-menu.png)
+![Tray-Menü](docs/images/de/tray-menu.png)
 
 Die Oberfläche folgt dem Windows-Farbmodus für Apps (*Einstellungen → Personalisierung → Farben*): hell oder dunkel, auch beim Umschalten im laufenden Betrieb. *Dunkles Design* schaltet zum Testen manuell um; das wird nicht gespeichert und beim nächsten Wechsel des Windows-Modus überschrieben.
 
-![Overlay im hellen Modus](docs/images/overlay-light.png)
+![Overlay im hellen Modus](docs/images/de/overlay-light.png)
 
 ## 10. Fehlersuche
 

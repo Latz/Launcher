@@ -12,7 +12,7 @@ A native application launcher for Windows: press the hotkey, pick a tile with **
 - Light and dark mode following the Windows setting
 - Portable, runs invisibly in the background (notification area icon)
 
-The user interface is in German.
+The user interface is available in English and German. By default it follows the display language of Windows.
 
 ## Download
 
@@ -34,15 +34,27 @@ The configuration is stored in `%APPDATA%\LaunchGrid\config.json`. See the [user
 
 ## Building and testing
 
-Requirements: Nim ≥ 2.0 and winim ≥ 3.9 (`nimble install winim`).
+Requirements: Nim ≥ 2.0, winim ≥ 3.9 and [gettext_i18n](https://github.com/Latz/nim_gettext_i18n) ≥ 0.6.0
+(`nimble install winim https://github.com/Latz/nim_gettext_i18n`).
 
 ```
 nim c src/launchgrid.nim      # options are set in config.nims
-nim r tests/tlayout.nim       # likewise tconfig, tpopup, tshadow, tshell
+nim r tests/tlayout.nim       # likewise tconfig, tlanguage, tpopup, tshadow, tshell
 ```
 
 LaunchGrid uses the shared core in [`../core`](../core), so it has to be built from within the whole
 [repository](../README.md).
+
+### Translations
+
+The texts in the source are English. After changing them, update the German translation and commit all three files in `lang`,
+because the `.mo` file is embedded in the exe:
+
+```
+i18n_tool makepot src lang/launchgrid.pot --domain=launchgrid
+i18n_tool merge lang/launchgrid-de.po lang/launchgrid.pot      # then translate the new texts in the .po file
+i18n_tool compile lang/launchgrid-de.po
+```
 
 ## License
 

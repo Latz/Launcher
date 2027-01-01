@@ -1,0 +1,296 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"X-Domain: launchgrid\n"
+
+#: config.nim:39
+msgid "Everyday"
+msgstr ""
+
+#: config.nim:39
+msgid "Calculator"
+msgstr ""
+
+#: config.nim:40
+#: settings.nim:104
+#: settings.nim:387
+msgid "Settings"
+msgstr ""
+
+#: config.nim:41
+msgid "Task Manager"
+msgstr ""
+
+#: config.nim:41
+msgid "Services"
+msgstr ""
+
+#: config.nim:41
+msgid "System Info"
+msgstr ""
+
+#: config.nim:42
+msgid "Command Prompt"
+msgstr ""
+
+#: config.nim:43
+msgid "Device Manager"
+msgstr ""
+
+#: config.nim:43
+msgid "Disks"
+msgstr ""
+
+#: config.nim:43
+msgid "Events"
+msgstr ""
+
+#: config.nim:105
+#: launchgrid.nim:425
+#: settings.nim:130
+#: settings.nim:240
+msgid "Page $1"
+msgstr ""
+
+#: launchgrid.nim:153
+msgid "Protected"
+msgstr ""
+
+#: launchgrid.nim:177
+msgid ""
+"Keyboard shortcuts\n"
+"\n"
+"Tile key – launch\n"
+"Shift + key – launch, keep open\n"
+"Ctrl + key – as administrator\n"
+"Arrows, Enter – select, launch\n"
+"Tab, 1–4 – switch page\n"
+"F2 – settings\n"
+"Right click – edit tile\n"
+"Hold + drag – move tile\n"
+"Ctrl + Z – undo\n"
+"? or F1 – this help\n"
+"Esc – close"
+msgstr ""
+
+#: launchgrid.nim:220
+msgid "Target not found: $1"
+msgstr ""
+
+#: launchgrid.nim:339
+msgid "Launch failed"
+msgstr ""
+
+#: launchgrid.nim:416
+#: tiledit.nim:122
+msgid "Run as administrator"
+msgstr ""
+
+#: launchgrid.nim:417
+msgid "Always run as administrator"
+msgstr ""
+
+#: launchgrid.nim:418
+msgid "Protect tile"
+msgstr ""
+
+#: launchgrid.nim:419
+msgid "Create tile …"
+msgstr ""
+
+#: launchgrid.nim:419
+msgid "Edit tile …"
+msgstr ""
+
+#: launchgrid.nim:421
+msgid "Clear tile"
+msgstr ""
+
+#: launchgrid.nim:426
+msgid "Move to page"
+msgstr ""
+
+#: launchgrid.nim:428
+#: launchgrid.nim:474
+msgid "Settings …"
+msgstr ""
+
+#: launchgrid.nim:474
+msgid "Open configuration file"
+msgstr ""
+
+#: launchgrid.nim:474
+msgid "Reload"
+msgstr ""
+
+#: launchgrid.nim:475
+msgid "Dark mode"
+msgstr ""
+
+#: launchgrid.nim:476
+msgid "Quit"
+msgstr ""
+
+#: launchgrid.nim:591
+msgid "Tile protected"
+msgstr ""
+
+#: launchgrid.nim:591
+msgid "“$1” will not be replaced (right click → Protect tile)."
+msgstr ""
+
+#: launchgrid.nim:598
+msgid "Replace “$1” with “$2”?"
+msgstr ""
+
+#: launchgrid.nim:712
+msgid "Direct2D/DirectWrite is not available"
+msgstr ""
+
+#: launchgrid.nim:739
+msgid "The hotkey “$1” is already in use (change “hotkey” in config.json)."
+msgstr ""
+
+#: settings.nim:74
+msgid "Blue"
+msgstr ""
+
+#: settings.nim:74
+msgid "Cyan"
+msgstr ""
+
+#: settings.nim:74
+msgid "Amber"
+msgstr ""
+
+#: settings.nim:74
+msgid "Slate"
+msgstr ""
+
+#: settings.nim:110
+msgid "GRID & GEOMETRY"
+msgstr ""
+
+#: settings.nim:114
+msgid "Grid layout"
+msgstr ""
+
+#: settings.nim:115
+msgid "Tile size"
+msgstr ""
+
+#: settings.nim:116
+msgid "Gap"
+msgstr ""
+
+#: settings.nim:118
+msgid "APPEARANCE & FOCUS"
+msgstr ""
+
+#: settings.nim:119
+msgid "Glass effect"
+msgstr ""
+
+#: settings.nim:120
+msgid "Show labels"
+msgstr ""
+
+#: settings.nim:121
+msgid "Show launch keys"
+msgstr ""
+
+#: settings.nim:122
+msgid "Focus glow"
+msgstr ""
+
+#: settings.nim:124
+msgid "Accent colour"
+msgstr ""
+
+#: settings.nim:125
+msgid "Language"
+msgstr ""
+
+#: settings.nim:128
+msgid "PAGES"
+msgstr ""
+
+#: settings.nim:136
+msgid "CONTROLS & HOTKEYS"
+msgstr ""
+
+#: settings.nim:137
+msgid "Global hotkey"
+msgstr ""
+
+#: settings.nim:138
+msgid "Press a shortcut …"
+msgstr ""
+
+#: settings.nim:140
+msgid "Single-key launch"
+msgstr ""
+
+#: settings.nim:141
+msgid "Mouse thumb button (XButton1)"
+msgstr ""
+
+#: settings.nim:142
+msgid "Numpad keys (3×3 only)"
+msgstr ""
+
+#: settings.nim:143
+msgid "Preselect the last launched tile"
+msgstr ""
+
+#: settings.nim:144
+msgid "Start with Windows"
+msgstr ""
+
+#: settings.nim:148
+msgid "Reset to defaults"
+msgstr ""
+
+#: settings.nim:149
+msgid "Save"
+msgstr ""
+
+#: tiledit.nim:46
+msgid "Name"
+msgstr ""
+
+#: tiledit.nim:46
+msgid "Program / file / folder / address"
+msgstr ""
+
+#: tiledit.nim:46
+msgid "Arguments"
+msgstr ""
+
+#: tiledit.nim:46
+msgid "Working directory"
+msgstr ""
+
+#: tiledit.nim:85
+msgid "Programs and files"
+msgstr ""
+
+#: tiledit.nim:85
+msgid "All files"
+msgstr ""
+
+#: tiledit.nim:110
+#: tiledit.nim:208
+msgid "Edit tile"
+msgstr ""
+
+#: tiledit.nim:133
+msgid "Cancel"
+msgstr ""
+
+#: tiledit.nim:133
+msgid "Browse …"
+msgstr ""

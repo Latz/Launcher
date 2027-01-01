@@ -1,0 +1,311 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"X-Domain: launchgrid\n"
+
+#: config.nim:39
+msgid "Everyday"
+msgstr "Alltag"
+
+#: config.nim:39
+msgid "Calculator"
+msgstr "Rechner"
+
+#: config.nim:40
+#: settings.nim:104
+#: settings.nim:387
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: config.nim:41
+msgid "Task Manager"
+msgstr "Taskmanager"
+
+#: config.nim:41
+msgid "Services"
+msgstr "Dienste"
+
+#: config.nim:41
+msgid "System Info"
+msgstr "Systeminfo"
+
+#: config.nim:42
+msgid "Command Prompt"
+msgstr "Eingabeaufforderung"
+
+#: config.nim:43
+msgid "Device Manager"
+msgstr "Geräte-Manager"
+
+#: config.nim:43
+msgid "Disks"
+msgstr "Datenträger"
+
+#: config.nim:43
+msgid "Events"
+msgstr "Ereignisse"
+
+#: config.nim:105
+#: launchgrid.nim:425
+#: settings.nim:130
+#: settings.nim:240
+msgid "Page $1"
+msgstr "Seite $1"
+
+#: launchgrid.nim:153
+msgid "Protected"
+msgstr "Geschützt"
+
+#: launchgrid.nim:177
+msgid ""
+"Keyboard shortcuts\n"
+"\n"
+"Tile key – launch\n"
+"Shift + key – launch, keep open\n"
+"Ctrl + key – as administrator\n"
+"Arrows, Enter – select, launch\n"
+"Tab, 1–4 – switch page\n"
+"F2 – settings\n"
+"Right click – edit tile\n"
+"Hold + drag – move tile\n"
+"Ctrl + Z – undo\n"
+"? or F1 – this help\n"
+"Esc – close"
+msgstr ""
+"Tastenkürzel\n"
+"\n"
+"Taste der Kachel – starten\n"
+"Umschalt + Taste – starten, offen lassen\n"
+"Strg + Taste – als Administrator\n"
+"Pfeile, Enter – Fokus, starten\n"
+"Tab, 1–4 – Seite wechseln\n"
+"F2 – Einstellungen\n"
+"Rechtsklick – Kachel bearbeiten\n"
+"Lang klicken + ziehen – verschieben\n"
+"Strg + Z – rückgängig\n"
+"? oder F1 – diese Hilfe\n"
+"Esc – schließen"
+
+#: launchgrid.nim:220
+msgid "Target not found: $1"
+msgstr "Ziel nicht gefunden: $1"
+
+#: launchgrid.nim:339
+msgid "Launch failed"
+msgstr "Start fehlgeschlagen"
+
+#: launchgrid.nim:416
+#: tiledit.nim:122
+msgid "Run as administrator"
+msgstr "Als Administrator starten"
+
+#: launchgrid.nim:417
+msgid "Always run as administrator"
+msgstr "Immer als Administrator"
+
+#: launchgrid.nim:418
+msgid "Protect tile"
+msgstr "Kachel schützen"
+
+#: launchgrid.nim:419
+msgid "Create tile …"
+msgstr "Kachel anlegen …"
+
+#: launchgrid.nim:419
+msgid "Edit tile …"
+msgstr "Kachel bearbeiten …"
+
+#: launchgrid.nim:421
+msgid "Clear tile"
+msgstr "Kachel leeren"
+
+#: launchgrid.nim:426
+msgid "Move to page"
+msgstr "Auf Seite verschieben"
+
+#: launchgrid.nim:428
+#: launchgrid.nim:474
+msgid "Settings …"
+msgstr "Einstellungen …"
+
+#: launchgrid.nim:474
+msgid "Open configuration file"
+msgstr "Konfigurationsdatei öffnen"
+
+#: launchgrid.nim:474
+msgid "Reload"
+msgstr "Neu laden"
+
+#: launchgrid.nim:475
+msgid "Dark mode"
+msgstr "Dunkles Design"
+
+#: launchgrid.nim:476
+msgid "Quit"
+msgstr "Beenden"
+
+#: launchgrid.nim:591
+msgid "Tile protected"
+msgstr "Kachel geschützt"
+
+#: launchgrid.nim:591
+msgid "“$1” will not be replaced (right click → Protect tile)."
+msgstr "„$1“ wird nicht ersetzt (Rechtsklick → Kachel schützen)."
+
+#: launchgrid.nim:598
+msgid "Replace “$1” with “$2”?"
+msgstr "„$1“ durch „$2“ ersetzen?"
+
+#: launchgrid.nim:712
+msgid "Direct2D/DirectWrite is not available"
+msgstr "Direct2D/DirectWrite nicht verfügbar"
+
+#: launchgrid.nim:739
+msgid "The hotkey “$1” is already in use (change “hotkey” in config.json)."
+msgstr "Der Hotkey „$1“ ist belegt („hotkey“ in config.json ändern)."
+
+#: settings.nim:74
+msgid "Blue"
+msgstr "Blau"
+
+#: settings.nim:74
+msgid "Cyan"
+msgstr "Cyan"
+
+#: settings.nim:74
+msgid "Amber"
+msgstr "Amber"
+
+#: settings.nim:74
+msgid "Slate"
+msgstr "Slate"
+
+#: settings.nim:110
+msgid "GRID & GEOMETRY"
+msgstr "RASTER & GEOMETRIE"
+
+#: settings.nim:114
+msgid "Grid layout"
+msgstr "Matrix-Layout"
+
+#: settings.nim:115
+msgid "Tile size"
+msgstr "Kachelgröße"
+
+#: settings.nim:116
+msgid "Gap"
+msgstr "Abstand (Gap)"
+
+#: settings.nim:118
+msgid "APPEARANCE & FOCUS"
+msgstr "DARSTELLUNG & FOKUS"
+
+#: settings.nim:119
+msgid "Glass effect"
+msgstr "Glas-Effekt"
+
+#: settings.nim:120
+msgid "Show labels"
+msgstr "Beschriftungen einblenden"
+
+#: settings.nim:121
+msgid "Show launch keys"
+msgstr "Starttasten einblenden"
+
+#: settings.nim:122
+msgid "Focus glow"
+msgstr "Fokus-Glow"
+
+#: settings.nim:124
+msgid "Accent colour"
+msgstr "Akzentfarbe"
+
+#: settings.nim:125
+msgid "Language"
+msgstr "Sprache"
+
+#: settings.nim:128
+msgid "PAGES"
+msgstr "SEITEN"
+
+#: settings.nim:136
+msgid "CONTROLS & HOTKEYS"
+msgstr "BEDIENUNG & HOTKEYS"
+
+#: settings.nim:137
+msgid "Global hotkey"
+msgstr "Globaler Hotkey"
+
+#: settings.nim:138
+msgid "Press a shortcut …"
+msgstr "Tastenkombination …"
+
+#: settings.nim:140
+msgid "Single-key launch"
+msgstr "Einzeltasten-Start"
+
+#: settings.nim:141
+msgid "Mouse thumb button (XButton1)"
+msgstr "Maus-Daumentaste (XButton1)"
+
+#: settings.nim:142
+msgid "Numpad keys (3×3 only)"
+msgstr "Ziffernblock-Tasten (nur 3×3)"
+
+#: settings.nim:143
+msgid "Preselect the last launched tile"
+msgstr "Zuletzt gestartete Kachel vorwählen"
+
+#: settings.nim:144
+msgid "Start with Windows"
+msgstr "Mit Windows starten"
+
+#: settings.nim:148
+msgid "Reset to defaults"
+msgstr "Standard zurücksetzen"
+
+#: settings.nim:149
+msgid "Save"
+msgstr "Speichern"
+
+#: tiledit.nim:46
+msgid "Name"
+msgstr "Name"
+
+#: tiledit.nim:46
+msgid "Program / file / folder / address"
+msgstr "Programm / Datei / Ordner / Adresse"
+
+#: tiledit.nim:46
+msgid "Arguments"
+msgstr "Argumente"
+
+#: tiledit.nim:46
+msgid "Working directory"
+msgstr "Arbeitsverzeichnis"
+
+#: tiledit.nim:85
+msgid "Programs and files"
+msgstr "Programme und Dateien"
+
+#: tiledit.nim:85
+msgid "All files"
+msgstr "Alle Dateien"
+
+#: tiledit.nim:110
+#: tiledit.nim:208
+msgid "Edit tile"
+msgstr "Kachel bearbeiten"
+
+#: tiledit.nim:133
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: tiledit.nim:133
+msgid "Browse …"
+msgstr "Durchsuchen …"

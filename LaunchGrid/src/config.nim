@@ -1,12 +1,16 @@
 ## config.json: Laden/Speichern, Standardwerte, Hotkey-Parser (ohne Win32-Abhängigkeit).
-import std/[json, os, strutils]
+import std/[json, os]
+import gettext_i18n
 import ../../core/hotkey as hkcore
 import ../../core/config_util
+
+useDomain "launchgrid"
 
 const
   MaxSlots* = 15   # größtes Preset (5x3); so gehen beim Wechsel des Rasters keine Kacheln verloren
   Presets* = [(3, 3), (4, 3), (5, 3), (6, 2)]
   Accents* = ["blue", "cyan", "amber", "slate"]
+  Languages* = ["auto", "en", "de"]   # auto = display language of Windows
 
 type
   Tile* = object
@@ -21,6 +25,7 @@ type
     openAtCursor*, numpad*, mouseTrigger*: bool
     hideLabels*, hideKeys*, translucent*, quickLaunch*, glow*, autostart*, rememberLast*: bool   # Namen ausblenden, leicht durchsichtig, Taste startet sofort
     accent*: string   # blue | cyan | amber | slate
+    language*: string   # auto | en | de
     cols*, rows*, tileW*, tileH*, gap*: int   # Raster (nur Presets), Kachelgröße und Abstand bei 96 DPI
     pages*: seq[Page]   # 1..4
 
@@ -30,18 +35,18 @@ proc page(name: string, t: openArray[(string, string)]): Page =
 
 proc defaultConfig*(): Config =
   Config(hotkey: "Alt+Space", cols: 3, rows: 3, tileW: 112, tileH: 104, gap: 10,
-         translucent: true, quickLaunch: true, glow: true, accent: "blue", pages: @[
-    page("Alltag", {"Explorer": "explorer.exe", "Notepad": "notepad.exe", "Rechner": "calc.exe",
-      "Terminal": "wt.exe", "Einstellungen": "ms-settings:", "Paint": "mspaint.exe",
-      "Taskmanager": "taskmgr.exe", "Dienste": "services.msc", "Systeminfo": "msinfo32.exe"}),
-    page("Dev", {"Eingabeaufforderung": "cmd.exe", "PowerShell": "powershell.exe", "Registry": "regedit.exe"}),
-    page("System", {"Geräte-Manager": "devmgmt.msc", "Datenträger": "diskmgmt.msc", "Ereignisse": "eventvwr.msc"})])
+         translucent: true, quickLaunch: true, glow: true, accent: "blue", language: "auto", pages: @[
+    page(tr"Everyday", {"Explorer": "explorer.exe", "Notepad": "notepad.exe", tr"Calculator": "calc.exe",
+      "Terminal": "wt.exe", tr"Settings": "ms-settings:", "Paint": "mspaint.exe",
+      tr"Task Manager": "taskmgr.exe", tr"Services": "services.msc", tr"System Info": "msinfo32.exe"}),
+    page("Dev", {tr"Command Prompt": "cmd.exe", "PowerShell": "powershell.exe", "Registry": "regedit.exe"}),
+    page("System", {tr"Device Manager": "devmgmt.msc", tr"Disks": "diskmgmt.msc", tr"Events": "eventvwr.msc"})])
 
 proc toJson*(c: Config): JsonNode =
   result = %*{"hotkey": c.hotkey, "open_at_cursor": c.openAtCursor, "mouse_trigger": c.mouseTrigger,
               "keys": (if c.numpad: "numpad" else: "qwertz"),
               "grid": $c.cols & "x" & $c.rows, "hide_labels": c.hideLabels, "hide_keys": c.hideKeys, "translucent": c.translucent,
-              "quick_launch": c.quickLaunch, "glow": c.glow, "autostart": c.autostart, "remember_last": c.rememberLast, "accent": c.accent, "tile_w": c.tileW, "tile_h": c.tileH, "gap": c.gap, "pages": []}
+              "quick_launch": c.quickLaunch, "glow": c.glow, "autostart": c.autostart, "remember_last": c.rememberLast, "accent": c.accent, "language": c.language, "tile_w": c.tileW, "tile_h": c.tileH, "gap": c.gap, "pages": []}
   for p in c.pages:
     var last = c.cols * c.rows - 1   # mindestens das sichtbare Raster, dahinter nur bis zur letzten belegten Kachel
     for i, t in p.tiles:
@@ -65,6 +70,7 @@ proc fromJson*(n: JsonNode): Config =
                   cols: d.cols, rows: d.rows, hideLabels: n{"hide_labels"}.getBool(false), hideKeys: n{"hide_keys"}.getBool(false),
                   translucent: n{"translucent"}.getBool(true), quickLaunch: n{"quick_launch"}.getBool(true), glow: n{"glow"}.getBool(true), autostart: n{"autostart"}.getBool(false), rememberLast: n{"remember_last"}.getBool(false),
                   accent: (if n{"accent"}.getStr in Accents: n{"accent"}.getStr else: d.accent),
+                  language: (if n{"language"}.getStr in Languages: n{"language"}.getStr else: d.language),
                   tileW: clamp(n{"tile_w"}.getInt(d.tileW), 80, 200),   # Icon + Badge brauchen Platz
                   tileH: clamp(n{"tile_h"}.getInt(d.tileH), 80, 200),
                   gap: clamp(n{"gap"}.getInt(d.gap), 0, 32))
@@ -96,7 +102,7 @@ proc parseHotkey*(s: string): tuple[ok: bool, mods, vk: int] =
   if h.ok and h.vk <= 0x7B: (true, h.mods.int, h.vk.int) else: (false, 0, 0)   # Grid bietet nur F1..F12 an
 
 proc addPage*(c: var Config) =
-  if c.pages.len < 4: c.pages.add Page(name: "Seite " & $(c.pages.len + 1))
+  if c.pages.len < 4: c.pages.add Page(name: tr("Page $1", [$(c.pages.len + 1)]))
 
 proc removePage*(c: var Config, i: int) =
   if c.pages.len > 1 and i in 0 ..< c.pages.len: c.pages.delete i
