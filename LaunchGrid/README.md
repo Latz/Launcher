@@ -30,7 +30,7 @@ The files are not signed, so SmartScreen may warn on first launch.
 3. Drag a file or folder from Explorer onto a tile.
 4. The key shown in the top left corner of the tile launches it. `?` lists all keys, `F2` opens the settings.
 
-The configuration is stored in `%APPDATA%\LaunchGrid\config.json`. See the [user manual](MANUAL.md) (German) for everything else.
+The configuration is stored in `%APPDATA%\LaunchGrid\config.json`. See the [user manual](MANUAL.md) ([German version](MANUAL.de.md)) for everything else.
 
 ## Building and testing
 
