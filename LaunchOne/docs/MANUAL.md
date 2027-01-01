@@ -1,212 +1,216 @@
-# LaunchOne – Benutzerhandbuch
+# LaunchOne – User Manual
 
-LaunchOne startet Programme mit zwei Tastendrücken: Ein Hotkey öffnet eine Kachel, eine einzelne
-Taste startet das Programm, das du dieser Taste zugewiesen hast. Es gibt kein Suchfeld und keine
-Liste. Du merkst dir einfach „`e` = Explorer, `t` = Terminal“.
+English | [Deutsch](MANUAL.de.md)
 
-## Inhalt
+LaunchOne starts programs with two key presses: a hotkey opens a tile, and a single key launches the
+program you assigned to it. There is no search box and no list. You simply remember
+"`e` = Explorer, `t` = Terminal".
+
+The user interface is available in English and German. This manual uses the English labels; see
+[Appearance and language](#7-appearance-and-language) for how to switch.
+
+## Contents
 
 1. [Installation](#1-installation)
-2. [Erste Schritte](#2-erste-schritte)
-3. [Programme starten](#3-programme-starten)
-4. [Tasten belegen](#4-tasten-belegen)
-5. [Das Einstellungsfenster](#5-das-einstellungsfenster)
-6. [Das Tray-Icon](#6-das-tray-icon)
-7. [Aussehen und Sprache](#7-aussehen-und-sprache)
-8. [Die Konfigurationsdatei](#8-die-konfigurationsdatei)
-9. [Animationen](#9-animationen)
-10. [Mit Windows starten](#10-mit-windows-starten)
-11. [Problemlösung](#11-problemlösung)
-12. [Deinstallieren](#12-deinstallieren)
+2. [First steps](#2-first-steps)
+3. [Launching programs](#3-launching-programs)
+4. [Assigning keys](#4-assigning-keys)
+5. [The settings window](#5-the-settings-window)
+6. [The tray icon](#6-the-tray-icon)
+7. [Appearance and language](#7-appearance-and-language)
+8. [The configuration file](#8-the-configuration-file)
+9. [Animations](#9-animations)
+10. [Starting with Windows](#10-starting-with-windows)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Uninstalling](#12-uninstalling)
 
 ---
 
 ## 1. Installation
 
-LaunchOne braucht kein Installationsprogramm. Es ist eine einzige Datei, `launchone.exe`.
+LaunchOne needs no installer. It is a single file, `launchone.exe`.
 
-1. Lege `launchone.exe` in einen beliebigen Ordner, zum Beispiel `C:\Tools\LaunchOne\`.
-2. Starte sie per Doppelklick.
+1. Put `launchone.exe` into any folder, for example `C:\Tools\LaunchOne\`.
+2. Start it with a double-click.
 
-Voraussetzung ist Windows 10 oder 11.
+Windows 10 or 11 is required.
 
-**Portabel oder installiert:** Liegt neben der `launchone.exe` eine Datei `config.json`, verwendet
-LaunchOne diese. Das eignet sich für einen USB-Stick. Andernfalls legt LaunchOne seine Einstellungen
-unter `%APPDATA%\KineticLauncher\config.json` ab.
+**Portable or installed:** If there is a `config.json` next to `launchone.exe`, LaunchOne uses it. This is
+handy for a USB stick. Otherwise LaunchOne keeps its settings in `%APPDATA%\KineticLauncher\config.json`.
 
-## 2. Erste Schritte
+## 2. First steps
 
-Nach dem Start erscheint kein Fenster, nur ein Symbol im Infobereich der Taskleiste (Tray) neben der
-Uhr. Ist es nicht zu sehen, liegt es eventuell hinter dem kleinen Pfeil `^`.
+No window appears after the start, only an icon in the notification area of the taskbar (tray) next to the
+clock. If you cannot see it, it may be hidden behind the small arrow `^`.
 
-1. Drücke **`Alt + Leertaste`**. In der Bildschirmmitte erscheint die Kachel.
-2. Drücke **`?`**. Die Kachel zeigt, welche Tasten belegt sind.
-3. Drücke **`n`**. Der Editor (Notepad) startet, und die Kachel blendet sich aus.
+1. Press **`Alt + Space`**. The tile appears in the center of the screen.
+2. Press **`?`**. The tile shows which keys are assigned.
+3. Press **`n`**. Notepad starts and the tile fades out.
 
-Beim ersten Start sind diese Tasten vorbelegt:
+These keys are assigned on first start:
 
-| Taste | Programm |
+| Key | Program |
 |---|---|
 | `e` | Explorer |
 | `t` | Windows Terminal |
-| `c` | Eingabeaufforderung |
+| `c` | Command Prompt |
 | `p` | PowerShell |
-| `n` | Editor (Notepad) |
-| `s` | Windows-Einstellungen |
-| `1` | Rechner |
+| `n` | Notepad |
+| `s` | Windows Settings |
+| `1` | Calculator |
 
-Alle Belegungen kannst du ändern, löschen oder ergänzen, siehe [Tasten belegen](#4-tasten-belegen).
-
-<p align="center">
-  <img src="images/tile-sunflower-dark.png" width="200" alt="Die Kachel wartet auf eine Taste">
-  <img src="images/tile-overview-dark.png" width="200" alt="Übersicht nach Druck auf ?">
-  <img src="images/tile-launch-dark.png" width="200" alt="Bestätigung nach dem Start">
-</p>
-
-## 3. Programme starten
-
-| Tasten | Wirkung |
-|---|---|
-| `Alt + Leertaste` | Kachel öffnen; nochmal drücken schließt sie |
-| eine belegte Taste | Programm starten, Kachel blendet aus |
-| `Umschalt` + Taste | Programm starten, **Kachel bleibt offen**, z. B. für mehrere Programme hintereinander |
-| `Strg` + Taste | Programm **als Administrator** starten (mit Windows-Rückfrage) |
-| `Strg` + `Umschalt` + Taste | **neue Instanz** starten, auch wenn die Taste sonst ein laufendes Fenster nach vorn holt |
-| `?` | Übersicht aller Belegungen ein- und ausblenden |
-| `F1` oder `Tab` gedrückt halten | Übersicht, solange die Taste gedrückt ist |
-| `Esc` oder Klick neben die Kachel | Kachel schließen |
-
-- Das Programm startet sofort. Die Animation auf der Kachel ist nur die Bestätigung und bremst nichts aus.
-- Drückst du eine **unbelegte Taste**, wackelt die Kachel kurz rot und bleibt offen.
-- Die Kachel öffnet sich auf dem Bildschirm, auf dem gerade der Mauszeiger ist.
-- **AltGr** zählt nicht als `Strg`. Zeichen wie `@` oder `€` lassen sich also normal belegen.
-
-## 4. Tasten belegen
-
-Es gibt drei Wege.
-
-### a) Per Drag-and-Drop (am schnellsten)
-
-1. Öffne mit `Alt + Leertaste` die Kachel.
-2. Ziehe eine `.exe` oder eine Verknüpfung (`.lnk`) aus dem Explorer, vom Desktop oder aus dem
-   Startmenü auf die Kachel.
-3. Die Kachel zeigt Icon und Namen des Programms und fragt nach der Taste.
-4. Drücke die gewünschte Taste. Fertig.
-
-Ist die Taste schon belegt, erscheint ein Hinweis, und du kannst eine andere Taste wählen.
-`Esc` bricht ab.
-
-> **Tipp:** Öffne die Kachel, *bevor* du mit dem Ziehen beginnst. Während du eine Datei
-> ziehst, bleibt die Kachel offen.
-
-### b) Im Einstellungsfenster
-
-Doppelklicke auf das Tray-Icon, siehe [Das Einstellungsfenster](#5-das-einstellungsfenster).
-Hier kannst du alles bearbeiten, auch Argumente, Ordner und Web-Adressen.
-
-### c) Direkt in der Datei
-
-Wähle im Tray-Menü „Konfiguration öffnen“, bearbeite die Datei und speichere sie. Beim nächsten
-Öffnen der Kachel lädt LaunchOne die Änderung von selbst; „Konfiguration neu laden“ im Tray-Menü
-geht auch. Das Format ist unter
-[Die Konfigurationsdatei](#8-die-konfigurationsdatei) beschrieben.
-
-### Was kann eine Taste starten?
-
-| Ziel | Beispiel |
-|---|---|
-| Programm im Suchpfad | `notepad.exe`, `wt.exe`, `mspaint` |
-| Programm mit vollem Pfad | `C:\Program Files\Mozilla Firefox\firefox.exe` |
-| Verknüpfung | `C:\Users\me\Desktop\Spiel.lnk` |
-| Ordner | `C:\Users\me\Downloads` |
-| Datei (öffnet im zugehörigen Programm) | `D:\Notizen\todo.txt` |
-| Web-Adresse | `https://github.com` |
-| Windows-Adresse | `ms-settings:`, `ms-settings:display` |
-| mit Umgebungsvariablen | `%USERPROFILE%\Documents` |
-
-**Argumente** werden an das Programm übergeben, zum Beispiel `--new-window` für einen Browser oder
-`-d C:\Projekte` für das Windows Terminal.
-
-**Tasten** sind genau ein Zeichen: Buchstaben, Ziffern, Umlaute und Satzzeichen (`#`, `.`, `ß` …).
-`?` ist für die Übersicht reserviert.
-
-## 5. Das Einstellungsfenster
-
-Du öffnest es mit einem Doppelklick auf das Tray-Icon oder über Rechtsklick → „Einstellungen …“.
-
-### Tab „Tasten“
-
-- Links stehen alle belegten Tasten. Ein Klick wählt eine aus.
-- Rechts bearbeitest du die ausgewählte Taste:
-  - **Taste:** das Zeichen, das startet
-  - **Bezeichnung:** Name für Kachel und Übersicht. Bleibt sie leer, wird der Dateiname verwendet.
-  - **Ziel:** Programm, Datei, Ordner oder Adresse. Mit **„Durchsuchen …“** wählst du eine Datei aus.
-  - **Argumente:** optional
-  - **Laufendes Fenster nach vorn holen statt neu starten:** Läuft das Programm schon, holt die Taste
-    sein Fenster nach vorn, statt eine zweite Instanz zu öffnen (`focus_or_launch`, siehe
-    [Kapitel 8](#8-die-konfigurationsdatei)). Bei Makros fehlt der Schalter, dort gilt er je Schritt in der Datei.
-- **„+ Neue Taste“** legt einen leeren Eintrag an.
-- **„Taste löschen“** entfernt die ausgewählte Taste nach einer Rückfrage.
-
-<p align="center"><img src="images/settings-keys-dark.png" width="600" alt="Tab Tasten im Einstellungsfenster"></p>
-
-### Tab „Allgemein“
-
-- **Hotkey zum Öffnen:** Klicke darauf und drücke die neue Kombination. Erlaubt sind mindestens eine
-  der Tasten `Strg`, `Alt`, `Umschalt` oder `Win` plus `A`–`Z`, `0`–`9`, `F1`–`F24`, Leertaste, Tab
-  oder Enter. `Esc` bricht ab.
-- **Groß-/Kleinschreibung unterscheiden:** Ist das eingeschaltet, können `t` und `T` verschiedene
-  Programme starten. Dann startet `Umschalt + t` das Programm von `T`, und die Kachel bleibt dabei
-  *nicht* offen.
-- **Am Mauszeiger öffnen:** Die Kachel erscheint unter dem Mauszeiger statt in der Bildschirmmitte.
-- **Ausklingdauer nach dem Start:** Wie lange die Start-Animation noch zu sehen ist, von 60 bis 2000 ms.
-
-<p align="center"><img src="images/settings-general-light.png" width="600" alt="Tab Allgemein im Einstellungsfenster, heller Modus"></p>
-
-**Speichern** übernimmt alles sofort. **Abbrechen**, `Esc` oder das Schließen des Fensters verwirft die
-Änderungen; gibt es ungespeicherte, fragt LaunchOne vorher nach. Ist eine Eingabe ungültig, etwa eine doppelt belegte Taste oder ein
-fehlendes Ziel, zeigt das Fenster eine Meldung und bleibt offen.
-
-## 6. Das Tray-Icon
-
-| Aktion | Wirkung |
-|---|---|
-| Linksklick | Kachel öffnen, auch wenn der Hotkey nicht verfügbar ist |
-| Doppelklick | Einstellungen öffnen |
-| Rechtsklick | Menü |
-
-Das Menü enthält:
-
-- **Einstellungen …**
-- **Konfiguration öffnen:** öffnet die `config.json` im Editor
-- **Konfiguration neu laden:** übernimmt Änderungen, die du von Hand an der Datei gemacht hast
-- **Heller Modus:** wechselt zwischen hell und dunkel
-- **Beenden**
-
-Meldungen erscheinen als Sprechblase am Tray-Icon, zum Beispiel „Hotkey belegt“, „Start
-fehlgeschlagen“ oder „config.json fehlerhaft“.
-
-## 7. Aussehen und Sprache
-
-- **Hell oder dunkel:** Anfangs folgt LaunchOne dem App-Modus von Windows (Einstellungen →
-  Personalisierung → Farben) und wechselt sofort mit, wenn du ihn änderst. Über „Heller Modus“ im
-  Tray-Menü legst du die Darstellung fest. Danach folgt LaunchOne Windows nicht mehr. Zurück zum
-  Automatikbetrieb geht es mit `"theme": "system"` in der Konfigurationsdatei.
-- **Sprache:** Deutsch, wenn die Windows-Anzeigesprache Deutsch ist, sonst Englisch.
+You can change, delete or add any of them, see [Assigning keys](#4-assigning-keys).
 
 <p align="center">
-  <img src="images/tile-cube-dark.png" width="200" alt="Dunkler Modus">
-  <img src="images/tile-cube-light.png" width="200" alt="Heller Modus">
+  <img src="images/tile-sunflower-dark.png" width="200" alt="The tile waiting for a key">
+  <img src="images/tile-overview-dark.png" width="200" alt="Overview after pressing ?">
+  <img src="images/tile-launch-dark.png" width="200" alt="Confirmation after the launch">
 </p>
 
-## 8. Die Konfigurationsdatei
+## 3. Launching programs
 
-Ablageort: `config.json` neben der Exe (portabel), sonst `%APPDATA%\KineticLauncher\config.json`.
+| Keys | Effect |
+|---|---|
+| `Alt + Space` | open the tile; press again to close it |
+| an assigned key | launch the program, the tile fades out |
+| `Shift` + key | launch the program, **the tile stays open**, e.g. to launch several programs in a row |
+| `Ctrl` + key | launch the program **as administrator** (Windows asks for confirmation) |
+| `Ctrl` + `Shift` + key | start a **new instance**, even if the key normally brings a running window to the front |
+| `?` | show or hide the overview of all keys |
+| hold `F1` or `Tab` | overview while the key is held |
+| `Esc` or a click next to the tile | close the tile |
+
+- The program starts immediately. The animation on the tile is only a confirmation and slows nothing down.
+- If you press an **unassigned key**, the tile briefly shakes in red and stays open.
+- The tile opens on the screen that contains the mouse pointer.
+- **AltGr** does not count as `Ctrl`, so characters such as `@` or `€` can be assigned normally.
+
+## 4. Assigning keys
+
+There are three ways.
+
+### a) Drag and drop (fastest)
+
+1. Open the tile with `Alt + Space`.
+2. Drag an `.exe` or a shortcut (`.lnk`) from Explorer, the desktop or the Start menu onto the tile.
+3. The tile shows the icon and name of the program and asks for a key.
+4. Press the desired key. Done.
+
+If the key is already assigned, a message appears and you can choose another one. `Esc` cancels.
+
+> **Tip:** Open the tile *before* you start dragging. It stays open while you drag a file.
+
+### b) In the settings window
+
+Double-click the tray icon, see [The settings window](#5-the-settings-window). Here you can edit
+everything, including arguments, folders and web addresses.
+
+### c) Directly in the file
+
+Choose "Open configuration file" in the tray menu, edit the file and save it. LaunchOne picks up the change
+the next time the tile opens; "Reload configuration" in the tray menu works too. The format is described in
+[The configuration file](#8-the-configuration-file).
+
+### What can a key launch?
+
+| Target | Example |
+|---|---|
+| program in the search path | `notepad.exe`, `wt.exe`, `mspaint` |
+| program with its full path | `C:\Program Files\Mozilla Firefox\firefox.exe` |
+| shortcut | `C:\Users\me\Desktop\Game.lnk` |
+| folder | `C:\Users\me\Downloads` |
+| file (opens in its associated program) | `D:\Notes\todo.txt` |
+| web address | `https://github.com` |
+| Windows address | `ms-settings:`, `ms-settings:display` |
+| with environment variables | `%USERPROFILE%\Documents` |
+
+**Arguments** are passed to the program, for example `--new-window` for a browser or `-d C:\Projects` for
+Windows Terminal.
+
+**Keys** are exactly one character: letters, digits, umlauts and punctuation (`#`, `.`, `ß` …).
+`?` is reserved for the overview.
+
+## 5. The settings window
+
+Open it with a double-click on the tray icon or with right click → "Settings …".
+
+### "Keys" tab
+
+- All assigned keys are listed on the left. Click one to select it.
+- Edit the selected key on the right:
+  - **Key:** the character that launches
+  - **Label:** name on the tile and in the overview. If empty, the file name is used.
+  - **Target:** program, file, folder or address. **"Browse …"** lets you pick a file.
+  - **Arguments:** optional
+  - **Bring running window to front instead of starting again:** If the program is already running, the key
+    brings its window to the front instead of opening a second instance (`focus_or_launch`, see
+    [chapter 8](#8-the-configuration-file)). Macros do not have this switch; there it is set per step in the file.
+- **"+ New key"** adds an empty entry.
+- **"Delete key"** removes the selected key after asking for confirmation.
+
+<p align="center"><img src="images/settings-keys-dark.png" width="600" alt="Keys tab of the settings window"></p>
+
+### "General" tab
+
+- **Hotkey to open:** Click it and press the new combination. It needs at least one of `Ctrl`, `Alt`, `Shift`
+  or `Win` plus `A`–`Z`, `0`–`9`, `F1`–`F24`, Space, Tab or Enter. `Esc` cancels.
+- **Case-sensitive keys:** When enabled, `t` and `T` can launch different programs. `Shift + t` then launches
+  the program of `T`, and the tile does *not* stay open.
+- **Open at the mouse pointer:** The tile appears under the mouse pointer instead of in the screen center.
+- **Fade-out after launch:** How long the launch animation remains visible, from 60 to 1000 ms (up to 2000 in
+  the file).
+- **Language:** Auto, English or Deutsch, see [Appearance and language](#7-appearance-and-language).
+
+<p align="center"><img src="images/settings-general-light.png" width="600" alt="General tab of the settings window, light mode"></p>
+
+**Save** applies everything immediately. **Cancel**, `Esc` or closing the window discards the changes;
+LaunchOne asks first if there are unsaved ones. If an entry is invalid, such as a key assigned twice or a
+missing target, the window shows a message and stays open.
+
+## 6. The tray icon
+
+| Action | Effect |
+|---|---|
+| left click | open the tile, even if the hotkey is not available |
+| double-click | open the settings |
+| right click | menu |
+
+The menu contains:
+
+- **Settings …**
+- **Open configuration file:** opens `config.json` in the editor
+- **Reload configuration:** applies changes you made to the file by hand
+- **Light mode:** switches between light and dark
+- **Start with Windows:** turns autostart on and off
+- **Exit**
+
+Messages appear as a balloon at the tray icon, for example when the hotkey is already in use, a launch
+failed or `config.json` is invalid.
+
+## 7. Appearance and language
+
+- **Light or dark:** At first LaunchOne follows the app mode of Windows (Settings → Personalization → Colors)
+  and switches along immediately when you change it. "Light mode" in the tray menu fixes the appearance;
+  from then on LaunchOne no longer follows Windows. To return to automatic mode, set `"theme": "system"` in
+  the configuration file.
+- **Language:** With "Auto", German if the display language of Windows is German, otherwise English. Choose
+  English or German permanently in the settings window ("General" tab); it takes effect when you save.
+  The labels of your keys stay as they are.
+
+<p align="center">
+  <img src="images/tile-cube-dark.png" width="200" alt="Dark mode">
+  <img src="images/tile-cube-light.png" width="200" alt="Light mode">
+</p>
+
+## 8. The configuration file
+
+Location: `config.json` next to the exe (portable), otherwise `%APPDATA%\KineticLauncher\config.json`.
 
 ```json
 {
   "hotkey": "Alt+Space",
   "theme": "system",
+  "language": "auto",
   "case_sensitive": false,
   "open_at_cursor": false,
   "outro_duration_ms": 180,
@@ -218,142 +222,135 @@ Ablageort: `config.json` neben der Exe (portabel), sonst `%APPDATA%\KineticLaunc
 }
 ```
 
-| Feld | Bedeutung | Standard |
+| Field | Meaning | Default |
 |---|---|---|
-| `hotkey` | Modifier (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) + Taste (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`), mit `+` verbunden, z. B. `Ctrl+Alt+Space` | `Alt+Space` |
-| `theme` | `system`, `dark` oder `light` | `system` |
-| `case_sensitive` | `t` und `T` getrennt belegbar | `false` |
-| `open_at_cursor` | Kachel am Mauszeiger statt in der Mitte | `false` |
-| `outro_duration_ms` | Dauer der Start-Animation in ms (60–2000) | `180` |
-| `bindings` | Taste → Eintrag mit `target` (Pflicht), `label` und `args` (optional) | – |
+| `hotkey` | modifiers (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) + key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`), joined with `+`, e.g. `Ctrl+Alt+Space` | `Alt+Space` |
+| `theme` | `system`, `dark` or `light` | `system` |
+| `language` | `auto` (display language of Windows), `en` or `de` | `auto` |
+| `case_sensitive` | `t` and `T` can be assigned separately | `false` |
+| `open_at_cursor` | tile at the mouse pointer instead of in the center | `false` |
+| `outro_duration_ms` | duration of the launch animation in ms (60–2000) | `180` |
+| `bindings` | key → entry with `target` (required), `label` and `args` (optional) | – |
 
-Jeder Eintrag (und jeder Makro-Schritt) kennt außerdem:
+Every entry (and every macro step) also supports:
 
-| Feld | Bedeutung | Standard |
+| Field | Meaning | Default |
 |---|---|---|
-| `workdir` | Arbeitsverzeichnis; leer = Ordner des Programms | – |
-| `focus_or_launch` | Läuft das Programm schon, wird sein Fenster nach vorn geholt (auch aus der Minimierung) statt eine neue Instanz zu starten | `false` |
-| `match_process` | Exe-Name des laufenden Prozesses, z. B. `vivaldi.exe`; leer = aus `target` ermittelt, auch durch Verknüpfungen hindurch | – |
-| `match_title` | Teil des Fenstertitels (ohne Groß/klein), um zwischen mehreren Fenstern desselben Programms zu wählen | – |
-| `type` | `single` oder `macro` | `single` |
+| `workdir` | working directory; empty = folder of the program | – |
+| `focus_or_launch` | if the program is already running, bring its window to the front (also from the minimized state) instead of starting a new instance | `false` |
+| `match_process` | exe name of the running process, e.g. `vivaldi.exe`; empty = derived from `target`, also through shortcuts | – |
+| `match_title` | part of the window title (case-insensitive), to choose between several windows of the same program | – |
+| `type` | `single` or `macro` | `single` |
 
-Für einzelne Tasten lässt sich `focus_or_launch` auch im Einstellungsfenster per Schalter setzen.
-Holt eine Taste ein Fenster nach vorn, statt zu starten, zieht sich auf der Kachel ein Rahmen nach
-innen zusammen und vor dem Namen steht ◎. Als Administrator (`Strg`) und mit `Strg + Umschalt` wird
-immer neu gestartet; `Strg + Umschalt` startet dabei ohne Administratorrechte und schließt die Kachel.
-Bei Tasten ohne `focus_or_launch` bleibt `Strg + Umschalt` „als Administrator, Kachel offen“.
-Gefunden werden Hauptfenster, wie Alt+Tab sie zeigt. Hängt das Programm, holt LaunchOne es nicht
-nach vorn, statt selbst mit einzufrieren.
+For single keys, `focus_or_launch` can also be switched in the settings window. When a key brings a window to
+the front instead of launching, a frame contracts on the tile and ◎ appears before the name. As administrator
+(`Ctrl`) and with `Ctrl + Shift`, the program is always started anew; `Ctrl + Shift` starts it without
+administrator rights and closes the tile. For keys without `focus_or_launch`, `Ctrl + Shift` still means
+"as administrator, tile stays open". LaunchOne finds main windows as shown by Alt+Tab. If the program hangs,
+LaunchOne does not bring it to the front, to avoid freezing along with it.
 
-**Makros** starten mit einer Taste mehrere Programme. Jeder Schritt hat dieselben Felder wie eine
-normale Taste:
+**Macros** launch several programs with one key. Each step has the same fields as a normal key:
 
 ```json
 "w": {
   "type": "macro",
-  "label": "Arbeitsplatz",
+  "label": "Workspace",
   "steps": [
     { "label": "Browser", "target": "C:\\Program Files\\Vivaldi\\Application\\vivaldi.exe", "focus_or_launch": true },
-    { "label": "Editor", "target": "code.exe", "args": "D:\\Projekte", "focus_or_launch": true, "match_title": "Projekte" },
+    { "label": "Editor", "target": "code.exe", "args": "D:\\Projects", "focus_or_launch": true, "match_title": "Projects" },
     { "label": "Terminal", "target": "wt.exe" }
   ]
 }
 ```
 
-Die Schritte starten nacheinander im Abstand von `stagger_ms` (Standard 130 ms, 0–2000). Jeder
-Schritt zündet auf der Kachel eine eigene Welle und zeigt kurz Icon und Name, z. B. „2/3 Editor“; ein
-nach vorn geholtes Fenster ist mit ◎ markiert. Schlägt ein Schritt fehl, blitzt ein kurzer roter Ring
-auf und eine Sprechblase nennt ihn; die übrigen Schritte laufen weiter. Nach dem letzten Schritt
-klingt die Kachel `close_after_ms` lang aus (Standard: `outro_duration_ms`) und blendet sich aus, mit
-`Umschalt` bleibt sie offen. Schließt du die Kachel vorher (`Esc`, Hotkey, Neu laden), starten die
-restlichen Schritte sofort. Ein Makro hat höchstens 255 Schritte.
+The steps start one after another, `stagger_ms` apart (default 130 ms, 0–2000). Each step fires its own wave
+on the tile and briefly shows icon and name, e.g. "2/3 Editor"; a window brought to the front is marked
+with ◎. If a step fails, a short red ring flashes and a balloon names the step; the remaining steps continue.
+After the last step the tile fades for `close_after_ms` (default: `outro_duration_ms`) and disappears; with
+`Shift` it stays open. If you close the tile earlier (`Esc`, hotkey, reload), the remaining steps start
+immediately. A macro has at most 255 steps.
 
 <p align="center">
-  <img src="images/macro-step1.png" width="190" alt="Schritt 1 von 3: laufendes Paint nach vorn geholt (◎)">
-  <img src="images/macro-step2.png" width="190" alt="Schritt 2 von 3: Eingabeaufforderung startet">
-  <img src="images/macro-step3.png" width="190" alt="Schritt 3 von 3: PowerShell startet">
-  <img src="images/macro-failed.png" width="190" alt="Fehlgeschlagener Schritt: roter Ring">
+  <img src="images/macro-step1.png" width="190" alt="Step 1 of 3: running Paint brought to the front (◎)">
+  <img src="images/macro-step2.png" width="190" alt="Step 2 of 3: Command Prompt starts">
+  <img src="images/macro-step3.png" width="190" alt="Step 3 of 3: PowerShell starts">
+  <img src="images/macro-failed.png" width="190" alt="Failed step: red ring">
 </p>
 
-*Ein Makro mit drei Schritten: Paint lief schon und wird nur nach vorn geholt (◎), dann starten
-Eingabeaufforderung und PowerShell. Rechts: Schritt 2 eines anderen Makros findet sein Ziel nicht.*
-Ein altes `color` stört nicht, es wird ignoriert. Makros bearbeitest du in der Datei; das
-Einstellungsfenster zeigt sie, ändert aber nur Taste und Bezeichnung und lässt die Schritte unberührt.
-Bekommt eine Taste im Einstellungsfenster ein neues Ziel, entfallen `match_process`, `match_title`
-und `workdir`, weil sie zum alten Programm gehörten. Eine leere Bezeichnung wird zum Dateinamen (bei
-Makros zur Taste).
+*A macro with three steps: Paint was already running and is only brought to the front (◎), then Command Prompt
+and PowerShell start. Right: step 2 of another macro cannot find its target.*
 
-**Hinweise:**
+An old `color` field does no harm, it is ignored. Macros are edited in the file; the settings window shows
+them but only changes their key and label and leaves the steps untouched. If a key gets a new target in the
+settings window, `match_process`, `match_title` and `workdir` are dropped because they belonged to the old
+program. An empty label becomes the file name (for macros, the key).
 
-- In JSON wird ein Backslash verdoppelt: `"C:\\Tools\\app.exe"`.
-- Unbekannte Felder bleiben beim Speichern aus dem Einstellungsfenster erhalten.
-- Ist die Datei fehlerhaft, meldet LaunchOne das am Tray-Icon und arbeitet mit der bisherigen
-  Konfiguration weiter. Beim allerersten Start nimmt es die Standardbelegung.
-- LaunchOne speichert die Datei so, dass ein Absturz oder Stromausfall mitten im Speichern sie nicht
-  beschädigt.
+**Notes:**
 
-## 9. Animationen
+- A backslash is doubled in JSON: `"C:\\Tools\\app.exe"`.
+- Unknown fields are kept when saving from the settings window.
+- If the file is invalid, LaunchOne reports it at the tray icon and continues with the previous
+  configuration. On the very first start it uses the default keys.
+- LaunchOne saves the file in such a way that a crash or power failure while saving does not damage it.
 
-Bei jedem Öffnen wählt die Kachel zufällig eine von 27 Animationen, nie zweimal dieselbe
-hintereinander. Jede hat eine ruhige Form, solange die Kachel wartet, und einen eigenen Effekt beim
-Start eines Programms.
+## 9. Animations
 
-Ripple · Lissajous · Partikel · Orbit · Wirbel · Equalizer · Polygone · Wellen · Raster ·
-Sonnenblume · Radar · EKG · Helix · Strahlen · Rose · Bögen · Tunnel · Sterne · Uhr · Pendel ·
-Schnee · Spirograph · Waben · Bälle · Unendlich · Würfel · Blob
+Each time it opens, the tile picks one of 27 animations at random, never the same one twice in a row. Each
+has a calm form while the tile is waiting and its own effect when a program is launched.
 
-Die Animationen kosten kaum Leistung. Solange die Kachel geschlossen ist, braucht LaunchOne
-0 % CPU.
+Ripple · Lissajous · Particles · Orbit · Vortex · Equalizer · Polygons · Waves · Grid ·
+Sunflower · Radar · ECG · Helix · Rays · Rose · Arcs · Tunnel · Stars · Clock · Pendulum ·
+Snow · Spirograph · Honeycomb · Balls · Infinity · Cube · Blob
 
-## 10. Mit Windows starten
+The animations need hardly any power. While the tile is closed, LaunchOne uses 0 % CPU.
 
-Rechtsklick auf das Tray-Icon → „Mit Windows starten“. Ein Häkchen zeigt, dass der Autostart aktiv
-ist; ein zweiter Klick schaltet ihn ab. LaunchOne trägt dazu den Pfad der Exe unter
-`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` ein. Hast du die Exe
-verschoben, ist das Häkchen weg: einmal klicken trägt den neuen Pfad ein.
+## 10. Starting with Windows
 
-LaunchOne läuft immer nur einmal. Ein zweiter Start beendet sich sofort.
+Right-click the tray icon → "Start with Windows". A check mark shows that autostart is active; a second click
+turns it off. LaunchOne enters the path of the exe under
+`HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`. If you have moved the exe, the check mark
+is gone: one click enters the new path.
 
-## 11. Problemlösung
+LaunchOne only runs once. A second start exits immediately.
 
-**Der Hotkey reagiert nicht.**
-Ein anderes Programm verwendet ihn bereits. LaunchOne meldet das beim Start am Tray-Icon. Wähle im
-Einstellungsfenster einen anderen Hotkey, zum Beispiel `Ctrl+Alt+Space`. Bis dahin öffnet ein
-Linksklick auf das Tray-Icon die Kachel.
+## 11. Troubleshooting
 
-**„Start fehlgeschlagen“**
-Das Ziel existiert nicht mehr, oder der Pfad ist falsch. Prüfe das Ziel im Einstellungsfenster.
-Programme ohne vollen Pfad müssen im Windows-Suchpfad liegen.
+**The hotkey does not respond.**
+Another program is already using it. LaunchOne reports this at the tray icon on start. Choose another hotkey in
+the settings window, for example `Ctrl+Alt+Space`. Until then, a left click on the tray icon opens the tile.
 
-**„config.json fehlerhaft“**
-Die Sprechblase nennt die Ursache, etwa eine doppelte Taste, ein fehlendes `target` oder einen
-JSON-Syntaxfehler. Korrigiere die Datei; beim nächsten Öffnen der Kachel wird sie neu geladen. Speichern im
-Einstellungsfenster überschreibt eine fehlerhafte Datei mit einer gültigen.
+**"Launch failed"**
+The target no longer exists or the path is wrong. Check the target in the settings window. Programs without a
+full path must be in the Windows search path.
 
-**`focus_or_launch` startet trotzdem immer neu.**
-Der laufende Prozess heißt anders als das Ziel. Beispiele sind Starter-Programme, umgeleitete
-Programme (etwa `notepad.exe` → `Notepad2.exe`) und Store-Apps (Fenster gehören
-`ApplicationFrameHost.exe`). Trage den richtigen Namen als `match_process` ein; der Task-Manager zeigt
-ihn unter „Details“. Programme, die nur im Infobereich der Taskleiste laufen und kein sichtbares
-Fenster haben, werden nicht gefunden.
+**"config.json is invalid"**
+The balloon names the cause, such as a duplicate key, a missing `target` or a JSON syntax error. Correct the
+file; it is reloaded the next time the tile opens. Saving in the settings window overwrites an invalid
+file with a valid one.
 
-**Ein Programm hat kein Icon auf der Kachel.**
-Ziele auf Netzlaufwerken (`\\server\…` oder verbundene Laufwerke) bekommen absichtlich kein Icon.
-Sonst würde ein nicht erreichbarer Server LaunchOne einfrieren. Starten funktioniert trotzdem.
-Web-Adressen und `ms-settings:` haben ebenfalls kein Icon.
+**`focus_or_launch` always starts a new instance.**
+The running process has a different name than the target. Examples are starter programs, redirected programs
+(such as `notepad.exe` → `Notepad2.exe`) and Store apps (their windows belong to `ApplicationFrameHost.exe`).
+Enter the correct name as `match_process`; Task Manager shows it under "Details". Programs that only run in
+the notification area and have no visible window are not found.
 
-**Drag-and-Drop funktioniert nicht.**
-Öffne die Kachel *vor* dem Ziehen. Nur `.exe`- und `.lnk`-Dateien lassen sich ziehen. Andere Ziele
-wie Ordner oder Adressen trägst du im Einstellungsfenster ein.
+**A program has no icon on the tile.**
+Targets on network drives (`\\server\…` or mapped drives) deliberately get no icon. Otherwise an
+unreachable server would freeze LaunchOne. Launching still works. Web addresses and `ms-settings:` have no
+icon either.
 
-**Die Übersicht (`?`) ist sehr eng.**
-Ab etwa 48 Belegungen werden die Zeilen klein.
+**Drag and drop does not work.**
+Open the tile *before* dragging. Only `.exe` and `.lnk` files can be dragged. Enter other targets such as
+folders or addresses in the settings window.
 
-## 12. Deinstallieren
+**The overview (`?`) is very cramped.**
+From about 48 keys the rows become small.
 
-1. Rechtsklick auf das Tray-Icon → „Mit Windows starten“ abschalten, falls aktiv, dann „Beenden“.
-2. `launchone.exe` löschen.
-3. Optional die Einstellungen löschen: den Ordner `%APPDATA%\KineticLauncher` bzw. die
-   `config.json` neben der Exe.
+## 12. Uninstalling
 
-In die Registry schreibt LaunchOne nur den Autostart-Eintrag, und nur wenn du ihn einschaltest.
+1. Right-click the tray icon → turn off "Start with Windows" if active, then "Exit".
+2. Delete `launchone.exe`.
+3. Optionally delete the settings: the folder `%APPDATA%\KineticLauncher` or the `config.json` next to the
+   exe.
+
+LaunchOne writes only the autostart entry to the registry, and only if you turn it on.

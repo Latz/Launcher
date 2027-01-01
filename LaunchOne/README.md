@@ -1,62 +1,60 @@
 # LaunchOne
 
-**Ein Hotkey, eine Kachel, eine Taste – und das Programm läuft.**
+**One hotkey, one tile, one key – and the program is running.**
 
-LaunchOne ist ein winziger, nativer Programmstarter für Windows. `Alt + Leertaste` öffnet eine
-einzelne Kachel, ein Tastendruck startet das Programm, das du dieser Taste zugewiesen hast:
-`e` = Explorer, `t` = Terminal, `1` = Rechner. Es gibt kein Suchfeld, keine Trefferliste und
-nichts zu tippen.
+LaunchOne is a tiny native application launcher for Windows. `Alt + Space` opens a single tile, and one key
+press launches the program you assigned to that key: `e` = Explorer, `t` = Terminal, `1` = Calculator.
+There is no search box, no result list and nothing to type.
 
 <p align="center">
-  <img src="docs/images/tile-sunflower-dark.png" width="200" alt="Kachel im Ruhezustand, dunkel">
-  <img src="docs/images/tile-launch-dark.png" width="200" alt="Start-Bestätigung mit Taste, Icon und Programmname">
-  <img src="docs/images/tile-overview-light.png" width="200" alt="Übersicht aller belegten Tasten, hell">
-  <img src="docs/images/tile-cube-light.png" width="200" alt="Kachel mit Würfel-Animation, hell">
+  <img src="docs/images/tile-sunflower-dark.png" width="200" alt="Idle tile, dark">
+  <img src="docs/images/tile-launch-dark.png" width="200" alt="Launch confirmation with key, icon and program name">
+  <img src="docs/images/tile-overview-light.png" width="200" alt="Overview of all assigned keys, light">
+  <img src="docs/images/tile-cube-light.png" width="200" alt="Tile with cube animation, light">
 </p>
 
-- ⚡ **Sofort:** Das Programm startet beim Tastendruck, eine kurze Animation bestätigt den Start.
-- 🎯 **Fokus statt Doppelstart:** Läuft das Programm schon, holt die Taste sein Fenster nach vorn (optional).
-- 🪶 **Leicht:** etwa 480 KB, ohne Installation und ohne Laufzeitumgebung. Im Hintergrund 0 % CPU
-  und rund 2 MB Arbeitsspeicher.
-- 🖱️ **Einfach belegen:** eine `.exe` oder Verknüpfung auf die Kachel ziehen und die Taste drücken.
-- 🎨 **Hell und dunkel:** folgt dem Windows-App-Modus, umschaltbar im Tray-Menü.
-- ✨ **27 Animationen:** bei jedem Öffnen zufällig eine andere.
-- 🖥️ **Per-Monitor-DPI:** scharf auf jedem Bildschirm, öffnet auf dem Monitor mit dem Mauszeiger.
-- 🌍 **Deutsch und Englisch:** je nach Windows-Anzeigesprache.
-- 💼 **Portabel:** Liegt eine `config.json` neben der Exe, verwendet LaunchOne diese.
+- ⚡ **Instant:** The program starts on the key press, a short animation confirms the launch.
+- 🎯 **Focus instead of a second instance:** If the program is already running, the key brings its window to the front (optional).
+- 🪶 **Light:** about 560 KB, no installation and no runtime needed. 0 % CPU and around 2 MB of memory in the background.
+- 🖱️ **Easy to set up:** drag an `.exe` or a shortcut onto the tile and press the key.
+- 🎨 **Light and dark:** follows the Windows app mode, switchable in the tray menu.
+- ✨ **27 animations:** a different random one each time the tile opens.
+- 🖥️ **Per-monitor DPI:** sharp on every screen, opens on the monitor with the mouse pointer.
+- 🌍 **English and German:** follows the display language of Windows, can be changed in the settings.
+- 💼 **Portable:** If there is a `config.json` next to the exe, LaunchOne uses it.
 
 ## Installation
 
-1. `launchone.exe` herunterladen und in einen beliebigen Ordner legen.
-2. Starten. Ein Symbol erscheint im Infobereich der Taskleiste.
-3. `Alt + Leertaste` drücken, dann `?` für die Belegung.
+1. Download `launchone.exe` and put it into any folder.
+2. Start it. An icon appears in the notification area of the taskbar.
+3. Press `Alt + Space`, then `?` to see the assigned keys.
 
-Voraussetzung: Windows 10 oder 11. Für den Start mit Windows: Rechtsklick aufs Tray-Icon →
-„Mit Windows starten“.
+Requires Windows 10 or 11. To start it with Windows: right-click the tray icon → "Start with Windows".
 
-## Bedienung
+## Usage
 
-| Tasten | Wirkung |
+| Keys | Effect |
 |---|---|
-| `Alt + Leertaste` | Kachel öffnen / schließen (einstellbar) |
-| Taste | Programm starten |
-| `Umschalt` + Taste | starten, Kachel bleibt offen |
-| `Strg` + Taste | als Administrator starten |
-| `Strg` + `Umschalt` + Taste | neue Instanz statt Fokus |
-| `?`, `F1`/`Tab` halten | Übersicht aller Belegungen |
-| `Esc` | schließen |
+| `Alt + Space` | open / close the tile (configurable) |
+| key | launch the program |
+| `Shift` + key | launch, tile stays open |
+| `Ctrl` + key | launch as administrator |
+| `Ctrl` + `Shift` + key | new instance instead of focus |
+| `?`, hold `F1`/`Tab` | overview of all keys |
+| `Esc` | close |
 
 <p align="center">
-  <img src="docs/images/settings-keys-dark.png" width="600" alt="Einstellungsfenster mit der Tastenliste">
+  <img src="docs/images/settings-keys-dark.png" width="600" alt="Settings window with the list of keys">
 </p>
 
-**Tasten belegen:** Ziehe eine Datei auf die offene Kachel, nutze das Einstellungsfenster
-(Doppelklick aufs Tray-Icon) oder bearbeite die `config.json` direkt:
+**Assigning keys:** Drag a file onto the open tile, use the settings window (double-click the tray icon) or edit
+`config.json` directly:
 
 ```json
 {
   "hotkey": "Alt+Space",
   "theme": "system",
+  "language": "auto",
   "bindings": {
     "e": { "label": "Explorer", "target": "explorer.exe", "args": "" },
     "g": { "label": "GitHub",   "target": "https://github.com", "args": "" }
@@ -64,57 +62,70 @@ Voraussetzung: Windows 10 oder 11. Für den Start mit Windows: Rechtsklick aufs 
 }
 ```
 
-Ziel kann ein Programm, eine Verknüpfung, ein Ordner, eine Datei, eine Web-Adresse oder
-`ms-settings:` sein, auch mit `%VARIABLEN%`. Mit `"focus_or_launch": true` holt die Taste ein schon
-laufendes Fenster nach vorn, statt neu zu starten. Ein Eintrag mit `"type": "macro"` startet mehrere
-Programme nacheinander, jedes mit eigener Welle auf der Kachel.
+A target can be a program, a shortcut, a folder, a file, a web address or `ms-settings:`, also with
+`%VARIABLES%`. With `"focus_or_launch": true` the key brings an already running window to the front instead of
+starting again. An entry with `"type": "macro"` launches several programs one after another, each with its own
+wave on the tile.
 
-📖 Das ausführliche **[Benutzerhandbuch](docs/MANUAL.md)** beschreibt alle Funktionen, die
-Konfiguration und die Problemlösung.
+📖 The detailed **[user manual](docs/MANUAL.md)** ([German version](docs/MANUAL.de.md)) describes all features,
+the configuration and troubleshooting.
 
-## Aus dem Quellcode bauen
+## Building from source
 
-Voraussetzungen: [Nim](https://nim-lang.org) ≥ 2.0 mit MinGW und das Paket
-[winim](https://github.com/khchen/winim).
+Requirements: [Nim](https://nim-lang.org) ≥ 2.0 with MinGW, [winim](https://github.com/khchen/winim) ≥ 3.9.4 and
+[gettext_i18n](https://github.com/Latz/nim_gettext_i18n) ≥ 0.6.0.
 
 ```sh
-nimble install winim
-nimble build        # launchone.exe (Release, für Größe optimiert)
-nimble test         # 82 Tests, laufen nur unter Windows (echte Win32-/Direct2D-Aufrufe)
-nimble icon         # App-Icon neu erzeugen (braucht Python + Pillow)
+nimble install winim https://github.com/Latz/nim_gettext_i18n
+nimble build        # launchone.exe (release, optimized for size)
+nimble test         # 82 tests, Windows only (real Win32/Direct2D calls)
+nimble icon         # regenerate the app icon (needs Python + Pillow)
 ```
 
-## Technik
+LaunchOne uses the shared core in [`../core`](../core), so it has to be built from within the whole
+[repository](../README.md).
 
-Reines Win32 mit Direct2D und DirectWrite, ohne UI-Framework. Die COM-Anbindung an Direct2D ist
-handgeschrieben, weil winim keine enthält. Die Kachel ist ein Layered Window mit Per-Pixel-Alpha.
-Das Einstellungsfenster nutzt Acrylic-Glas und selbst gezeichnete Steuerelemente. Programme starten
-in einem kurzlebigen Hintergrund-Thread, damit die Kachel nie blockiert.
+### Translations
+
+The texts in the source are English. After changing them, update the German translation and commit all three
+files in `lang`, because the `.mo` file is embedded in the exe:
+
+```sh
+i18n_tool makepot src lang/launchone.pot --domain=launchone
+i18n_tool merge lang/launchone-de.po lang/launchone.pot      # then translate the new texts in the .po file
+i18n_tool compile lang/launchone-de.po
+```
+
+## How it works
+
+Pure Win32 with Direct2D and DirectWrite, no UI framework. The COM bindings for Direct2D are handwritten because
+winim has none. The tile is a layered window with per-pixel alpha. The settings window uses acrylic glass and
+custom-drawn controls. Programs start in a short-lived background thread so that the tile never blocks.
 
 ```
 src/
-  launchone.nim   Einstieg: Fenster, Tray, Hotkey, Tastenauswertung, Drag-and-Drop
-  stage.nim       Kachel: Zustände und die 27 Animationen
-  settings.nim    Einstellungsfenster
-  msgbox.nim      Hinweis- und Rückfragefenster im Glas-Stil
-  focus.nim       Laufendes Fenster finden und nach vorn holen (Focus-or-Launch)
-  config.nim      config.json lesen, prüfen und sicher schreiben, Hotkey-Parser
-  shell.nim       Programmstart, Pfad- und .lnk-Auflösung, Icons
-  d2d.nim         Direct2D-/DirectWrite-Anbindung
-  theme.nim       Hell/Dunkel-Farben
-  i18n.nim        Übersetzungen (eine neue Sprache = eine zusätzliche Spalte)
-  textedit.nim    Logik der Textfelder
-  anim.nim        Animations- und Layout-Mathematik
-tests/            Unit- und Rendertests
+  launchone.nim   entry point: window, tray, hotkey, key handling, drag and drop
+  stage.nim       tile: states and the 27 animations
+  settings.nim    settings window
+  msgbox.nim      message and confirmation windows in glass style
+  config.nim      read, check and safely write config.json, hotkey parser
+  shell.nim       program launch, path and .lnk resolution, icons
+  d2d.nim         Direct2D/DirectWrite bindings
+  theme.nim       light/dark colors
+  language.nim    embedded translations
+  textedit.nim    logic of the text fields
+  anim.nim        animation and layout math
+lang/             translations (gettext)
+tests/            unit and render tests
 ```
 
-## Bekannte Einschränkungen
+## Known limitations
 
-- Das Einstellungsfenster kennt keine IME-Eingabe (z. B. Japanisch).
-- Ab etwa 48 Belegungen wird die Übersicht eng.
-- Ziele auf Netzlaufwerken zeigen kein Icon. Das ist Absicht, damit ein Server, der offline ist,
-  nichts einfriert.
+- The settings window does not support IME input (e.g. Japanese).
+- From about 48 keys the overview becomes cramped.
+- Targets on network drives show no icon. This is deliberate, so that a server that is offline does not
+  freeze anything.
 
-## Lizenz
+## License
 
 [MIT](LICENSE)

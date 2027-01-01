@@ -2,7 +2,10 @@
 ## Rendert per ID2D1DCRenderTarget in eine 32-bit-DIB und gibt sie mit UpdateLayeredWindow aus
 ## (HwndRenderTarget kann kein Per-Pixel-Alpha für runde Ecken / Fade).
 import std/[math, random, sequtils], winim/lean
-import d2d, anim, config, i18n, theme
+import gettext_i18n
+import d2d, anim, config, theme
+
+useDomain "launchone"
 
 const
   TileDip* = 240        # Zeichenraster: alle Maße unten beziehen sich auf eine 240er-Kachel
@@ -123,7 +126,7 @@ proc resize*(s: var Stage, dpi: int) =
   bi.bmiHeader.biBitCount = 32
   var bits: pointer
   s.dib = CreateDIBSection(s.memDc, bi.addr, DIB_RGB_COLORS, bits.addr, 0, 0)
-  if s.dib == 0: raise newException(OSError, tr(mFailed, "CreateDIBSection"))
+  if s.dib == 0: raise newException(OSError, tr("$1 failed", ["CreateDIBSection"]))
   s.oldBmp = SelectObject(s.memDc, s.dib)
   bindDC(s.rt, s.memDc, s.px, s.px)
   setDpi(s.rt, float32(dpi * TilePx / TileDip))   # 240er-Raster füllt genau TilePx
@@ -722,9 +725,9 @@ proc drawMacro(s: Stage) =
 proc drawPrompt(s: Stage) =
   s.drawIcon(s.assignIcon, 34)
   s.text(s.assignName, s.labelFmt, rect(10, 88, TileDip - 10, 118), rgb(Fg))
-  s.text(+$tr(mPromptKey), s.hintFmt, rect(0, 136, TileDip, 160),
+  s.text(+$tr"Press the desired key …", s.hintFmt, rect(0, 136, TileDip, 160),
          rgb(Accent, 0.6 + 0.4 * breath(s.t, 1.6)))
-  s.text(+$tr(mEscCancel), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.4))
+  s.text(+$tr"Esc = cancel", s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.4))
 
 proc drawPeek(s: Stage) =
   ## Ghost-Peek: kompakte Belegungsübersicht über der Animation.
@@ -732,7 +735,7 @@ proc drawPeek(s: Stage) =
   fillRoundedRect(s.rt, D2D1_ROUNDED_RECT(rect: rect(6, 6, TileDip - 6, TileDip - 6), radiusX: 16, radiusY: 16), s.brush)
   let n = s.peekItems.len
   if n == 0:
-    s.text(+$tr(mNoBindings), s.hintFmt, rect(0, 0, TileDip, TileDip), rgb(Sub, 0.6))
+    s.text(+$tr"No keys assigned", s.hintFmt, rect(0, 0, TileDip, TileDip), rgb(Sub, 0.6))
     return
   let cols = if n <= 9: 1 elif n <= 22: 2 else: 3
   let rows = (n + cols - 1) div cols
@@ -766,7 +769,7 @@ proc frame*(s: var Stage, hwnd: HWND, x, y: int32): bool =
   of idle, peek:
     drawIdle(s)
     if s.state == peek: drawPeek(s)
-    else: s.text(+$tr(mHint), s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.45))
+    else: s.text(+$tr"Press a key · ? for overview", s.hintFmt, rect(0, TileDip - 36, TileDip, TileDip - 12), rgb(Sub, 0.45))
   of assign:
     drawPrompt(s)          # ohne Idle-Animation: sie läge über Icon und Name
     border = rgb(Accent, 0.5 + 0.5 * breath(s.t, 1.6))

@@ -1,0 +1,318 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"X-Domain: launchone\n"
+
+#: config.nim:56
+msgid "Command Prompt"
+msgstr ""
+
+#: config.nim:56
+msgid "Settings"
+msgstr ""
+
+#: config.nim:56
+msgid "Calculator"
+msgstr ""
+
+#: config.nim:63
+msgid "Unknown modifier in hotkey: $1"
+msgstr ""
+
+#: config.nim:64
+msgid "Unknown key in hotkey: $1"
+msgstr ""
+
+#: config.nim:65
+msgid "Hotkey needs at least one modifier: $1"
+msgstr ""
+
+#: config.nim:89
+msgid "config.json must be a JSON object"
+msgstr ""
+
+#: config.nim:94
+msgid "Unknown theme (system, dark or light): $1"
+msgstr ""
+
+#: config.nim:97
+msgid "Unknown language (auto, en or de): $1"
+msgstr ""
+
+#: config.nim:102
+msgid "\"bindings\" must be an object"
+msgstr ""
+
+#: config.nim:104
+msgid "Key must be exactly one character: \"$1\""
+msgstr ""
+
+#: config.nim:105
+#: config.nim:180
+msgid "Key assigned twice: \"$1\""
+msgstr ""
+
+#: config.nim:109
+msgid "Key \"$1\": unknown type \"$2\" (single or macro)"
+msgstr ""
+
+#: config.nim:112
+msgid "Key \"$1\": \"target\" is missing"
+msgstr ""
+
+#: config.nim:119
+msgid "Key \"$1\": a macro needs a \"steps\" list with 1–255 entries"
+msgstr ""
+
+#: config.nim:122
+msgid "Key \"$1\", step $2: \"target\" is missing"
+msgstr ""
+
+#: d2d.nim:81
+#: launchone.nim:389
+#: launchone.nim:392
+#: stage.nim:129
+msgid "$1 failed"
+msgstr ""
+
+#: launchone.nim:64
+msgid "$1 is already in use. Choose another hotkey in the settings or open the overlay by clicking the tray icon."
+msgstr ""
+
+#: launchone.nim:80
+msgid "Configuration loaded: $1 keys assigned."
+msgstr ""
+
+#: launchone.nim:82
+msgid "config.json is invalid"
+msgstr ""
+
+#: launchone.nim:167
+msgid "Could not show the overlay: $1"
+msgstr ""
+
+#: launchone.nim:184
+msgid "config.json not saved"
+msgstr ""
+
+#: launchone.nim:193
+msgid ""
+"Key \"$1\" is already assigned to \"$2\".\n"
+"Press a different key or Esc to cancel."
+msgstr ""
+
+#: launchone.nim:194
+msgid ""
+"\"?\" is reserved for the key overview.\n"
+"Press a different key or Esc to cancel."
+msgstr ""
+
+#: launchone.nim:212
+msgid "Only .exe and .lnk files can be assigned to a key."
+msgstr ""
+
+#: launchone.nim:277
+msgid "“$1” › $2"
+msgstr ""
+
+#: launchone.nim:278
+#: launchone.nim:281
+msgid "Launch failed"
+msgstr ""
+
+#: launchone.nim:280
+msgid "“$1”"
+msgstr ""
+
+#: launchone.nim:291
+msgid "Settings …"
+msgstr ""
+
+#: launchone.nim:294
+msgid "Open configuration file"
+msgstr ""
+
+#: launchone.nim:295
+msgid "Reload configuration"
+msgstr ""
+
+#: launchone.nim:296
+msgid "Light mode"
+msgstr ""
+
+#: launchone.nim:297
+msgid "Start with Windows"
+msgstr ""
+
+#: launchone.nim:299
+msgid "Exit"
+msgstr ""
+
+#: launchone.nim:312
+msgid "Could not change the autostart entry."
+msgstr ""
+
+#: settings.nim:137
+msgid "Macro · $1 steps (edit in config.json)"
+msgstr ""
+
+#: settings.nim:149
+msgid "config.json is invalid ($1). Saving will overwrite it."
+msgstr ""
+
+#: settings.nim:182
+msgid "Discard unsaved changes?"
+msgstr ""
+
+#: settings.nim:182
+msgid "Discard"
+msgstr ""
+
+#: settings.nim:182
+#: settings.nim:350
+#: settings.nim:484
+msgid "Cancel"
+msgstr ""
+
+#: settings.nim:253
+msgid "Key"
+msgstr ""
+
+#: settings.nim:253
+msgid "Label"
+msgstr ""
+
+#: settings.nim:253
+msgid "Target (program, file, folder or address)"
+msgstr ""
+
+#: settings.nim:253
+msgid "Arguments (optional)"
+msgstr ""
+
+#: settings.nim:273
+msgid "(no label)"
+msgstr ""
+
+#: settings.nim:278
+msgid "+  New key"
+msgstr ""
+
+#: settings.nim:283
+msgid "No key selected"
+msgstr ""
+
+#: settings.nim:289
+msgid "Browse …"
+msgstr ""
+
+#: settings.nim:291
+msgid "Bring running window to front instead of starting again"
+msgstr ""
+
+#: settings.nim:292
+msgid "Delete key"
+msgstr ""
+
+#: settings.nim:295
+msgid "Space"
+msgstr ""
+
+#: settings.nim:295
+msgid "Ctrl"
+msgstr ""
+
+#: settings.nim:295
+msgid "Shift"
+msgstr ""
+
+#: settings.nim:301
+msgid "Hotkey to open"
+msgstr ""
+
+#: settings.nim:305
+msgid "Press a new combination …  (Esc = cancel)"
+msgstr ""
+
+#: settings.nim:308
+msgid "Click to change"
+msgstr ""
+
+#: settings.nim:310
+msgid "Case-sensitive keys (t and T can be assigned separately)"
+msgstr ""
+
+#: settings.nim:311
+msgid "Open at the mouse pointer instead of the screen center"
+msgstr ""
+
+#: settings.nim:313
+msgid "Fade-out after launch: $1 ms"
+msgstr ""
+
+#: settings.nim:320
+msgid "Language"
+msgstr ""
+
+#: settings.nim:334
+msgid "LaunchOne  ·  Settings"
+msgstr ""
+
+#: settings.nim:340
+msgid "Keys"
+msgstr ""
+
+#: settings.nim:340
+msgid "General"
+msgstr ""
+
+#: settings.nim:351
+msgid "Save"
+msgstr ""
+
+#: settings.nim:415
+msgid "Programs and shortcuts"
+msgstr ""
+
+#: settings.nim:415
+msgid "All files"
+msgstr ""
+
+#: settings.nim:449
+msgid "This key cannot be used as a hotkey (allowed: A–Z, 0–9, F1–F24, Space, Tab, Enter)."
+msgstr ""
+
+#: settings.nim:457
+msgid "Please also hold Ctrl, Alt, Shift or Win."
+msgstr ""
+
+#: settings.nim:483
+msgid "Delete key \"$1\" ($2)?"
+msgstr ""
+
+#: settings.nim:484
+msgid "Delete"
+msgstr ""
+
+#: settings.nim:688
+msgid "LaunchOne – Settings"
+msgstr ""
+
+#: stage.nim:728
+msgid "Press the desired key …"
+msgstr ""
+
+#: stage.nim:730
+msgid "Esc = cancel"
+msgstr ""
+
+#: stage.nim:738
+msgid "No keys assigned"
+msgstr ""
+
+#: stage.nim:772
+msgid "Press a key · ? for overview"
+msgstr ""

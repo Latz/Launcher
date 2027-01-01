@@ -10,7 +10,10 @@ import ../../core/focus
 from ../../core/theme import isThemeChangeMsg
 from ../../core/hotkey import Hotkey
 from ../../core/state_machine import trimWorkingSet
-import stage, anim, config, shell, d2d, settings, i18n, msgbox, theme
+import gettext_i18n
+import stage, anim, config, shell, d2d, settings, language, msgbox, theme
+
+useDomain "launchone"
 
 
 const
@@ -58,7 +61,7 @@ proc balloon(title, msg: string, warn = true) = trayIcon.balloon(title, msg, war
 
 proc registerHotkey() =
   if not installHotkey(hwnd, HotkeyId, Hotkey(mods: cfg.hotMods, vk: cfg.hotVk)):   # mit Tastatur-Fallback
-    balloon(AppName, tr(mHotkeyTaken, cfg.hotkey))
+    balloon(AppName, tr("$1 is already in use. Choose another hotkey in the settings or open the overlay by clicking the tray icon.", [cfg.hotkey]))
 
 proc iconFor(target: string): ptr ID2D1Bitmap =
   # shortcut: Icons in System-DPI-Größe; auf Monitoren mit anderer DPI skaliert Direct2D. Bei Unschärfe pro DPI cachen.
@@ -73,9 +76,10 @@ proc reloadConfig(initial: bool, quiet = false) =
   cfgTime = (try: getLastModificationTime(cfgPath) except OSError: Time())   # auch bei Fehler: sonst meldet jeder Hotkey erneut
   try:
     cfg = loadConfig(cfgPath)
-    if not initial and not quiet: balloon(AppName, tr(mConfigLoaded, cfg.bindings.len), warn = false)
+    applyLanguage(cfg.language)
+    if not initial and not quiet: balloon(AppName, tr("Configuration loaded: $1 keys assigned.", [$cfg.bindings.len]), warn = false)
   except CatchableError as e:
-    balloon(tr(mConfigInvalid), e.msg)
+    balloon(tr"config.json is invalid", e.msg)
     if not initial: return
     cfg = parseConfig(defaultJson())
   st.outroSec = cfg.outroMs / 1000
@@ -160,7 +164,7 @@ proc safeShow() =
   # Von Hand bearbeitete config.json übernehmen, ohne Dateiwächter (Leerlauf bleibt bei 0 % CPU).
   if (try: getLastModificationTime(cfgPath) != cfgTime except OSError: false): reloadConfig(initial = false, quiet = true)
   try: showOverlay()
-  except CatchableError as e: balloon(AppName, tr(mShowFailed, e.msg))
+  except CatchableError as e: balloon(AppName, tr("Could not show the overlay: $1", [e.msg]))
 
 proc keyChar(vk: int, scan: UINT, ks: var array[256, BYTE]): string =
   ## Zeichen der Taste unter dem gegebenen Tastaturzustand. Tottasten (^, ´) liefern ihr Zeichen sofort.
@@ -177,7 +181,7 @@ proc saveAndReload(newText: proc(old: string): string): bool =
   try:
     saveText(cfgPath, newText(readFile(cfgPath)))
   except CatchableError as e:
-    balloon(tr(mConfigNotSaved), e.msg)
+    balloon(tr"config.json not saved", e.msg)
     return false
   reloadConfig(initial = false, quiet = true)
   true
@@ -186,8 +190,8 @@ proc assignKey(full: string) =
   let taken = cfg.find(full)
   if full == "?" or taken >= 0:                 # reserviert oder schon belegt
     st.invalid(if cfg.caseSensitive: full else: unicode.toUpper(full))
-    let msg = if taken >= 0: (let b = cfg.bindings[taken]; tr(mKeyTaken, cfg.displayKey(b), if b.label.len > 0: b.label else: b.target))
-              else: tr(mKeyReserved)
+    let msg = if taken >= 0: (let b = cfg.bindings[taken]; tr("Key \"$1\" is already assigned to \"$2\".\nPress a different key or Esc to cancel.", [cfg.displayKey(b), if b.label.len > 0: b.label else: b.target]))
+              else: tr("\"?\" is reserved for the key overview.\nPress a different key or Esc to cancel.")
     inDialog = true
     glassMessage(hwnd, AppName, msg)   # Kachel wartet danach weiter auf eine Taste
     inDialog = false
@@ -205,7 +209,7 @@ proc onDrop(path: string) =
   if not visible or st.busy: return
   if splitFile(path).ext.toLowerAscii notin [".exe", ".lnk"]:
     st.invalid("✕")
-    balloon(AppName, tr(mDropOnlyExe), warn = false)
+    balloon(AppName, tr"Only .exe and .lnk files can be assigned to a key.", warn = false)
     return
   clearDrop()
   dropPath = path
@@ -270,11 +274,11 @@ proc onLaunchFail(err: DWORD, tag: int) =
     st.stepFailed()
     let (i, k) = ((tag - MacroTag) div 256, (tag - MacroTag) mod 256)
     let what = if i < cfg.bindings.len and k < cfg.bindings[i].steps.len:
-                 "„" & cfg.bindings[i].label & "“ › " & cfg.bindings[i].steps[k].label else: "?"
-    balloon(tr(mLaunchFailed), what & ": " & osErrorMsg(OSErrorCode(err)))
+                 tr("“$1” › $2", [cfg.bindings[i].label, cfg.bindings[i].steps[k].label]) else: "?"
+    balloon(tr"Launch failed", what & ": " & osErrorMsg(OSErrorCode(err)))
     return
-  let what = if tag in 0 ..< cfg.bindings.len: "„" & cfg.bindings[tag].label & "“" else: "config.json"
-  balloon(tr(mLaunchFailed), what & ": " & osErrorMsg(OSErrorCode(err)))
+  let what = if tag in 0 ..< cfg.bindings.len: tr("“$1”", [cfg.bindings[tag].label]) else: "config.json"
+  balloon(tr"Launch failed", what & ": " & osErrorMsg(OSErrorCode(err)))
 
 proc showSettings() =
   openSettings(cfgPath,
@@ -284,15 +288,15 @@ proc showSettings() =
 
 proc showTrayMenu() =
   let m = CreatePopupMenu()
-  AppendMenuW(m, MF_STRING, IdmSettings, +$tr(mMenuSettings))
+  AppendMenuW(m, MF_STRING, IdmSettings, +$tr"Settings …")
   SetMenuDefaultItem(m, IdmSettings, FALSE)
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
-  AppendMenuW(m, MF_STRING, IdmOpen, +$tr(mMenuOpenConfig))
-  AppendMenuW(m, MF_STRING, IdmReload, +$tr(mMenuReload))
-  AppendMenuW(m, UINT(MF_STRING or (if dark: 0 else: MF_CHECKED)), IdmLight, +$tr(mMenuLight))
-  AppendMenuW(m, UINT(MF_STRING or (if isAutostart(AppName): MF_CHECKED else: 0)), IdmAutostart, +$tr(mMenuAutostart))
+  AppendMenuW(m, MF_STRING, IdmOpen, +$tr"Open configuration file")
+  AppendMenuW(m, MF_STRING, IdmReload, +$tr"Reload configuration")
+  AppendMenuW(m, UINT(MF_STRING or (if dark: 0 else: MF_CHECKED)), IdmLight, +$tr"Light mode")
+  AppendMenuW(m, UINT(MF_STRING or (if isAutostart(AppName): MF_CHECKED else: 0)), IdmAutostart, +$tr"Start with Windows")
   AppendMenuW(m, MF_SEPARATOR, 0, nil)
-  AppendMenuW(m, MF_STRING, IdmExit, +$tr(mMenuExit))
+  AppendMenuW(m, MF_STRING, IdmExit, +$tr"Exit")
   var pt: POINT
   GetCursorPos(pt.addr)
   SetForegroundWindow(hwnd)            # sonst schließt das Menü nicht bei Klick daneben
@@ -305,7 +309,7 @@ proc showTrayMenu() =
   of IdmReload: reloadConfig(initial = false)
   of IdmLight: discard saveAndReload(proc(old: string): string = withTheme(old, if dark: tmLight else: tmDark))
   of IdmAutostart:
-    if not setAutostart(AppName, not isAutostart(AppName)): balloon(AppName, tr(mAutostartFailed))
+    if not setAutostart(AppName, not isAutostart(AppName)): balloon(AppName, tr"Could not change the autostart entry.")
   of IdmExit: DestroyWindow(hwnd)
   else: discard
 
@@ -375,16 +379,17 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
     0
 
 proc main() =
+  applyLanguage("auto")   # until the config is loaded; also decides the names of the default keys
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("Local\\LaunchOne.KineticLauncher"): return
 
   let inst = GetModuleHandleW(nil)
   var wc = WNDCLASSEXW(cbSize: sizeof(WNDCLASSEXW).UINT, lpfnWndProc: wndProc, hInstance: inst,
                        hCursor: LoadCursorW(0, IDC_ARROW), lpszClassName: "LaunchOneStage")
-  if RegisterClassExW(wc.addr) == 0: raise newException(OSError, tr(mFailed, "RegisterClassExW"))
+  if RegisterClassExW(wc.addr) == 0: raise newException(OSError, tr("$1 failed", ["RegisterClassExW"]))
   hwnd = CreateWindowExW(WS_EX_TOPMOST or WS_EX_TOOLWINDOW or WS_EX_LAYERED, "LaunchOneStage", AppName,
                          WS_POPUP, 0, 0, 0, 0, 0, 0, inst, nil)
-  if hwnd == 0: raise newException(OSError, tr(mFailed, "CreateWindowExW"))
+  if hwnd == 0: raise newException(OSError, tr("$1 failed", ["CreateWindowExW"]))
 
   discard CoInitializeEx(nil, COINIT_APARTMENTTHREADED)   # für IShellLink / Shell-Icons
   DragAcceptFiles(hwnd, TRUE)

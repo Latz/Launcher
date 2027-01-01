@@ -1,31 +1,38 @@
-import std/[unittest, strutils]
-import ../src/i18n
+import std/unittest
+import gettext_i18n
+import gettext_i18n/po
+import ../src/language
 
-proc placeholders(s: string): int =
-  for i in 1 .. 9:
-    if ("$" & $i) in s: result = i
+useDomain "launchone"
+
+const
+  GermanPo = staticRead("../lang/launchone-de.po")
+  GermanMo = staticRead("../lang/launchone-de.mo")
+  Template = staticRead("../lang/launchone.pot")
+
+proc texts(poText: string): seq[string] =
+  for entry in parsePo(poText):
+    if entry.singular.len > 0: result.add entry.singular
 
 suite "i18n":
-  test "Sprache aus Windows-LANGID":
-    check langFromId(0x0407) == de     # de-DE
-    check langFromId(0x0C07) == de     # de-AT
-    check langFromId(0x0807) == de     # de-CH
-    check langFromId(0x0409) == en     # en-US
-    check langFromId(0x0809) == en     # en-GB
-    check langFromId(0x040C) == en     # fr-FR → Englisch als Standard
-    check langFromId(0) == en
+  test "switching at run time, unknown settings behave like auto":
+    applyLanguage("de")
+    check tr"Save" == "Speichern"
+    check tr("Configuration loaded: $1 keys assigned.", ["7"]) == "Konfiguration geladen: 7 Tasten belegt."
+    applyLanguage("en")
+    check tr"Save" == "Save"
+    check tr("Configuration loaded: $1 keys assigned.", ["7"]) == "Configuration loaded: 7 keys assigned."
+    applyLanguage("auto")
+    let automatic = getLocale()
+    check automatic in ["en", "de"]
+    applyLanguage("xx")
+    check getLocale() == automatic
 
-  test "jeder Text ist in jeder Sprache vorhanden, mit gleichen Platzhaltern":
-    for m in Txt:
-      for l in Lang:
-        check rawText(m, l).len > 0
-      check placeholders(rawText(m, en)) == placeholders(rawText(m, de))
-
-  test "tr ersetzt Platzhalter in der aktiven Sprache":
-    let old = lang
-    defer: lang = old
-    lang = en
-    check tr(mConfigLoaded, 7) == "Configuration loaded: 7 keys assigned."
-    lang = de
-    check tr(mConfigLoaded, 7) == "Konfiguration geladen: 7 Tasten belegt."
-    check tr(mErrKeyDup, "x") == "Taste doppelt belegt: \"x\""
+  test "German is complete, placeholders match, the .mo belongs to the .po":
+    check texts(GermanPo) == texts(Template)   # otherwise: i18n_tool merge
+    applyLanguage("de")
+    for msgid in texts(GermanPo):
+      checkpoint msgid
+      check hasTranslation(msgid)
+    check placeholderWarnings(GermanPo).len == 0
+    check compilePo(GermanPo) == GermanMo       # otherwise: i18n_tool compile

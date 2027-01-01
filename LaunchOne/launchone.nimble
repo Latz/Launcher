@@ -5,7 +5,7 @@ license       = "MIT"
 srcDir        = "src"
 bin           = @["launchone"]
 
-requires "nim >= 2.0.0", "winim >= 3.9.4"
+requires "nim >= 2.0.0", "winim >= 3.9.4", "https://github.com/Latz/nim_gettext_i18n >= 0.6.0"
 
 task test, "Tests ausführen":
   exec "nim r --hints:off tests/test_anim.nim"

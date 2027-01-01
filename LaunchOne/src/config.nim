@@ -1,8 +1,10 @@
 ## config.json: Laden, Defaults, Hotkey-Parser und Tastensuche. Ohne Win32 → testbar.
 import std/[json, os, strutils, unicode]
-import i18n
+import gettext_i18n
 import ../../core/config_util
 import ../../core/hotkey as hkcore
+
+useDomain "launchone"
 
 type
   ThemeMode* = enum tmSystem = "system", tmDark = "dark", tmLight = "light"
@@ -22,9 +24,11 @@ type
     theme*: ThemeMode     # nur über withTheme geschrieben, renderConfig lässt den Wert in Ruhe
     caseSensitive*, openAtCursor*: bool
     outroMs*: int
+    language*: string     # one of Languages
     bindings*: seq[Binding]
 
 const
+  Languages* = ["auto", "en", "de"]   # auto = display language of Windows
   ModAlt* = 1'u32
   ModCtrl* = 2'u32
   ModShift* = 4'u32
@@ -35,6 +39,7 @@ proc defaultJson*(): string =
   """{
   "hotkey": "Alt+Space",
   "theme": "system",
+  "language": "auto",
   "case_sensitive": false,
   "open_at_cursor": false,
   "outro_duration_ms": 180,
@@ -48,16 +53,16 @@ proc defaultJson*(): string =
     "1": { "label": "$3", "target": "calc.exe", "args": "" }
   }
 }
-""" % [tr(mDefCmd), tr(mDefSettings), tr(mDefCalc)]
+""" % [tr"Command Prompt", tr"Settings", tr"Calculator"]
 
 proc parseHotkey*(s: string): tuple[mods, vk: uint32] =
   ## "Alt+Space", "Ctrl+Shift+K", "Win+F2" → RegisterHotKey-Modifier + virtueller Tastencode.
   let h = hkcore.parseHotkey(s)
   case h.err
   of heNone: (h.mods, h.vk)
-  of heBadModifier: raise newException(ValueError, tr(mErrModifier, h.token))
-  of heBadKey: raise newException(ValueError, tr(mErrHotkeyKey, h.token))
-  of heNoModifier: raise newException(ValueError, tr(mErrNoModifier, s))
+  of heBadModifier: raise newException(ValueError, tr("Unknown modifier in hotkey: $1", [h.token]))
+  of heBadKey: raise newException(ValueError, tr("Unknown key in hotkey: $1", [h.token]))
+  of heNoModifier: raise newException(ValueError, tr("Hotkey needs at least one modifier: $1", [s]))
 
 proc norm(c: Config, s: string): string =
   if c.caseSensitive: s else: unicode.toLower(s)
@@ -81,37 +86,40 @@ proc parseLaunch(j: JsonNode, r: var Binding, missing: string) =
 
 proc parseConfig*(text: string): Config =
   let j = parseJson(text)
-  if j.kind != JObject: raise newException(ValueError, tr(mErrNotObject))
+  if j.kind != JObject: raise newException(ValueError, tr"config.json must be a JSON object")
   result.hotkey = j{"hotkey"}.getStr("Alt+Space")
   (result.hotMods, result.hotVk) = parseHotkey(result.hotkey)
   let th = j{"theme"}.getStr("system")
   try: result.theme = parseEnum[ThemeMode](th)
-  except ValueError: raise newException(ValueError, tr(mErrTheme, th))
+  except ValueError: raise newException(ValueError, tr("Unknown theme (system, dark or light): $1", [th]))
+  result.language = j{"language"}.getStr("auto")
+  if result.language notin Languages:
+    raise newException(ValueError, tr("Unknown language (auto, en or de): $1", [result.language]))
   result.caseSensitive = j{"case_sensitive"}.getBool(false)
   result.openAtCursor = j{"open_at_cursor"}.getBool(false)
   result.outroMs = clamp(j{"outro_duration_ms"}.getInt(180), 60, 2000)
   let bs = j{"bindings"}
-  if bs != nil and bs.kind != JObject: raise newException(ValueError, tr(mErrBindingsObj))
+  if bs != nil and bs.kind != JObject: raise newException(ValueError, tr("\"bindings\" must be an object"))
   for key, b in (if bs == nil: newJObject() else: bs).pairs:
-    if key.runeLen != 1: raise newException(ValueError, tr(mErrKeyLen, key))
-    if result.find(key) >= 0: raise newException(ValueError, tr(mErrKeyDup, key))
+    if key.runeLen != 1: raise newException(ValueError, tr("Key must be exactly one character: \"$1\"", [key]))
+    if result.find(key) >= 0: raise newException(ValueError, tr("Key assigned twice: \"$1\"", [key]))
     var r = Binding(key: result.norm(key), raw: b)   # "color" wird ignoriert
     let kind = b{"type"}.getStr("single")
     try: r.kind = parseEnum[BindKind](kind)
-    except ValueError: raise newException(ValueError, tr(mErrType, key, kind))
+    except ValueError: raise newException(ValueError, tr("Key \"$1\": unknown type \"$2\" (single or macro)", [key, kind]))
     case r.kind
     of bkSingle:
-      parseLaunch(b, r, tr(mErrNoTarget, key))
+      parseLaunch(b, r, tr("Key \"$1\": \"target\" is missing", [key]))
     of bkMacro:
       r.label = b{"label"}.getStr(key)
       r.staggerMs = clamp(b{"stagger_ms"}.getInt(130), 0, 2000)
       r.closeAfterMs = clamp(b{"close_after_ms"}.getInt(result.outroMs), 60, 2000)
       let steps = b{"steps"}
       if steps == nil or steps.kind != JArray or steps.len notin 1..255:   # Schritt-Nr. muss in 8 Bit des Start-Tags passen
-        raise newException(ValueError, tr(mErrNoSteps, key))
+        raise newException(ValueError, tr("Key \"$1\": a macro needs a \"steps\" list with 1–255 entries", [key]))
       for n, sj in steps.elems:
         var s: Binding
-        parseLaunch(sj, s, tr(mErrStepTarget, key, n + 1))
+        parseLaunch(sj, s, tr("Key \"$1\", step $2: \"target\" is missing", [key, $(n + 1)]))
         r.steps.add s
     result.bindings.add r
 
@@ -158,17 +166,18 @@ proc withTheme*(text: string, m: ThemeMode): string =
 
 proc renderConfig*(base: string, c: Config): string =
   ## Ganze Konfiguration als config.json-Text; unbekannte Felder aus `base` bleiben erhalten.
-  ## Wirft ValueError (deutsche Meldung), wenn das Ergebnis ungültig wäre.
+  ## Wirft ValueError (übersetzte Meldung), wenn das Ergebnis ungültig wäre.
   var j = try: parseJson(base) except CatchableError: newJObject()
   if j.kind != JObject: j = newJObject()
   j["hotkey"] = %c.hotkey
   if j.hasKey("animation"): j.delete("animation")   # Einstellung entfallen, Animation ist jetzt zufällig
+  j["language"] = %c.language
   j["case_sensitive"] = %c.caseSensitive
   j["open_at_cursor"] = %c.openAtCursor
   j["outro_duration_ms"] = %c.outroMs
   let bs = newJObject()
   for b in c.bindings:
-    if bs.hasKey(b.key): raise newException(ValueError, tr(mErrKeyDup, b.key))
+    if bs.hasKey(b.key): raise newException(ValueError, tr("Key assigned twice: \"$1\"", [b.key]))
     let e = if b.raw != nil and b.raw.kind == JObject: b.raw.copy else: newJObject()
     if b.label.len > 0: e["label"] = %b.label
     elif e.hasKey("label"): e.delete("label")   # leer = Standard (Dateiname bzw. Taste)

@@ -1,6 +1,7 @@
 import std/unittest
 import std/[os, strutils]
-import ../src/[config, i18n]
+import gettext_i18n
+import ../src/[config, language]
 
 suite "config":
   test "Default-Konfiguration ist gültig":
@@ -147,11 +148,11 @@ suite "config":
     check parseConfig(renderConfig("{}", c)).bindings.len == 2
 
   test "Standardbelegung in beiden Sprachen gültig und übersetzt":
-    let old = lang
-    defer: lang = old
-    lang = en
+    let old = getLocale()
+    defer: applyLanguage(old)
+    applyLanguage("en")
     let e = parseConfig(defaultJson())
-    lang = de
+    applyLanguage("de")
     let d = parseConfig(defaultJson())
     check e.bindings.len == d.bindings.len
     check e.bindings[e.find("1")].label == "Calculator"
@@ -159,10 +160,10 @@ suite "config":
     check e.bindings[e.find("c")].target == d.bindings[d.find("c")].target
 
   test "Fehlermeldungen folgen der Sprache":
-    let old = lang
-    defer: lang = old
-    for l, expected in [en: "Key assigned twice", de: "Taste doppelt belegt"]:
-      lang = l
+    let old = getLocale()
+    defer: applyLanguage(old)
+    for (l, expected) in {"en": "Key assigned twice", "de": "Taste doppelt belegt"}:
+      applyLanguage(l)
       try:
         discard parseConfig("""{"bindings": {"a": {"target": "x"}, "A": {"target": "y"}}}""")
         check false
@@ -176,6 +177,14 @@ suite "config":
     check parseConfig(t).theme == tmLight
     check parseConfig(t).bindings.len == parseConfig(defaultJson()).bindings.len
     expect ValueError: discard parseConfig("""{"theme": "pink"}""")
+
+  test "language: auto by default, saved by the settings window, nonsense is rejected":
+    check parseConfig("{}").language == "auto"
+    check parseConfig(defaultJson()).language == "auto"
+    var c = parseConfig("{}")
+    c.language = "de"
+    check parseConfig(renderConfig("{}", c)).language == "de"
+    expect ValueError: discard parseConfig("""{"language": "xx"}""")
 
   test "renderConfig lässt theme unverändert":
     let base = withTheme(defaultJson(), tmDark)
@@ -216,7 +225,7 @@ suite "config":
     check d.bindings[0].staggerMs == 130 and d.bindings[0].closeAfterMs == 300 and d.bindings[0].label == "m"
 
   test "Makro-Fehler werden mit Taste und Schritt gemeldet":
-    lang = de
+    applyLanguage("de")
     for (text, expected) in [
         ("""{"bindings": {"x": {"type": "multi", "target": "a.exe"}}}""", "unbekannter Typ \"multi\""),
         ("""{"bindings": {"x": {"type": "macro"}}}""", "Liste \"steps\""),

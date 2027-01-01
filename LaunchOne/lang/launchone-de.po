@@ -1,0 +1,323 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: launchone\n"
+
+#: config.nim:56
+msgid "Command Prompt"
+msgstr "Eingabeaufforderung"
+
+#: config.nim:56
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: config.nim:56
+msgid "Calculator"
+msgstr "Rechner"
+
+#: config.nim:63
+msgid "Unknown modifier in hotkey: $1"
+msgstr "Unbekannter Modifier im Hotkey: $1"
+
+#: config.nim:64
+msgid "Unknown key in hotkey: $1"
+msgstr "Unbekannte Taste im Hotkey: $1"
+
+#: config.nim:65
+msgid "Hotkey needs at least one modifier: $1"
+msgstr "Hotkey braucht mindestens einen Modifier: $1"
+
+#: config.nim:89
+msgid "config.json must be a JSON object"
+msgstr "config.json muss ein JSON-Objekt sein"
+
+#: config.nim:94
+msgid "Unknown theme (system, dark or light): $1"
+msgstr "Unbekanntes Design (system, dark oder light): $1"
+
+#: config.nim:97
+msgid "Unknown language (auto, en or de): $1"
+msgstr "Unbekannte Sprache (auto, en oder de): $1"
+
+#: config.nim:102
+msgid "\"bindings\" must be an object"
+msgstr "\"bindings\" muss ein Objekt sein"
+
+#: config.nim:104
+msgid "Key must be exactly one character: \"$1\""
+msgstr "Taste muss genau ein Zeichen sein: \"$1\""
+
+#: config.nim:105
+#: config.nim:180
+msgid "Key assigned twice: \"$1\""
+msgstr "Taste doppelt belegt: \"$1\""
+
+#: config.nim:109
+msgid "Key \"$1\": unknown type \"$2\" (single or macro)"
+msgstr "Taste \"$1\": unbekannter Typ \"$2\" (single oder macro)"
+
+#: config.nim:112
+msgid "Key \"$1\": \"target\" is missing"
+msgstr "Taste \"$1\": \"target\" fehlt"
+
+#: config.nim:119
+msgid "Key \"$1\": a macro needs a \"steps\" list with 1–255 entries"
+msgstr "Taste \"$1\": ein Makro braucht eine Liste \"steps\" mit 1–255 Einträgen"
+
+#: config.nim:122
+msgid "Key \"$1\", step $2: \"target\" is missing"
+msgstr "Taste \"$1\", Schritt $2: \"target\" fehlt"
+
+#: d2d.nim:81
+#: launchone.nim:389
+#: launchone.nim:392
+#: stage.nim:129
+msgid "$1 failed"
+msgstr "$1 fehlgeschlagen"
+
+#: launchone.nim:64
+msgid "$1 is already in use. Choose another hotkey in the settings or open the overlay by clicking the tray icon."
+msgstr "$1 ist bereits belegt. Bitte in den Einstellungen einen anderen Hotkey wählen oder das Overlay per Klick auf das Tray-Icon öffnen."
+
+#: launchone.nim:80
+msgid "Configuration loaded: $1 keys assigned."
+msgstr "Konfiguration geladen: $1 Tasten belegt."
+
+#: launchone.nim:82
+msgid "config.json is invalid"
+msgstr "config.json fehlerhaft"
+
+#: launchone.nim:167
+msgid "Could not show the overlay: $1"
+msgstr "Overlay konnte nicht angezeigt werden: $1"
+
+#: launchone.nim:184
+msgid "config.json not saved"
+msgstr "config.json nicht gespeichert"
+
+#: launchone.nim:193
+msgid ""
+"Key \"$1\" is already assigned to \"$2\".\n"
+"Press a different key or Esc to cancel."
+msgstr ""
+"Die Taste „$1“ ist bereits mit „$2“ belegt.\n"
+"Bitte eine andere Taste drücken oder mit Esc abbrechen."
+
+#: launchone.nim:194
+msgid ""
+"\"?\" is reserved for the key overview.\n"
+"Press a different key or Esc to cancel."
+msgstr ""
+"„?“ ist für die Tastenübersicht reserviert.\n"
+"Bitte eine andere Taste drücken oder mit Esc abbrechen."
+
+#: launchone.nim:212
+msgid "Only .exe and .lnk files can be assigned to a key."
+msgstr "Nur .exe- und .lnk-Dateien können einer Taste zugewiesen werden."
+
+#: launchone.nim:277
+msgid "“$1” › $2"
+msgstr "„$1“ › $2"
+
+#: launchone.nim:278
+#: launchone.nim:281
+msgid "Launch failed"
+msgstr "Start fehlgeschlagen"
+
+#: launchone.nim:280
+msgid "“$1”"
+msgstr "„$1“"
+
+#: launchone.nim:291
+msgid "Settings …"
+msgstr "Einstellungen …"
+
+#: launchone.nim:294
+msgid "Open configuration file"
+msgstr "Konfiguration öffnen"
+
+#: launchone.nim:295
+msgid "Reload configuration"
+msgstr "Konfiguration neu laden"
+
+#: launchone.nim:296
+msgid "Light mode"
+msgstr "Heller Modus"
+
+#: launchone.nim:297
+msgid "Start with Windows"
+msgstr "Mit Windows starten"
+
+#: launchone.nim:299
+msgid "Exit"
+msgstr "Beenden"
+
+#: launchone.nim:312
+msgid "Could not change the autostart entry."
+msgstr "Autostart-Eintrag konnte nicht geändert werden."
+
+#: settings.nim:137
+msgid "Macro · $1 steps (edit in config.json)"
+msgstr "Makro · $1 Schritte (in config.json bearbeiten)"
+
+#: settings.nim:149
+msgid "config.json is invalid ($1). Saving will overwrite it."
+msgstr "config.json fehlerhaft ($1). Speichern überschreibt sie."
+
+#: settings.nim:182
+msgid "Discard unsaved changes?"
+msgstr "Ungespeicherte Änderungen verwerfen?"
+
+#: settings.nim:182
+msgid "Discard"
+msgstr "Verwerfen"
+
+#: settings.nim:182
+#: settings.nim:350
+#: settings.nim:484
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: settings.nim:253
+msgid "Key"
+msgstr "Taste"
+
+#: settings.nim:253
+msgid "Label"
+msgstr "Bezeichnung"
+
+#: settings.nim:253
+msgid "Target (program, file, folder or address)"
+msgstr "Ziel (Programm, Datei, Ordner oder Adresse)"
+
+#: settings.nim:253
+msgid "Arguments (optional)"
+msgstr "Argumente (optional)"
+
+#: settings.nim:273
+msgid "(no label)"
+msgstr "(ohne Bezeichnung)"
+
+#: settings.nim:278
+msgid "+  New key"
+msgstr "+  Neue Taste"
+
+#: settings.nim:283
+msgid "No key selected"
+msgstr "Keine Taste ausgewählt"
+
+#: settings.nim:289
+msgid "Browse …"
+msgstr "Durchsuchen …"
+
+#: settings.nim:291
+msgid "Bring running window to front instead of starting again"
+msgstr "Laufendes Fenster nach vorn holen statt neu starten"
+
+#: settings.nim:292
+msgid "Delete key"
+msgstr "Taste löschen"
+
+#: settings.nim:295
+msgid "Space"
+msgstr "Leertaste"
+
+#: settings.nim:295
+msgid "Ctrl"
+msgstr "Strg"
+
+#: settings.nim:295
+msgid "Shift"
+msgstr "Umschalt"
+
+#: settings.nim:301
+msgid "Hotkey to open"
+msgstr "Hotkey zum Öffnen"
+
+#: settings.nim:305
+msgid "Press a new combination …  (Esc = cancel)"
+msgstr "Neue Kombination drücken …  (Esc = abbrechen)"
+
+#: settings.nim:308
+msgid "Click to change"
+msgstr "Zum Ändern anklicken"
+
+#: settings.nim:310
+msgid "Case-sensitive keys (t and T can be assigned separately)"
+msgstr "Groß-/Kleinschreibung unterscheiden (t und T getrennt belegbar)"
+
+#: settings.nim:311
+msgid "Open at the mouse pointer instead of the screen center"
+msgstr "Am Mauszeiger öffnen statt in der Bildschirmmitte"
+
+#: settings.nim:313
+msgid "Fade-out after launch: $1 ms"
+msgstr "Ausklingdauer nach dem Start: $1 ms"
+
+#: settings.nim:320
+msgid "Language"
+msgstr "Sprache"
+
+#: settings.nim:334
+msgid "LaunchOne  ·  Settings"
+msgstr "LaunchOne  ·  Einstellungen"
+
+#: settings.nim:340
+msgid "Keys"
+msgstr "Tasten"
+
+#: settings.nim:340
+msgid "General"
+msgstr "Allgemein"
+
+#: settings.nim:351
+msgid "Save"
+msgstr "Speichern"
+
+#: settings.nim:415
+msgid "Programs and shortcuts"
+msgstr "Programme und Verknüpfungen"
+
+#: settings.nim:415
+msgid "All files"
+msgstr "Alle Dateien"
+
+#: settings.nim:449
+msgid "This key cannot be used as a hotkey (allowed: A–Z, 0–9, F1–F24, Space, Tab, Enter)."
+msgstr "Diese Taste geht nicht als Hotkey (erlaubt: A–Z, 0–9, F1–F24, Leertaste, Tab, Enter)."
+
+#: settings.nim:457
+msgid "Please also hold Ctrl, Alt, Shift or Win."
+msgstr "Bitte zusätzlich Strg, Alt, Umschalt oder Win gedrückt halten."
+
+#: settings.nim:483
+msgid "Delete key \"$1\" ($2)?"
+msgstr "Taste „$1“ ($2) löschen?"
+
+#: settings.nim:484
+msgid "Delete"
+msgstr "Löschen"
+
+#: settings.nim:688
+msgid "LaunchOne – Settings"
+msgstr "LaunchOne – Einstellungen"
+
+#: stage.nim:728
+msgid "Press the desired key …"
+msgstr "Gewünschte Taste drücken …"
+
+#: stage.nim:730
+msgid "Esc = cancel"
+msgstr "Esc = Abbrechen"
+
+#: stage.nim:738
+msgid "No keys assigned"
+msgstr "Keine Tasten belegt"
+
+#: stage.nim:772
+msgid "Press a key · ? for overview"
+msgstr "Taste drücken · ? für Belegung"

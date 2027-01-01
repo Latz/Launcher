@@ -4,7 +4,10 @@
 import std/[math, os, strutils], winim/lean, winim/inc/commdlg
 import ../../core/dpi_window
 from ../../core/state_machine import trimWorkingSet
-import d2d, anim, config, textedit, i18n, theme, msgbox
+import gettext_i18n
+import d2d, anim, config, textedit, theme, msgbox
+
+useDomain "launchone"
 
 const
   W = 760.0                 # Fenstergröße in DIP
@@ -13,7 +16,7 @@ const
   RowH = 44.0
   EX = 332.0                # linker Rand des Editors
   ER = W - 36               # rechter Rand des Editors
-  FieldNames = [mFieldKey, mFieldLabel, mFieldTarget, mFieldArgs]
+  LanguageNames = ["Auto", "English", "Deutsch"]   # every language by its own name, order as in config.Languages
   CaretTimer = 1
   WM_DPICHANGED = 0x02E0
   WCA_ACCENT_POLICY = 19'i32
@@ -22,7 +25,7 @@ const
 
 type
   ZoneKind = enum zNone, zClose, zTab, zSave, zCancel, zAdd, zDelete, zBrowse, zRow, zField,
-                  zCase, zCursor, zHotkey, zSlider, zFocus
+                  zCase, zCursor, zHotkey, zSlider, zFocus, zLanguage
   Zone = object
     r: D2D1_RECT_F
     kind: ZoneKind
@@ -65,6 +68,7 @@ type
     capturing: bool
     caseSens, atCursor: bool
     outroMs: int
+    language: string
     error: string
     snapshot: string        # renderConfig beim Laden; Abweichung = ungespeicherte Änderungen
     cfgPath: string
@@ -130,7 +134,7 @@ proc newBind(b: Binding): BindEdit =
   result.f[0].maxLen = 1
   result.f[0].setText(toU16(b.key))
   result.f[1].setText(toU16(b.label))
-  result.f[2].setText(toU16(if b.kind == bkMacro: tr(mMacroInfo, b.steps.len) else: b.target))
+  result.f[2].setText(toU16(if b.kind == bkMacro: tr("Macro · $1 steps (edit in config.json)", [$b.steps.len]) else: b.target))
   result.f[3].setText(toU16(b.args))
 
 proc isMacro(): bool = ui.sel >= 0 and ui.binds[ui.sel].orig.kind == bkMacro   # Ziel/Argumente gesperrt
@@ -142,7 +146,7 @@ proc loadModel() =
     ui.error = ""
   except CatchableError as e:
     c = parseConfig(defaultJson())
-    ui.error = tr(mConfigBroken, e.msg)
+    ui.error = tr("config.json is invalid ($1). Saving will overwrite it.", [e.msg])
   ui.binds.setLen(0)
   for b in c.bindings: ui.binds.add newBind(b)
   ui.sel = if ui.binds.len > 0: 0 else: -1
@@ -151,10 +155,11 @@ proc loadModel() =
   ui.caseSens = c.caseSensitive
   ui.atCursor = c.openAtCursor
   ui.outroMs = c.outroMs
+  ui.language = c.language
 
 proc model(): Config =
   result = Config(hotkey: ui.hotkey, caseSensitive: ui.caseSens,
-                  openAtCursor: ui.atCursor, outroMs: ui.outroMs)
+                  openAtCursor: ui.atCursor, outroMs: ui.outroMs, language: ui.language)
   for b in ui.binds:
     let target = toStr(b.f[2].s).strip
     let lbl = toStr(b.f[1].s).strip
@@ -174,7 +179,7 @@ proc tryClose() =
   ## Schließen; bei ungespeicherten Änderungen erst nachfragen.
   let cur = rendered()
   if (cur.len == 0 or cur != ui.snapshot) and
-     not glassConfirm(ui.hwnd, "LaunchOne", tr(mConfirmDiscard), tr(mDiscard), tr(mCancel), danger = true): return
+     not glassConfirm(ui.hwnd, "LaunchOne", tr"Discard unsaved changes?", tr"Discard", tr"Cancel", danger = true): return
   DestroyWindow(ui.hwnd)
 
 proc save() =
@@ -182,7 +187,7 @@ proc save() =
   try:
     let text = renderConfig(baseText(), c)
     saveText(ui.cfgPath, text)
-  except CatchableError as e:   # Validierung (deutsche Meldung) oder Schreibfehler: Fenster bleibt offen
+  except CatchableError as e:   # Validierung (übersetzte Meldung) oder Schreibfehler: Fenster bleibt offen
     ui.error = e.msg
     invalidate()
     return
@@ -244,6 +249,9 @@ proc switch(on: bool, y: float, text: string, k: ZoneKind, x = 40.0, right = W -
   label(text, rect(x + 66, y, right - 10, y + 36), ui.bodyFmt, rgb(Fg))
   zone(row, k)
 
+proc fieldNames(): array[4, string] =   # not a constant: follows the language
+  [tr"Key", tr"Label", tr"Target (program, file, folder or address)", tr"Arguments (optional)"]
+
 proc drawBindings() =
   let L = rect(20, 96, 300, H - 72)
   panel(L)
@@ -262,52 +270,57 @@ proc drawBindings() =
     stroke(badge, rgb(Accent, 0.7), 7)
     label(toStr(b.f[0].s), badge, ui.badgeFmt, rgb(Fg))
     let name = toStr(b.f[1].s)
-    label(if name.len > 0: name else: tr(mUnnamed), rect(r.left + 48, r.top + 3, r.right - 8, r.top + 21),
+    label(if name.len > 0: name else: tr"(no label)", rect(r.left + 48, r.top + 3, r.right - 8, r.top + 21),
           ui.bodyFmt, rgb(Fg, if name.len > 0: 1.0 else: 0.5))
     label(toStr(b.f[2].s), rect(r.left + 48, r.top + 20, r.right - 8, r.top + 37), ui.smallFmt, rgb(Sub, 0.55))
     zone(rect(r.left, max(r.top, area.top), r.right, min(r.bottom, area.bottom)), zRow, i)
   popClip(ui.rt)
-  button(rect(L.left + 8, L.bottom - 44, L.right - 8, L.bottom - 8), tr(mNewKey), zAdd)
+  button(rect(L.left + 8, L.bottom - 44, L.right - 8, L.bottom - 8), tr"+  New key", zAdd)
 
   let E = rect(316, 96, W - 20, H - 72)
   panel(E)
   if ui.sel < 0:
-    label(tr(mNoSelection), E, ui.centerFmt, rgb(Sub, 0.5))
+    label(tr"No key selected", E, ui.centerFmt, rgb(Sub, 0.5))
     return
-  for i in 0 .. 3:
+  for i, fieldName in fieldNames():
     let r = fieldRect(i)
-    label(tr(FieldNames[i]), rect(EX, r.top - 24, ER, r.top - 4), ui.smallFmt, rgb(Sub, 0.7))
+    label(fieldName, rect(EX, r.top - 24, ER, r.top - 4), ui.smallFmt, rgb(Sub, 0.7))
     textField(i, r)
-  button(rect(ER - 112, 264, ER, 300), tr(mBrowse), zBrowse)
+  button(rect(ER - 112, 264, ER, 300), tr"Browse …", zBrowse)
   if not isMacro():   # Makro-Schritte haben je ein eigenes focus_or_launch in config.json
-    switch(ui.binds[ui.sel].focus, 384, tr(mFocusOrLaunch), zFocus, x = EX - 12, right = ER)
-  button(rect(EX, E.bottom - 48, EX + 150, E.bottom - 12), tr(mDeleteKey), zDelete, danger = true)
+    switch(ui.binds[ui.sel].focus, 384, tr"Bring running window to front instead of starting again", zFocus, x = EX - 12, right = ER)
+  button(rect(EX, E.bottom - 48, EX + 150, E.bottom - 12), tr"Delete key", zDelete, danger = true)
 
 proc prettyHotkey(s: string): string =
-  s.replace("+", " + ").replace("Space", tr(mKeySpace)).replace("Ctrl", tr(mKeyCtrl)).replace("Shift", tr(mKeyShift))
+  s.replace("+", " + ").replace("Space", tr"Space").replace("Ctrl", tr"Ctrl").replace("Shift", tr"Shift")
 
 proc sliderX(): float = 52 + 320 * (ui.outroMs - 60) / (1000 - 60)
 
 proc drawGeneral() =
   panel(rect(20, 96, W - 20, H - 72))
-  label(tr(mHotkeyLabel), rect(52, 112, W - 52, 132), ui.smallFmt, rgb(Sub, 0.7))
+  label(tr"Hotkey to open", rect(52, 112, W - 52, 132), ui.smallFmt, rgb(Sub, 0.7))
   let hk = rect(52, 136, 372, 172)
   fill(hk, rgb(Well, WellAlpha), 6)
   stroke(hk, if ui.capturing: rgb(Accent, 0.9) elif hovered(zHotkey): rgb(Fg, 0.22) else: rgb(Fg, 0.12), 6)
-  label(if ui.capturing: tr(mPressCombo) else: prettyHotkey(ui.hotkey),
+  label(if ui.capturing: tr"Press a new combination …  (Esc = cancel)" else: prettyHotkey(ui.hotkey),
         rect(hk.left + 12, hk.top, hk.right - 8, hk.bottom), ui.bodyFmt, rgb(Fg, if ui.capturing: 0.7 else: 1.0))
   zone(hk, zHotkey)
-  label(tr(mClickToChange), rect(388, 136, W - 52, 172), ui.smallFmt, rgb(Sub, 0.5))
+  label(tr"Click to change", rect(388, 136, W - 52, 172), ui.smallFmt, rgb(Sub, 0.5))
 
-  switch(ui.caseSens, 200, tr(mCaseSens), zCase)
-  switch(ui.atCursor, 242, tr(mAtCursor), zCursor)
+  switch(ui.caseSens, 200, tr"Case-sensitive keys (t and T can be assigned separately)", zCase)
+  switch(ui.atCursor, 242, tr"Open at the mouse pointer instead of the screen center", zCursor)
 
-  label(tr(mOutro, ui.outroMs), rect(52, 294, W - 52, 314), ui.smallFmt, rgb(Sub, 0.7))
+  label(tr("Fade-out after launch: $1 ms", [$ui.outroMs]), rect(52, 294, W - 52, 314), ui.smallFmt, rgb(Sub, 0.7))
   fill(rect(52, 330, 372, 334), rgb(Fg, 0.16), 2)
   fill(rect(52, 330, sliderX(), 334), rgb(Accent, 0.9), 2)
   setColor(ui.brush, rgb(Fg))
   fillEllipse(ui.rt, D2D1_ELLIPSE(point: pt(sliderX(), 332), radiusX: 8, radiusY: 8), ui.brush)
   zone(rect(40, 316, 384, 348), zSlider)
+
+  label(tr"Language", rect(52, 364, W - 52, 384), ui.smallFmt, rgb(Sub, 0.7))
+  for i, languageName in LanguageNames:
+    let left = 52 + i.float * 108
+    button(rect(left, 388, left + 104, 424), languageName, zLanguage, i, primary = ui.language == Languages[i])
 
 proc paint() =
   let rt = ui.rt
@@ -318,13 +331,13 @@ proc paint() =
   fill(rect(0, 0, W, H), rgb(Bg, if ui.glass: 0.25 else: 1.0))
   fill(rect(0, 0, W, TitleH), rgb(Fg, 0.03))
   stroke(rect(0, 0, W, H), rgb(Fg, 0.14))
-  label(tr(mSetTitle), rect(20, 0, W - 60, TitleH), ui.titleFmt, rgb(Fg))
+  label(tr"LaunchOne  ·  Settings", rect(20, 0, W - 60, TitleH), ui.titleFmt, rgb(Fg))
   let cl = rect(W - 46, 0, W, 36)
   if hovered(zClose): fill(cl, rgb(0xE81123, 0.9))
   label("✕", cl, ui.centerFmt, rgb(Fg))
   zone(cl, zClose)
 
-  for i, t in [tr(mTabKeys), tr(mTabGeneral)]:
+  for i, t in [tr"Keys", tr"General"]:
     let r = rect(20 + i.float * 120, 54, 132 + i.float * 120, 86)
     if ui.tab == i: fill(r, rgb(Fg, 0.12), 8)
     elif hovered(zTab, i): fill(r, rgb(Fg, 0.06), 8)
@@ -334,8 +347,8 @@ proc paint() =
   if ui.tab == 0: drawBindings() else: drawGeneral()
 
   label(ui.error, rect(20, H - 58, W - 250, H - 18), ui.smallFmt, rgb(Warn))
-  button(rect(W - 236, H - 56, W - 132, H - 20), tr(mCancel), zCancel)
-  button(rect(W - 120, H - 56, W - 20, H - 20), tr(mSave), zSave, primary = true)
+  button(rect(W - 236, H - 56, W - 132, H - 20), tr"Cancel", zCancel)
+  button(rect(W - 120, H - 56, W - 20, H - 20), tr"Save", zSave, primary = true)
   discard endDraw(rt)
 
 proc resizeSurface(dpi: int) =
@@ -399,7 +412,7 @@ proc clipGet(): seq[uint16] =
 proc browse() =
   var buf: array[1024, WCHAR]
   var filter: seq[uint16]
-  for part in [tr(mFilterPrograms), "*.exe;*.lnk;*.bat;*.cmd", tr(mFilterAll), "*.*"]:
+  for part in [tr"Programs and shortcuts", "*.exe;*.lnk;*.bat;*.cmd", tr"All files", "*.*"]:
     filter.add toU16(part)
     filter.add 0
   filter.add 0
@@ -433,7 +446,7 @@ proc capture(vk: int) =
     elif vk == VK_RETURN: "Enter"
     else: ""
   if name.len == 0:
-    ui.error = tr(mBadHotkeyKey)
+    ui.error = tr"This key cannot be used as a hotkey (allowed: A–Z, 0–9, F1–F24, Space, Tab, Enter)."
     return
   var parts: seq[string]
   if GetKeyState(VK_CONTROL) < 0: parts.add "Ctrl"
@@ -441,7 +454,7 @@ proc capture(vk: int) =
   if GetKeyState(VK_SHIFT) < 0: parts.add "Shift"
   if GetKeyState(VK_LWIN) < 0 or GetKeyState(VK_RWIN) < 0: parts.add "Win"
   if parts.len == 0:
-    ui.error = tr(mNeedModifier)
+    ui.error = tr"Please also hold Ctrl, Alt, Shift or Win."
     return
   parts.add name
   ui.hotkey = parts.join("+")
@@ -467,8 +480,8 @@ proc onMouseDown(p: D2D1_POINT_2F) =
     let key = toStr(b.f[0].s)
     let name = if b.f[1].s.len > 0: toStr(b.f[1].s) else: toStr(b.f[2].s)
     # Leere, gerade erst angelegte Einträge ohne Rückfrage entfernen
-    if (key.len > 0 or name.len > 0) and not glassConfirm(ui.hwnd, "LaunchOne", tr(mConfirmDelete, key, name),
-                                                          tr(mDelete), tr(mCancel), danger = true):
+    if (key.len > 0 or name.len > 0) and not glassConfirm(ui.hwnd, "LaunchOne", tr("Delete key \"$1\" ($2)?", [key, name]),
+                                                          tr"Delete", tr"Cancel", danger = true):
       return
     ui.binds.delete(ui.sel)
     ui.sel = min(ui.sel, ui.binds.high)
@@ -483,6 +496,7 @@ proc onMouseDown(p: D2D1_POINT_2F) =
   of zCase: ui.caseSens = not ui.caseSens
   of zCursor: ui.atCursor = not ui.atCursor
   of zFocus: ui.binds[ui.sel].focus = not ui.binds[ui.sel].focus
+  of zLanguage: ui.language = Languages[z.idx]   # takes effect on saving
   of zHotkey:
     if not ui.capturing:
       ui.capturing = true
@@ -671,7 +685,7 @@ proc openSettings*(cfgPath: string, onSaved: proc(), onCapture: proc(active: boo
   resizeSurface(mm.dpi.int)
   let w = mm.workPx
   let (x, y) = centerIn(ui.pw, ui.ph, w.left, w.top, w.right, w.bottom)
-  ui.hwnd = CreateWindowExW(WS_EX_APPWINDOW, "LaunchOneSettings", +$tr(mSetWindow),
+  ui.hwnd = CreateWindowExW(WS_EX_APPWINDOW, "LaunchOneSettings", +$tr"LaunchOne – Settings",
                             WS_POPUP or WS_MINIMIZEBOX or WS_SYSMENU, x.int32, y.int32, ui.pw, ui.ph, 0, 0, inst, nil)
   ui.glass = setAccent(ACCENT_ENABLE_ACRYLICBLURBEHIND)
   SetTimer(ui.hwnd, CaretTimer, 530, nil)
