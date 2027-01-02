@@ -1,7 +1,10 @@
 ## config.json laden/schreiben (make.md §5). Reine Logik ohne WinAPI – testbar.
 import std/[json, os, strutils]
+import gettext_i18n
 import ../../core/config_util
 import ../../core/hotkey as hkcore
+
+useDomain "launchwheel"
 
 type
   Slot* = object
@@ -9,6 +12,7 @@ type
     r*, g*, b*: float32
   Config* = object
     side*, hotkey*: string
+    language*: string   ## "en" or a language with a catalog, anything else = display language of Windows
     curve*, spacing*, half*, omega*: float
     slots*: seq[Slot]
 
@@ -35,10 +39,11 @@ proc mkSlot(label, target: string, i: int, color = ""): Slot =
   Slot(label: label, target: target, r: r, g: g, b: b)
 
 proc defaults*(): Config =
-  result = Config(side: "auto", hotkey: DefaultHotkey, curve: 30, spacing: 64, half: 4.5, omega: 20)
-  for (l, t) in [("Explorer", "explorer.exe"), ("Terminal", "cmd.exe"), ("Editor", "notepad.exe"),
-                 ("Rechner", "calc.exe"), ("Paint", "mspaint.exe"), ("Task-Manager", "taskmgr.exe"),
-                 ("Einstellungen", "ms-settings:"), ("Dienste", "services.msc")]:
+  ## The labels are in the active language.
+  result = Config(side: "auto", hotkey: DefaultHotkey, language: "auto", curve: 30, spacing: 64, half: 4.5, omega: 20)
+  for (l, t) in [("Explorer", "explorer.exe"), ("Terminal", "cmd.exe"), (tr"Notepad", "notepad.exe"),
+                 (tr"Calculator", "calc.exe"), ("Paint", "mspaint.exe"), (tr"Task Manager", "taskmgr.exe"),
+                 (tr"Settings", "ms-settings:"), (tr"Services", "services.msc")]:
     result.slots.add mkSlot(l, t, result.slots.len)
 
 proc fromJson*(j: JsonNode): Config =
@@ -48,6 +53,7 @@ proc fromJson*(j: JsonNode): Config =
   if side in ["left", "right", "auto"]: result.side = side
   let hk = j{"hotkey"}.getStr(DefaultHotkey)
   if parseHotkey(hk) != (0'u32, 0'u32): result.hotkey = hk
+  result.language = j{"language"}.getStr("auto")
   result.curve = max(0.0, j{"curve_dip"}.getFloat(result.curve))
   result.spacing = max(16.0, j{"slot_spacing_dip"}.getFloat(result.spacing))
   result.half = max(1.0, j{"visible_half_slots"}.getFloat(result.half))
@@ -64,7 +70,7 @@ proc fromJson*(j: JsonNode): Config =
     if sl.len > 0: result.slots = sl
 
 proc toJson*(c: Config): JsonNode =
-  result = %*{"side": c.side, "hotkey": c.hotkey, "curve_dip": c.curve, "slot_spacing_dip": c.spacing,
+  result = %*{"side": c.side, "hotkey": c.hotkey, "language": c.language, "curve_dip": c.curve, "slot_spacing_dip": c.spacing,
               "visible_half_slots": c.half, "spring_omega": c.omega, "slots": []}
   for s in c.slots:
     result["slots"].add %*{"label": s.label, "target": s.target, "args": s.args, "workdir": s.workdir,
@@ -80,5 +86,5 @@ proc loadConfig*(path = configPath()): (Config, string) =
   let r = loadConfigFile(path, pretty(defaults().toJson) & "\n", proc (t: string): Config = fromJson(parseJson(t)), defaults)
   case r.err
   of leNone: (r.cfg, "")
-  of leCreateFailed: (r.cfg, "Standardkonfiguration nicht schreibbar: " & r.msg)
+  of leCreateFailed: (r.cfg, tr("The default configuration could not be written: $1", [r.msg]))
   of leBroken: (r.cfg, path & ": " & r.msg)

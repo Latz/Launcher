@@ -1,9 +1,12 @@
 ## LaunchWheel – vertikales Seiten-Rad (make.md, Meilenstein 1).
 ## Alt+Space blendet das Rad am Bildschirmrand ein; Mausrad dreht, Esc / Klick / Fokusverlust schließt.
 ## Das Tray-Icon bietet: Konfiguration neu laden / öffnen, Beenden.
-import std/math, winim/lean
+import std/[math, os], winim/lean
+import gettext_i18n
 import ../../core/[app_shell, spring, dpi_window, state_machine, icon_cache, launch_exec, hooks]
-import wheel, place, render, config
+import wheel, place, render, config, language
+
+useDomain "launchwheel"
 
 const
   OpenDur = 0.11
@@ -51,7 +54,7 @@ proc hide() =
       of 1: lvRunAsAdmin
       else: lvRevealInExplorer)
     if not ok and pendingMode != 1:   # Abbruch der UAC-Abfrage ist kein Fehler
-      MessageBoxW(0, +$("Konnte nicht ausgeführt werden: " & s.target), +$"LaunchWheel", MB_ICONWARNING)
+      MessageBoxW(0, +$tr("Could not be started: $1", [s.target]), +$"LaunchWheel", MB_ICONWARNING)
     pending = -1
 
 proc beginClose() =
@@ -109,8 +112,9 @@ proc onWheel(delta: int) =
   ctl.startTimer()
 
 proc applyConfig(c: Config) =
-  ## Übernimmt eine Konfiguration: Parameter, Slots (.lnk aufgelöst) und Icon-Cache.
+  ## Übernimmt eine Konfiguration: Sprache, Parameter, Slots (.lnk aufgelöst) und Icon-Cache.
   cfg = c
+  applyLanguage(cfg.language)
   prm = defaultParams()
   prm.curve = cfg.curve
   prm.spacing = cfg.spacing
@@ -121,6 +125,8 @@ proc applyConfig(c: Config) =
   for s in slots.mitems:
     let l = rd.icons.resolve(s.target)
     s.target = l.path
+    let fullPath = resolvePath(s.target)   # "notepad.exe", "%USERPROFILE%": icon, start and "show in Explorer" need the whole path
+    if fileExists(fullPath) or dirExists(fullPath): s.target = fullPath
     if s.args.len == 0: s.args = l.args
     if s.workdir.len == 0: s.workdir = l.workdir
     keys.add s.target
@@ -134,7 +140,7 @@ proc reload() =
     hide()
   let (c, err) = loadConfig()
   if err.len > 0:
-    warn("Konfiguration: " & err & "\nDie bisherige Konfiguration bleibt aktiv.")
+    warn(tr("Configuration: $1\nThe previous configuration stays active.", [err]))
     return
   applyConfig(c)
   discard applyHotkey(cfg.hotkey, configPath())
@@ -189,6 +195,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   defaultMessage(h, msg, wp, lp)
 
 proc main() =
+  applyLanguage("auto")   # until the config is loaded; also decides the labels of a new config file
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchWheel.SingleInstance"): return   # auch der Installer erkennt daran, dass es läuft
   hwnd = startShell("LaunchWheel", wndProc, perPixelAlpha = false)
@@ -198,7 +205,7 @@ proc main() =
   rd.init()
   rd.attach(hwnd)
   applyConfig(c)
-  if err.len > 0: warn("Konfiguration: " & err & "\nStandardwerte werden verwendet.")
+  if err.len > 0: warn(tr("Configuration: $1\nThe default settings are used.", [err]))
   if not applyHotkey(cfg.hotkey, configPath()):     # ohne Hotkey nicht bedienbar
     DestroyWindow(hwnd)
     return

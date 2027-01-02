@@ -1,0 +1,48 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchwheel\n"
+
+#: config.nim:44
+msgid "Notepad"
+msgstr "Editor"
+
+#: config.nim:45
+msgid "Calculator"
+msgstr "Rechner"
+
+#: config.nim:45
+msgid "Task Manager"
+msgstr "Task-Manager"
+
+#: config.nim:46
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: config.nim:46
+msgid "Services"
+msgstr "Dienste"
+
+#: config.nim:89
+msgid "The default configuration could not be written: $1"
+msgstr "Standardkonfiguration nicht schreibbar: $1"
+
+#: launchwheel.nim:57
+msgid "Could not be started: $1"
+msgstr "Konnte nicht ausgeführt werden: $1"
+
+#: launchwheel.nim:141
+msgid ""
+"Configuration: $1\n"
+"The previous configuration stays active."
+msgstr "Konfiguration: $1\nDie bisherige Konfiguration bleibt aktiv."
+
+#: launchwheel.nim:206
+msgid ""
+"Configuration: $1\n"
+"The default settings are used."
+msgstr "Konfiguration: $1\nStandardwerte werden verwendet."

@@ -20,16 +20,17 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 | LaunchOne | Eine einzelne Kachel: ein Tastendruck startet das Programm, das du dieser Taste zugewiesen hast. [Handbuch](LaunchOne/docs/MANUAL.de.md) |
 | LaunchGrid | Raster aus Kacheln auf mehreren Seiten: per Taste oder Klick starten, Kacheln per Drag & Drop belegen. [Handbuch](LaunchGrid/MANUAL.de.md) |
 | LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchDaisy/MANUAL.md) |
-| LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. |
+| LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchWheel/MANUAL.md) |
 | LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
 
 Alle fünf öffnen sich standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
 eigenen Hotkey ein: in LaunchOne und LaunchGrid in den Einstellungen, bei allen anderen per Rechtsklick auf das
 Tray-Symbol über „Hotkey ändern …“.
 
-LaunchDaisy richtet sich nach der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, ist es englisch. Fest
-einstellen lässt sich die Sprache mit ihrem Kürzel, z. B. `"language": "en"` oder `"de"`, in `%APPDATA%\LaunchDaisy\config.json`, danach im Tray-Menü
-„Konfiguration neu laden“ wählen. Die Namen im Ring stehen in derselben Datei und werden nicht übersetzt.
+LaunchDaisy und LaunchWheel richten sich nach der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, sind sie
+englisch. Fest einstellen lässt sich die Sprache mit ihrem Kürzel, z. B. `"language": "en"` oder `"de"`, in der
+`config.json` (`%APPDATA%\LaunchDaisy` bzw. `%APPDATA%\SideWheel`), danach im Tray-Menü „Konfiguration neu laden“
+wählen. Die Namen der Programme stehen in derselben Datei und werden nicht übersetzt.
 
 ## LaunchStack
 
@@ -256,7 +257,7 @@ Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dat
 
 ### Übersetzungen
 
-Die Texte in `core/` und LaunchDaisy stehen auf Englisch im Quellcode. Nach Änderungen die Kataloge auffrischen und alle
+Die Texte in `core/`, LaunchDaisy und LaunchWheel stehen auf Englisch im Quellcode. Nach Änderungen die Kataloge auffrischen und alle
 drei Dateien in `lang` committen, denn die `.mo` wird in die Exe eingebettet (LaunchDaisy als Beispiel, für den Kern
 `core`, `core/lang/core…` und `--domain=core`):
 
@@ -266,7 +267,7 @@ i18n_tool merge LaunchDaisy/lang/launchdaisy-de.po LaunchDaisy/lang/launchdaisy.
 i18n_tool compile LaunchDaisy/lang/launchdaisy-de.po
 ```
 
-Neue Sprache für LaunchDaisy, hier Französisch: beide `.pot`-Dateien als `LaunchDaisy/lang/launchdaisy-fr.po` und
+Neue Sprache für LaunchDaisy (LaunchWheel entsprechend), hier Französisch: beide `.pot`-Dateien als `LaunchDaisy/lang/launchdaisy-fr.po` und
 `core/lang/core-fr.po` kopieren, im Kopf `Language` und `Plural-Forms` für die Sprache eintragen (Französisch:
 `nplurals=2; plural=n > 1;`), übersetzen, mit `i18n_tool compile` in `.mo`-Dateien umwandeln und neu bauen. Der Quellcode bleibt
 unverändert. Ohne neuen Build geht es auch: beide `.mo`-Dateien in einen Ordner `lang` neben der Exe legen.
