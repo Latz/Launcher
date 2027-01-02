@@ -305,11 +305,11 @@ language to choose a different one; English and German are included. It changes 
 
 - On first launch, the sample pages and tiles get names in the current language. These names are your data, so they stay
   the same when you change the language later.
+- The buttons of Windows dialogs, such as *Yes* and *No*, always follow Windows.
 
 Further languages can be added without changing the program: put a translation file such as `launchgrid-fr.mo` into a
 folder `lang` next to `launchgrid.exe` and restart. The language then appears in the settings. The [README](README.md#translations)
 explains how to create the file.
-- The buttons of Windows dialogs, such as *Yes* and *No*, always follow Windows.
 
 ## 9. Tray menu and light/dark mode
 
