@@ -3,7 +3,9 @@
 A native application launcher for Windows that remembers what you used last: press the hotkey and pick from a stack of
 your most recent programs, newest on top. No search box, nothing to assign.
 
-![LaunchStack](../docs/screenshots/launchstack.png)
+![LaunchStack](docs/images/stack.png)
+
+Everything about using it is in the [user manual](MANUAL.md).
 
 ## Features
 
@@ -13,14 +15,11 @@ your most recent programs, newest on top. No search box, nothing to assign.
 - Works with Store apps, and restores minimized windows
 - Light and dark mode following the Windows setting
 - Portable, runs invisibly in the background (notification area icon), 0 % CPU when idle
-
-The user interface is in German.
+- User interface in English and German; further languages can be added
 
 ## Getting started
 
-There is no download yet, so [build it](#building-and-testing) first.
-
-1. Start `launchstack.exe` and use your programs as usual.
+1. Download the [installer](https://github.com/Latz/Launcher/releases/download/launchstack/launchstack-setup.exe) or the [portable exe](https://github.com/Latz/Launcher/releases/download/launchstack/launchstack.exe), start LaunchStack and use your programs as usual.
 2. `Win + Alt + S` opens the stack on the monitor with the mouse pointer.
 3. Press the number shown on the right of a card.
 
@@ -38,7 +37,7 @@ If the top entry is the program you are working in, the second entry is preselec
 ## Configuration
 
 `%APPDATA%\LaunchStack\launchstack.json` is created on first start. Right-click the notification area
-icon to open or reload it, or to pick a new hotkey ("Hotkey ändern …").
+icon to open or reload it, or to pick a new hotkey ("Change hotkey …").
 
 ```json
 {
@@ -46,9 +45,10 @@ icon to open or reload it, or to pick a new hotkey ("Hotkey ändern …").
   "maxItems": 6,
   "debounceMs": 500,
   "theme": "auto",
+  "language": "auto",
   "ignoreProcesses": ["launchstack.exe", "explorer.exe"],
   "seedItems": [
-    { "path": "%SystemRoot%\\System32\\notepad.exe", "name": "Editor" }
+    { "path": "%SystemRoot%\\System32\\notepad.exe", "name": "Notepad" }
   ]
 }
 ```
@@ -59,6 +59,7 @@ icon to open or reload it, or to pick a new hotkey ("Hotkey ändern …").
 | `maxItems` | Size of the stack, 3 to 10 |
 | `debounceMs` | How long a program has to stay in the foreground before it counts |
 | `theme` | `auto` (follows Windows), `light` or `dark` |
+| `language` | `auto` (follows Windows, otherwise English), `en`, `de` or the code of an added language |
 | `ignoreProcesses` | Programs that never appear. The list replaces the default one, which also covers the Windows search and start menu |
 | `seedItems` | Entries shown while the history is empty: `path`, `name`, optionally `args` and `workdir` |
 
@@ -86,6 +87,7 @@ LaunchStack uses the shared core in [`../core`](../core), so it has to be built 
 | File | Content |
 |---|---|
 | `src/stack.nim` | The stack: order, duplicates, limit, filter, JSON |
+| `src/language.nim`, `lang/` | Language choice and translations, see the [project page](../README.md#übersetzungen) (in German) |
 | `src/config.nim` | Loading settings and history |
 | `../core/windows_apps.nim` | Which program a window belongs to, foreground changes |
 | `src/render.nim` | Direct2D drawing |

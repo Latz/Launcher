@@ -1,7 +1,11 @@
 ## What was used how often and when: score, direct keys and JSON of the usage data. Pure Nim (no Win32), deterministic,
 ## tested in LaunchPulse/tests/tpulse.nim.
 import std/[algorithm, json, math, os, strutils, unicode]
+import gettext_i18n
+import core_text
 from config_util import loadConfigFile, saveTextAtomic
+
+useDomain "core"
 
 type
   UsageEntry* = object
@@ -117,11 +121,12 @@ proc shortName*(name: string, maxCharacters: int): string =
   if name.runeLen <= maxCharacters: name else: name.runeSubStr(0, maxCharacters - 1).strip & "…"
 
 proc relativeTime*(elapsedSeconds: int64): string =
-  if elapsedSeconds < 60: "gerade eben"
-  elif elapsedSeconds < 3600: "vor " & $(elapsedSeconds div 60) & " min"
-  elif elapsedSeconds < 86400: "vor " & $(elapsedSeconds div 3600) & " h"
-  elif elapsedSeconds < 2 * 86400: "vor 1 Tag"
-  else: "vor " & $(elapsedSeconds div 86400) & " Tagen"
+  if elapsedSeconds < 60: tr"just now"
+  elif elapsedSeconds < 3600: tr("$1 min ago", [$(elapsedSeconds div 60)])
+  elif elapsedSeconds < 86400: tr("$1 h ago", [$(elapsedSeconds div 3600)])
+  else:
+    let days = int(elapsedSeconds div 86400)
+    trn("$1 day ago", "$1 days ago", days, days)      # a plural form of its own: some languages have more than two
 
 # --- JSON --------------------------------------------------------------------------
 

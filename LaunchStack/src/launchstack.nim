@@ -2,7 +2,7 @@
 ## a digit focuses or starts the program. At rest only RegisterHotKey, a WinEvent hook and GetMessage (0 % CPU).
 import std/times
 import winim/lean
-import config, render, stack
+import config, language, render, stack
 import ../../core/[app_shell, dpi_window, hooks, overlay_renderer, state_machine, theme, windows_apps]
 from ../../core/spring import accumulateWheel
 
@@ -127,6 +127,7 @@ proc onClick(position: LPARAM, forceNew: bool) =
 
 proc applyConfig() =
   let (loaded, error) = loadConfig()
+  applyLanguage(loaded.language)
   reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
   if view.entries.len == 0: view.entries = cfg.seedItems
@@ -164,6 +165,7 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   0
 
 proc main() =
+  applyLanguage("auto")   # until the configuration is loaded; also decides the names in a new configuration file
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchStack.SingleInstance"):
     warnAlreadyRunning("LaunchStack")

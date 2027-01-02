@@ -12,7 +12,7 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 
 ## Programme
 
-Fünf native Windows-Programmstarter, jeder mit einem eigenen Bedienkonzept. Ein Hotkey öffnet sie, sie laufen
+Sechs native Windows-Programmstarter, jeder mit einem eigenen Bedienkonzept. Ein Hotkey öffnet sie, sie laufen
 sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 
 | Programm | Bedienung |
@@ -22,22 +22,23 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 | LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchDaisy/MANUAL.md) |
 | LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchWheel/MANUAL.md) |
 | LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
+| LaunchStack | Kartenstapel der zuletzt genutzten Programme: eine Ziffer holt das Programm nach vorn oder startet es. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchStack/MANUAL.md) |
 
-Alle fünf öffnen sich standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
+LaunchStack öffnet sich mit `Win + Alt + S`, alle anderen standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
 eigenen Hotkey ein: in LaunchOne und LaunchGrid in den Einstellungen, bei allen anderen per Rechtsklick auf das
 Tray-Symbol über „Hotkey ändern …“.
 
-LaunchDaisy und LaunchWheel richten sich nach der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, sind sie
+LaunchDaisy, LaunchWheel und LaunchStack richten sich nach der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, sind sie
 englisch. Fest einstellen lässt sich die Sprache mit ihrem Kürzel, z. B. `"language": "en"` oder `"de"`, in der
-`config.json` (`%APPDATA%\LaunchDaisy` bzw. `%APPDATA%\SideWheel`), danach im Tray-Menü „Konfiguration neu laden“
-wählen. Die Namen der Programme stehen in derselben Datei und werden nicht übersetzt.
+Konfigurationsdatei (`%APPDATA%\LaunchDaisy\config.json`, `%APPDATA%\SideWheel\config.json` bzw.
+`%APPDATA%\LaunchStack\launchstack.json`), danach im Tray-Menü „Konfiguration neu laden“ wählen. Die Namen der Programme stehen in derselben Datei und werden nicht übersetzt.
 
 ## LaunchStack
 
-Noch ohne Download, bitte selbst bauen (siehe unten). `Win + Alt + S` öffnet die zuletzt genutzten Programme als
+`Win + Alt + S` öffnet die zuletzt genutzten Programme als
 Kartenstapel, das neueste liegt oben. Läuft das gewählte Programm schon, kommt sein Fenster nach vorn, sonst wird es
 gestartet. Der Stapel füllt sich von selbst: Jedes Programm, das lange genug im Vordergrund bleibt, wandert nach oben.
-Mehr dazu in der [README von LaunchStack](LaunchStack/README.md) (Englisch).
+Mehr dazu im [Handbuch](LaunchStack/MANUAL.md) und in der [README von LaunchStack](LaunchStack/README.md) (beide Englisch).
 
 | Taste | Wirkung |
 |---|---|
@@ -57,6 +58,7 @@ den Hotkey ändert man dort direkt über „Hotkey ändern …“.
 | `maxItems` | `6` | Größe des Stapels, 3 bis 10 |
 | `debounceMs` | `500` | So lange muss ein Programm im Vordergrund bleiben, bis es zählt |
 | `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
+| `language` | `"auto"` | `"auto"` (wie Windows), `"en"`, `"de"` oder das Kürzel einer ergänzten Sprache |
 | `ignoreProcesses` | Explorer, Suche, Startmenü … | Programme, die nie im Stapel erscheinen |
 | `seedItems` | Editor | Startliste, solange der Verlauf leer ist: `path`, `name`, optional `args` und `workdir` |
 
@@ -233,6 +235,7 @@ Die Links zeigen immer auf die neueste Version.
 | LaunchDaisy | [launchdaisy-setup.exe](https://github.com/Latz/Launcher/releases/download/launchdaisy/launchdaisy-setup.exe) | [launchdaisy.exe](https://github.com/Latz/Launcher/releases/download/launchdaisy/launchdaisy.exe) |
 | LaunchWheel | [launchwheel-setup.exe](https://github.com/Latz/Launcher/releases/download/launchwheel/launchwheel-setup.exe) | [launchwheel.exe](https://github.com/Latz/Launcher/releases/download/launchwheel/launchwheel.exe) |
 | LaunchGate | [launchgate-setup.exe](https://github.com/Latz/Launcher/releases/download/launchgate/launchgate-setup.exe) | [launchgate.exe](https://github.com/Latz/Launcher/releases/download/launchgate/launchgate.exe) |
+| LaunchStack | [launchstack-setup.exe](https://github.com/Latz/Launcher/releases/download/launchstack/launchstack-setup.exe) | [launchstack.exe](https://github.com/Latz/Launcher/releases/download/launchstack/launchstack.exe) |
 
 Die Dateien sind nicht signiert, SmartScreen kann beim ersten Start warnen.
 
@@ -257,7 +260,7 @@ Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dat
 
 ### Übersetzungen
 
-Die Texte in `core/`, LaunchDaisy und LaunchWheel stehen auf Englisch im Quellcode. Nach Änderungen die Kataloge auffrischen und alle
+Die Texte in `core/`, LaunchDaisy, LaunchWheel und LaunchStack stehen auf Englisch im Quellcode. Nach Änderungen die Kataloge auffrischen und alle
 drei Dateien in `lang` committen, denn die `.mo` wird in die Exe eingebettet (LaunchDaisy als Beispiel, für den Kern
 `core`, `core/lang/core…` und `--domain=core`):
 
@@ -267,7 +270,7 @@ i18n_tool merge LaunchDaisy/lang/launchdaisy-de.po LaunchDaisy/lang/launchdaisy.
 i18n_tool compile LaunchDaisy/lang/launchdaisy-de.po
 ```
 
-Neue Sprache für LaunchDaisy (LaunchWheel entsprechend), hier Französisch: beide `.pot`-Dateien als `LaunchDaisy/lang/launchdaisy-fr.po` und
+Neue Sprache für LaunchDaisy (LaunchWheel und LaunchStack entsprechend), hier Französisch: beide `.pot`-Dateien als `LaunchDaisy/lang/launchdaisy-fr.po` und
 `core/lang/core-fr.po` kopieren, im Kopf `Language` und `Plural-Forms` für die Sprache eintragen (Französisch:
 `nplurals=2; plural=n > 1;`), übersetzen, mit `i18n_tool compile` in `.mo`-Dateien umwandeln und neu bauen. Der Quellcode bleibt
 unverändert. Ohne neuen Build geht es auch: beide `.mo`-Dateien in einen Ordner `lang` neben der Exe legen.

@@ -23,7 +23,9 @@ msgstr "Ungültiger Hotkey \"$1\" in $2"
 msgid ""
 "The hotkey $1 is already in use (for example by PowerToys Run).\n"
 "Enter another hotkey in $2. It takes effect after \"Reload configuration\" in the tray menu or after a restart."
-msgstr "Hotkey $1 ist bereits belegt (z. B. durch PowerToys Run).\nAnderen Hotkey in $2 eintragen. Er gilt nach \"Konfiguration neu laden\" im Tray-Menü oder nach einem Neustart."
+msgstr ""
+"Hotkey $1 ist bereits belegt (z. B. durch PowerToys Run).\n"
+"Anderen Hotkey in $2 eintragen. Er gilt nach \"Konfiguration neu laden\" im Tray-Menü oder nach einem Neustart."
 
 #: app_shell.nim:77
 msgid "Change hotkey …"
@@ -61,7 +63,9 @@ msgstr "Konnte $1 nicht anlegen: $2"
 msgid ""
 "$1: $2\n"
 "The default settings are used."
-msgstr "$1: $2\nStandardwerte werden verwendet."
+msgstr ""
+"$1: $2\n"
+"Standardwerte werden verwendet."
 
 #: config_util.nim:117
 msgid "theme \"$1\" is unknown (auto, light, dark)"
@@ -75,7 +79,9 @@ msgstr "Bitte zusammen mit Strg, Alt, Umschalt oder Win drücken."
 msgid ""
 "This key cannot be used. Possible are A–Z, 0–9, F1–F24,\n"
 "Space, Tab and Enter."
-msgstr "Diese Taste geht nicht. Möglich sind A–Z, 0–9, F1–F24,\nLeertaste, Tab und Enter."
+msgstr ""
+"Diese Taste geht nicht. Möglich sind A–Z, 0–9, F1–F24,\n"
+"Leertaste, Tab und Enter."
 
 #: hotkey_dialog.nim:54
 msgid "Shift alone is not enough, you could no longer type this key."
@@ -85,13 +91,17 @@ msgstr "Umschalt allein reicht nicht, die Taste würde beim Tippen fehlen."
 msgid ""
 "Already used by Windows or another program.\n"
 "Press it again to use it anyway, or press another one."
-msgstr "Schon von Windows oder einem anderen Programm belegt.\nZum Übernehmen noch einmal drücken, sonst eine andere."
+msgstr ""
+"Schon von Windows oder einem anderen Programm belegt.\n"
+"Zum Übernehmen noch einmal drücken, sonst eine andere."
 
 #: hotkey_dialog.nim:112
 msgid ""
 "Press the new key combination.\n"
 "Esc cancels."
-msgstr "Neue Tastenkombination drücken.\nEsc bricht ab."
+msgstr ""
+"Neue Tastenkombination drücken.\n"
+"Esc bricht ab."
 
 #: hotkey_dialog.nim:133
 msgid "$1 – Change hotkey"
@@ -102,4 +112,25 @@ msgid ""
 "The hotkey could not be saved.\n"
 "$1:\n"
 "$2"
-msgstr "Hotkey konnte nicht gespeichert werden.\n$1:\n$2"
+msgstr ""
+"Hotkey konnte nicht gespeichert werden.\n"
+"$1:\n"
+"$2"
+
+#: usage.nim:124
+msgid "just now"
+msgstr "gerade eben"
+
+#: usage.nim:125
+msgid "$1 min ago"
+msgstr "vor $1 min"
+
+#: usage.nim:126
+msgid "$1 h ago"
+msgstr "vor $1 h"
+
+#: usage.nim:129
+msgid "$1 day ago"
+msgid_plural "$1 days ago"
+msgstr[0] "vor $1 Tag"
+msgstr[1] "vor $1 Tagen"

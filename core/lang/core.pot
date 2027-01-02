@@ -102,3 +102,21 @@ msgid ""
 "$1:\n"
 "$2"
 msgstr ""
+
+#: usage.nim:124
+msgid "just now"
+msgstr ""
+
+#: usage.nim:125
+msgid "$1 min ago"
+msgstr ""
+
+#: usage.nim:126
+msgid "$1 h ago"
+msgstr ""
+
+#: usage.nim:129
+msgid "$1 day ago"
+msgid_plural "$1 days ago"
+msgstr[0] ""
+msgstr[1] ""

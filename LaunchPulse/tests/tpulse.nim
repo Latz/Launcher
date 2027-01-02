@@ -1,4 +1,5 @@
 import std/[math, sets], pulse
+import gettext_i18n
 
 const
   Now = 1_800_000_000'i64
@@ -96,6 +97,7 @@ for entry in many:
 doAssert seenKeys.len == 36                          # there are no more keys; the rest is reachable by mouse and arrows
 
 doAssert shortName("Editor", 10) == "Editor" and shortName("Übergrößenträger", 6) == "Überg…"
+setLocale "de"
 doAssert relativeTime(59) == "gerade eben" and relativeTime(7200) == "vor 2 h" and relativeTime(3 * 86400) == "vor 3 Tagen"
 
 # JSON round trip

@@ -1,6 +1,10 @@
 import std/os, config
+import gettext_i18n
 
-let defaults = parseConfig(DefaultJson)
+setLocale "en"
+let defaults = parseConfig(defaultJson())
+doAssert defaults.language == "auto" and defaults.seedItems[0].name == "Notepad"
+doAssert parseConfig("{}").language == "auto" and parseConfig("""{"language": "pt-BR"}""").language == "pt-BR"
 doAssert defaults.hotkey == "Win+Alt+S" and defaults.maxItems == 6 and defaults.debounceMs == 500
 doAssert defaults.theme == themeAuto and defaults.warnings.len == 0 and "explorer.exe" in defaults.ignoreProcesses
 

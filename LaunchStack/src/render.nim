@@ -1,8 +1,11 @@
 ## Direct2D drawing of the card stack. Only runs while the overlay animates or after an input.
 import std/[strutils, times, unicode]
 import winim/lean
+import gettext_i18n
 import stack
 import ../../core/overlay_renderer
+
+useDomain "launchstack"
 
 const
   # Geometry in DIPs
@@ -154,8 +157,8 @@ proc draw*(hwnd: HWND, dpi: int32, view: View) =
 
   paint(palette.dim)
   if view.entries.len == 0:
-    renderTarget.drawText("Noch leer: Programme erscheinen hier, sobald du sie benutzt.", messageFormat,
+    renderTarget.drawText(tr"Still empty: programs appear here as soon as you use them.", messageFormat,
                           rect(CardLeft, CardLeft, CardRight, CardLeft + CardHeight), brush)
-  renderTarget.drawText("Enter öffnen   ·   Umschalt+Enter neue Instanz   ·   Entf entfernen   ·   Esc schließen", messageFormat,
+  renderTarget.drawText(tr"Enter open   ·   Shift+Enter new instance   ·   Del remove   ·   Esc close", messageFormat,
                         rect(CardLeft, panelBottom - FooterHeight - 5, CardRight, panelBottom - 3), brush)
   endFrame()

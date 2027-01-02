@@ -1,0 +1,20 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchstack\n"
+
+#: config.nim:42
+msgid "Notepad"
+msgstr "Editor"
+
+#: render.nim:160
+msgid "Still empty: programs appear here as soon as you use them."
+msgstr "Noch leer: Programme erscheinen hier, sobald du sie benutzt."
+
+#: render.nim:162
+msgid "Enter open   ·   Shift+Enter new instance   ·   Del remove   ·   Esc close"
+msgstr "Enter öffnen   ·   Umschalt+Enter neue Instanz   ·   Entf entfernen   ·   Esc schließen"

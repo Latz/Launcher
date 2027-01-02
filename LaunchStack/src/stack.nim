@@ -49,5 +49,5 @@ proc parseEntries*(entryNodes: JsonNode): seq[StackEntry] =
 proc parseHistory*(text: string): seq[StackEntry] =
   ## Raises on anything that is not a JSON array, so that the caller can keep a copy of the broken file.
   let rootNode = parseJson(text)
-  if rootNode.kind != JArray: raise newException(ValueError, "Liste erwartet")
+  if rootNode.kind != JArray: raise newException(ValueError, "list expected")
   parseEntries(rootNode)

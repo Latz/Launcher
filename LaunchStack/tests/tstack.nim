@@ -1,4 +1,5 @@
 import std/sequtils, stack
+import gettext_i18n
 
 proc app(path: string, lastUsed = 0'i64): StackEntry = StackEntry(path: path, name: path, lastUsed: lastUsed)
 proc paths(entries: seq[StackEntry]): seq[string] = entries.mapIt(it.path)
@@ -34,6 +35,10 @@ doAssert initialSelection([app("a")], "a") == 0 and initialSelection([], "a") ==
 doAssert digitToIndex(1) == 0 and digitToIndex(9) == 8 and digitToIndex(0) == 9
 
 # times
+setLocale "en"
+doAssert relativeTime(-5) == "just now" and relativeTime(3600) == "1 h ago"
+doAssert relativeTime(86400) == "1 day ago" and relativeTime(3 * 86400) == "3 days ago"
+setLocale "de"
 doAssert relativeTime(-5) == "gerade eben" and relativeTime(59) == "gerade eben" and relativeTime(60) == "vor 1 min"
 doAssert relativeTime(3600) == "vor 1 h" and relativeTime(86400) == "vor 1 Tag" and relativeTime(3 * 86400) == "vor 3 Tagen"
 
