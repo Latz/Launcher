@@ -1,9 +1,13 @@
 import std/os, config, pulse
+import gettext_i18n
 
-let defaults = parseConfig(DefaultJson)
+setLocale "en"
+let defaults = parseConfig(defaultJson())
+doAssert defaults.language == "auto" and defaults.seedItems[0].name == "Notepad"
+doAssert parseConfig("""{"language": "pt-BR"}""").language == "pt-BR"
 doAssert defaults.hotkey == "Alt+P" and defaults.maxBubbles == 24 and defaults.halfLifeHours == 168 and defaults.debounceMs == 800
 doAssert defaults.passiveTracking and defaults.theme == themeAuto and defaults.warnings.len == 0
-doAssert "explorer.exe" in defaults.ignoreProcesses and defaults.seedItems.len == 3 and defaults.seedItems[0].customKey == "E"
+doAssert "explorer.exe" in defaults.ignoreProcesses and defaults.seedItems.len == 3 and defaults.seedItems[1].customKey == "P"
 
 # missing keys = defaults, but an empty ignore list is respected
 var empty = parseConfig("{}")

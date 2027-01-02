@@ -1,0 +1,58 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchpulse\n"
+
+#: config.nim:46
+msgid "Notepad"
+msgstr "Editor"
+
+#: config.nim:48
+msgid "Command Prompt"
+msgstr "Eingabeaufforderung"
+
+#: render.nim:70
+msgid "FREQUENT"
+msgstr "HÄUFIG"
+
+#: render.nim:71
+msgid "ACTIVE"
+msgstr "AKTIV"
+
+#: render.nim:72
+msgid "RARE"
+msgstr "SELTEN"
+
+#: render.nim:133
+msgid "Still empty: programs appear here as soon as you use them."
+msgstr "Noch leer: Programme erscheinen hier, sobald du sie benutzt."
+
+#: render.nim:142
+msgid "used $1 time"
+msgid_plural "used $1 times"
+msgstr[0] "$1 × genutzt"
+msgstr[1] "$1 × genutzt"
+
+#: render.nim:143
+msgid "recency $1 %"
+msgstr "Aktualität $1 %"
+
+#: render.nim:145
+msgid "not used yet"
+msgstr "noch nicht genutzt"
+
+#: render.nim:146
+msgid "key $1"
+msgstr "Taste $1"
+
+#: render.nim:147
+msgid "pinned"
+msgstr "angeheftet"
+
+#: render.nim:150
+msgid "Right click pin  ·  Middle click new instance  ·  Del remove"
+msgstr "Rechtsklick anheften  ·  Mittelklick neue Instanz  ·  Entf entfernen"

@@ -3,6 +3,10 @@
 A native application launcher for Windows that shows your programs as bubbles around a centre: the more often and the
 more recently you use one, the larger it is and the closer it sits. No search box, nothing to assign.
 
+![LaunchPulse](docs/images/pulse.png)
+
+Everything about using it is in the [user manual](MANUAL.md).
+
 ## Features
 
 - Three zones: the top four in the middle, regularly used programs around them, fading ones at the edge
@@ -11,12 +15,12 @@ more recently you use one, the larger it is and the closer it sits. No search bo
 - Brings a running program to the front, or starts it if it is not running
 - Light and dark mode following the Windows setting
 - Portable, runs invisibly in the background (notification area icon), 0 % CPU when idle
-
-The user interface is in German.
+- User interface in English and German; further languages can be added
 
 ## Usage
 
-There is no download yet, so [build it](#building-and-testing) first. `Alt + P` opens the cluster on the monitor with the
+Download the [installer](https://github.com/Latz/Launcher/releases/download/launchpulse/launchpulse-setup.exe) or the
+[portable exe](https://github.com/Latz/Launcher/releases/download/launchpulse/launchpulse.exe). `Alt + P` opens the cluster on the monitor with the
 mouse pointer.
 
 | Key | Action |
@@ -44,7 +48,7 @@ is at the edge.
 ## Configuration
 
 `%APPDATA%\LaunchPulse\launchpulse.json` is created on first start. Right-click the notification area icon to open or
-reload it, or to pick a new hotkey ("Hotkey ändern …").
+reload it, or to pick a new hotkey ("Change hotkey …").
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -54,6 +58,7 @@ reload it, or to pick a new hotkey ("Hotkey ändern …").
 | `passiveTracking` | `true` | Also count programs that were not opened through LaunchPulse |
 | `debounceMs` | `800` | How long a program has to stay in the foreground before it counts |
 | `theme` | `"auto"` | `auto` (follows Windows), `light` or `dark` |
+| `language` | `"auto"` | `auto` (follows Windows, otherwise English), `en`, `de` or the code of an added language |
 | `ignoreProcesses` | Explorer, search, start menu … | Programs that are not counted automatically. The list replaces the default one |
 | `seedItems` | three Windows programs | Shown while there is no usage data: `path`, `name`, `key`, optionally `args` and `workdir` |
 
@@ -82,6 +87,7 @@ LaunchPulse uses the shared core in [`../core`](../core), so it has to be built 
 | File | Content |
 |---|---|
 | `src/pulse.nim` | Zones and bubble layout; score, keys and usage data are in `../core/usage.nim` |
+| `src/language.nim`, `lang/` | Language choice and translations, see the [project page](../README.md#übersetzungen) (in German) |
 | `src/config.nim` | Loading settings and usage data |
 | `src/render.nim` | Direct2D drawing |
 | `src/launchpulse.nim` | Window, hotkey, input, tracking, notification area |

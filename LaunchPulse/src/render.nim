@@ -1,8 +1,11 @@
 ## Direct2D drawing of the bubble cluster. Only runs while the overlay animates or after an input.
 import std/[math, sequtils, strutils, times, unicode]
 import winim/lean
+import gettext_i18n
 import pulse
 import ../../core/overlay_renderer
+
+useDomain "launchpulse"
 
 const
   # Geometry in DIPs
@@ -31,7 +34,6 @@ const
                          accent: 0x2B6C86, onAccent: 0xFFFFFF)
   # Ring between two zones, halfway between the largest bubbles on both sides; the last zone ends at the disc edge.
   ZoneBoundary: array[pulse.Zone, float] = [147.0, 241.0, Inf]
-  ZoneLabel: array[pulse.Zone, string] = ["HÄUFIG", "AKTIV", "SELTEN"]
   ZoneOpacity: array[pulse.Zone, float] = [1.0, 0.95, 0.70]
 
 var
@@ -61,6 +63,13 @@ proc insidePanel*(view: View, x, y: float): bool =
   let cardTop = 2 * (panelRadius(view) + Margin) + CardGap - Margin
   hypot(x - view.centre.x, y - view.centre.y) <= panelRadius(view) or
     (abs(x - view.centre.x) <= CardWidth / 2 and y >= cardTop and y <= cardTop + CardHeight)
+
+proc zoneLabel(zone: pulse.Zone): string =
+  ## Not a constant: the language can change while the program runs.
+  case zone
+  of zoneCore: tr"FREQUENT"
+  of zoneActive: tr"ACTIVE"
+  of zoneEdge: tr"RARE"
 
 # --- Drawing ---------------------------------------------------------------------
 
@@ -121,7 +130,7 @@ proc drawCard(view: View, palette: Palette, top: float) =
   let (left, right) = (view.centre.x - CardWidth / 2, view.centre.x + CardWidth / 2)
   if view.bubbles.len == 0:
     paint(palette.dim)
-    renderTarget.drawText("Noch leer: Programme erscheinen hier, sobald du sie benutzt.", detailFormat,
+    renderTarget.drawText(tr"Still empty: programs appear here as soon as you use them.", detailFormat,
                           rect(left, top, right, top + CardHeight), brush)
     return
   let bubble = view.bubbles[view.selected]
@@ -130,14 +139,15 @@ proc drawCard(view: View, palette: Palette, top: float) =
   renderTarget.drawText(shortName(entry.name, 46), nameFormat, rect(left + 12, top + 7, right - 12, top + 29), brush, clip = true)
   var details: seq[string]
   if entry.lastUsedUnix > 0:
-    details = @[$entry.launchCount & " × genutzt", "Aktualität " & $int(round(bubble.freshness * 100)) & " %",
+    details = @[trn("used $1 time", "used $1 times", entry.launchCount, entry.launchCount),
+                tr("recency $1 %", [$int(round(bubble.freshness * 100))]),
                 relativeTime(getTime().toUnix - entry.lastUsedUnix)]
-  else: details.add "noch nicht genutzt"
-  if entry.customKey.len > 0: details.add "Taste " & entry.customKey
-  if entry.pinned: details.add "angeheftet"
+  else: details.add tr"not used yet"
+  if entry.customKey.len > 0: details.add tr("key $1", [entry.customKey])
+  if entry.pinned: details.add tr"pinned"
   renderTarget.drawText(details.join("  ·  "), detailFormat, rect(left + 12, top + 30, right - 12, top + 48), brush)
   paint(palette.dim)
-  renderTarget.drawText("Rechtsklick anheften  ·  Mittelklick neue Instanz  ·  Entf entfernen", detailFormat,
+  renderTarget.drawText(tr"Right click pin  ·  Middle click new instance  ·  Del remove", detailFormat,
                         rect(left + 12, top + 50, right - 12, top + 70), brush)
 
 proc labelSpot(view: View, distance: float): tuple[x, y: float] =
@@ -183,7 +193,7 @@ proc draw*(hwnd: HWND, dpi: int32, view: View) =
       renderTarget.drawEllipse(circle(centreX, centreY, ringRadius), brush, 1)
     paint(palette.dim, 0.75)
     let (labelX, labelY) = labelSpot(view, ringRadius - 8)
-    renderTarget.drawText(ZoneLabel[zone], zoneFormat,
+    renderTarget.drawText(zoneLabel(zone), zoneFormat,
                           rect(centreX + labelX - 40, centreY + labelY - 6, centreX + labelX + 40, centreY + labelY + 6), brush)
     if ringRadius == radius: break
 
