@@ -5,7 +5,7 @@ search, nothing to scroll; after a few days the hand knows where everything is.
 
 ![LaunchGridMini](docs/images/grid.png)
 
-Everything about using it is in the [user manual](MANUAL.md).
+Everything about using it is in the [user manual](MANUAL.md) ([German version](MANUAL.de.md)).
 
 ```
 Alt + N    7  8  9

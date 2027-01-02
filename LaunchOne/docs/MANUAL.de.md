@@ -25,12 +25,12 @@ Liste. Du merkst dir einfach „`e` = Explorer, `t` = Terminal“.
 
 ## 1. Installation
 
-LaunchOne braucht kein Installationsprogramm. Es ist eine einzige Datei, `launchone.exe`.
+LaunchOne braucht Windows 10 oder 11 in der 64-Bit-Version. Es gibt zwei Wege:
 
-1. Lege `launchone.exe` in einen beliebigen Ordner, zum Beispiel `C:\Tools\LaunchOne\`.
-2. Starte sie per Doppelklick.
+- **[Installer](https://github.com/Latz/Launcher/releases/download/launchone/launchone-setup.exe):** `launchone-setup.exe` starten und den Schritten folgen. Auf Wunsch startet LaunchOne dann auch mit Windows.
+- **[Portable Exe](https://github.com/Latz/Launcher/releases/download/launchone/launchone.exe):** `launchone.exe` in einen beliebigen Ordner legen, zum Beispiel `C:\Tools\LaunchOne\`, und per Doppelklick starten.
 
-Voraussetzung ist Windows 10 oder 11.
+Die Dateien sind nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen. Wenn du die Datei über die Links oben geladen hast, wähle *Weitere Informationen* und dann *Trotzdem ausführen*.
 
 **Portabel oder installiert:** Liegt neben der `launchone.exe` eine Datei `config.json`, verwendet
 LaunchOne diese. Das eignet sich für einen USB-Stick. Andernfalls legt LaunchOne seine Einstellungen
@@ -361,6 +361,8 @@ wie Ordner oder Adressen trägst du im Einstellungsfenster ein.
 Ab etwa 48 Belegungen werden die Zeilen klein.
 
 ## 12. Deinstallieren
+
+Hast du den Installer benutzt, wähle im Tray-Menü „Beenden“ und deinstalliere LaunchOne in den Windows-Einstellungen unter „Apps“. Bei der portablen Version:
 
 1. Rechtsklick auf das Tray-Icon → „Mit Windows starten“ abschalten, falls aktiv, dann „Beenden“.
 2. `launchone.exe` löschen.

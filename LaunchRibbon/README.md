@@ -5,7 +5,7 @@ rises like a wave below the pointer; one click or key opens the program.
 
 ![LaunchRibbon](docs/images/ribbon.png)
 
-Everything about using it is in the [user manual](MANUAL.md).
+Everything about using it is in the [user manual](MANUAL.md) ([German version](MANUAL.de.md)).
 
 ## Features
 

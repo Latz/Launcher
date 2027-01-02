@@ -2,134 +2,306 @@
 
 [English](MANUAL.md) | Deutsch
 
-Ein kleiner, resident laufender Programmstarter für Windows. Hotkey drücken, Kachel wählen (meist mit **einer** Taste), fertig – ohne Tippen und ohne Suchfeld.
+LaunchGrid ist ein kleiner Programmstarter für Windows, der im Hintergrund läuft. Hotkey drücken, Kachel wählen (meist mit **einer** Taste), fertig. Es gibt kein Suchfeld, und du musst nichts tippen.
 
-![Overlay mit neun Kacheln](docs/images/de/overlay-dark.png)
+Die Oberfläche gibt es auf Deutsch und Englisch. Dieses Handbuch verwendet die deutschen Bezeichnungen; wie du umschaltest, steht unter [Sprache](#sprache).
 
-## 1. Start und Installation
+## Inhalt
 
-- `launchgrid.exe` starten. Es gibt nur eine Instanz; ein zweiter Start blendet das Overlay der laufenden Instanz ein oder aus.
-- Beim ersten Start entsteht `config.json` in `%APPDATA%\LaunchGrid\` mit Beispielkacheln. Eine ältere `config.json` neben der exe wird dabei einmalig dorthin kopiert.
-- LaunchGrid läuft unsichtbar im Hintergrund (ca. 2 MB RAM). Das **Tray-Icon** liegt ggf. unter dem `^` im Infobereich.
-- Autostart: in den Einstellungen „Mit Windows starten“ einschalten.
+1. [Installation](#1-installation)
+2. [Erste Schritte](#2-erste-schritte)
+3. [Öffnen und Schließen](#3-öffnen-und-schließen)
+4. [Bedienung per Tastatur](#4-bedienung-per-tastatur)
+5. [Bedienung per Maus](#5-bedienung-per-maus)
+6. [Kacheln einrichten](#6-kacheln-einrichten)
+7. [Seiten](#7-seiten)
+8. [Einstellungen](#8-einstellungen)
+9. [Tray-Menü und heller oder dunkler Modus](#9-tray-menü-und-heller-oder-dunkler-modus)
+10. [Konfigurationsdatei](#10-konfigurationsdatei)
+11. [Rezepte](#11-rezepte)
+12. [Problemlösung](#12-problemlösung)
+13. [Bekannte Grenzen](#13-bekannte-grenzen)
+14. [Alle Tasten auf einen Blick](#14-alle-tasten-auf-einen-blick)
 
-## 2. Öffnen und Schließen
+## 1. Installation
+
+LaunchGrid braucht Windows 10 oder 11 in der 64-Bit-Version. Es gibt zwei Wege:
+
+- **[Installer](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid-setup.exe):** installiert für das aktuelle Benutzerkonto, ohne Administratorrechte, und legt einen Eintrag im Startmenü an.
+- **[Portable Exe](https://github.com/Latz/Launcher/releases/download/launchgrid/launchgrid.exe):** eine einzelne Datei. Lege sie in einen beliebigen Ordner und starte sie.
+
+Die Dateien sind nicht signiert, deshalb kann Windows SmartScreen beim ersten Start warnen. Wenn du die Datei über die Links oben geladen hast, wähle *Weitere Informationen* und dann *Trotzdem ausführen*.
+
+Beide Varianten speichern ihre Einstellungen in `%APPDATA%\LaunchGrid\config.json`, auch die portable Exe. Liegt neben der Exe noch eine alte `config.json` und gibt es in `%APPDATA%` noch keine, kopiert LaunchGrid sie einmalig dorthin.
+
+**Mit Windows starten:** Schalte in den [Einstellungen](#8-einstellungen) *Mit Windows starten* ein.
+
+**Aktualisieren:** Beende LaunchGrid (Tray-Icon → *Beenden*) und starte dann den neuen Installer oder ersetze die Exe. Kacheln und Einstellungen bleiben erhalten.
+
+**Deinstallieren:** Deinstalliere das Programm in den Windows-Einstellungen. Bei der portablen Exe schaltest du zuerst *Mit Windows starten* aus, beendest LaunchGrid und löschst die Datei. Die Konfiguration bleibt in `%APPDATA%\LaunchGrid`; lösche diesen Ordner, wenn du ihn nicht mehr brauchst.
+
+## 2. Erste Schritte
+
+Nach dem Start zeigt LaunchGrid kein Fenster, nur ein Symbol im Infobereich neben der Uhr. Ist es nicht zu sehen, sieh hinter dem kleinen Pfeil `^` nach.
+
+1. Drücke **Alt + Leertaste**. Das Raster erscheint in der Mitte des Bildschirms, auf dem der Mauszeiger steht.
+2. Sieh dir den kleinen Buchstaben oben links auf jeder Kachel an. Das ist ihre **Starttaste**.
+3. Drücke eine dieser Tasten, zum Beispiel **W**. Das Programm startet, und das Raster verschwindet.
+4. Drücke wieder **Alt + Leertaste** und ziehe ein Programm, eine Datei oder einen Ordner aus dem Explorer auf eine Kachel. Die Kachel wird sofort gespeichert.
+5. Drücke **?** für die Tastenübersicht oder **F2** für die Einstellungen.
+
+![Das Raster mit neun Kacheln, oben links jeweils die Starttaste](docs/images/de/overlay-dark.png)
+
+Beim ersten Start gibt es drei Beispielseiten namens *Alltag*, *Dev* und *System* mit Windows-Programmen. Du kannst sie alle ändern oder löschen.
+
+## 3. Öffnen und Schließen
 
 | Aktion | Wirkung |
 |---|---|
-| **Alt+Space** (Standard) | Overlay öffnen/schließen |
-| Maus-Daumentaste (XButton1) | Overlay öffnen/schließen (nur wenn in den Einstellungen aktiviert) |
-| **Esc** | Schließen |
-| Klick außerhalb des Popups | Schließen |
-| Klick auf eine Kachel | Startet die Anwendung, Overlay schließt sich |
+| **Alt + Leertaste** (Standard-Hotkey) | Öffnet oder schließt das Raster |
+| Daumentaste der Maus (XButton1) | Öffnet oder schließt das Raster, wenn das in den Einstellungen eingeschaltet ist |
+| Linksklick auf das Tray-Icon | Öffnet das Raster |
+| LaunchGrid noch einmal starten | Öffnet oder schließt das Raster der laufenden Instanz; eine zweite gibt es nie |
+| **Esc** | Schließt das Raster (oder die Tastenübersicht, wenn sie zu sehen ist) |
+| Klick neben das Raster | Schließt das Raster |
+| Eine Kachel starten | Schließt das Raster, außer du lässt es [offen](#starttasten) |
 
-Ist der Hotkey von einem anderen Programm belegt (z. B. PowerToys Run auf Alt+Space), fängt LaunchGrid die Kombination selbst ab; das andere Programm erhält sie dann nicht mehr. Nur wenn auch das scheitert, erscheint beim Start eine Warnung. Um den Konflikt zu vermeiden, in den Einstellungen oder in `config.json` einen anderen Hotkey wählen.
+**Wenn ein anderes Programm den Hotkey verwendet:** LaunchGrid fängt die Kombination dann selbst ab. Sie funktioniert also meist trotzdem, und das andere Programm bekommt sie nicht mehr. Nur wenn auch das scheitert, erscheint beim Start eine Warnung. Um den Konflikt zu vermeiden, wähle in den [Einstellungen](#8-einstellungen) einen anderen Hotkey.
 
-## 3. Bedienung per Tastatur
+## 4. Bedienung per Tastatur
 
-Jede Kachel zeigt oben links ihre **Starttaste**.
+### Starttasten
 
 | Taste | Wirkung |
 |---|---|
-| Buchstabentaste der Kachel (z. B. `Q`, `W`, `E` …) | Kachel starten |
-| **Umschalt** + Taste | Starten, Overlay bleibt offen (mehrere Programme nacheinander) |
-| **Strg** + Taste | Als Administrator starten |
-| Pfeiltasten | Fokus bewegen (stoppt am Rand) |
-| **Enter** | Fokussierte Kachel starten (Umschalt/Strg wie oben) |
-| **Tab** / **Umschalt+Tab** / **Leertaste** | Nächste / vorherige Seite |
-| **1** – **4** | Direkt zu Seite 1–4 (nicht im Ziffernblock-Modus, dort sind Ziffern Kacheltasten) |
-| **F2** | Einstellungen öffnen |
-| **?** oder **F1** | Tastenübersicht ein-/ausblenden (Esc oder Klick schließt sie) |
-| **Esc** | Schließen |
+| Starttaste | Startet die Kachel |
+| **Umschalt** + Starttaste | Startet die Kachel und lässt das Raster offen, damit du mehrere Programme nacheinander starten kannst |
+| **Strg** + Starttaste | Startet die Kachel als Administrator |
+| **Strg + Umschalt** + Starttaste | Beides: als Administrator, und das Raster bleibt offen |
 
-![Tastenübersicht](docs/images/de/help.png)
+Die Tasten folgen der deutschen Tastatur (QWERTZ). Jede Kachelreihe verwendet die ersten Tasten einer Tastaturreihe:
 
-Tastenbelegung je nach Raster (die ersten Spalten der Zeilen):
+| Raster | Reihe 1 | Reihe 2 | Reihe 3 |
+|---|---|---|---|
+| 3×3 | `Q W E` | `A S D` | `Y X C` |
+| 4×3 | `Q W E R` | `A S D F` | `Y X C V` |
+| 5×3 | `Q W E R T` | `A S D F G` | `Y X C V B` |
+| 6×2 | `Q W E R T Z` | `A S D F G H` | – |
+
+Auf anderen Tastaturen drückst du die Taste mit dem Buchstaben, der auf der Kachel steht. Auf einer US-Tastatur liegt `Y` zum Beispiel nicht in der unteren Reihe. Mit dem Ziffernblock-Modus unten umgehst du das.
+
+![Ein Raster mit 5×3 Kacheln und den Starttasten Q bis T, A bis G und Y bis B](docs/images/de/grid-5x3.png)
+
+Ist *Einzeltasten-Start* ausgeschaltet, **wählt** die Starttaste die Kachel nur aus, und **Enter** startet sie.
+
+### Kacheln auswählen und Seiten wechseln
+
+| Taste | Wirkung |
+|---|---|
+| Pfeiltasten | Bewegen die Auswahl; am Rand ist Schluss |
+| **Enter** | Startet die ausgewählte Kachel; Umschalt und Strg wirken wie oben |
+| **Tab** oder **Leertaste** | Nächste Seite |
+| **Umschalt + Tab** | Vorherige Seite |
+| **1** bis **4** | Direkt zu dieser Seite (nicht im Ziffernblock-Modus) |
+| **Strg + Z** | Macht die letzte Änderung an einer Kachel rückgängig, siehe [Rückgängig](#rückgängig) |
+| **F2** | Öffnet die Einstellungen |
+| **?** oder **F1** | Blendet die Tastenübersicht ein oder aus |
+
+![Die Tastenübersicht über den Kacheln](docs/images/de/help.png)
+
+### Ziffernblock-Modus
+
+Ist *Ziffernblock-Tasten (nur 3×3)* eingeschaltet, sind die Kacheln angeordnet wie der Ziffernblock:
 
 ```
-QWERTZ
-ASDFGH
-YXCVBN
+7 8 9
+4 5 6
+1 2 3
 ```
 
-![Raster 5×3 mit Starttasten](docs/images/de/grid-5x3.png)
+- Das geht nur mit dem Raster 3×3. Bei jedem anderen Raster bleibt LaunchGrid bei Buchstaben.
+- Die Ziffernreihe funktioniert genauso wie der Ziffernblock. Für den Ziffernblock muss **Num** eingeschaltet sein.
+- Die Ziffern gehören jetzt den Kacheln. Seiten wechselst du deshalb mit Tab, der Leertaste oder dem Mausrad.
+- Um das Raster mit **Umschalt** offen zu lassen, nimm die Ziffernreihe. Windows macht aus Umschalt + Ziffernblock eine Navigationstaste.
 
-- 3×3: `Q W E / A S D / Y X C`, 4×3: `Q W E R / A S D F / Y X C V` usw.
-- **Ziffernblock-Modus** (nur 3×3): `7 8 9 / 4 5 6 / 1 2 3`. Dann gehören die Ziffern den Kacheln; Seiten wechselst du mit Tab/Leertaste.
-- Ist „Einzeltasten-Start“ ausgeschaltet, **fokussiert** die Taste nur; gestartet wird mit Enter.
-
-## 4. Bedienung per Maus
+## 5. Bedienung per Maus
 
 | Aktion | Wirkung |
 |---|---|
-| Darüberfahren | Kachel fokussieren |
-| Linksklick | Starten |
-| Mittelklick | Starten, Overlay bleibt offen |
-| Strg + Klick | Als Administrator starten |
-| Mausrad | Seite wechseln |
-| Klick auf einen Seitenpunkt (unten) | Direkt zu dieser Seite |
-| Lang auf Kachel klicken (Cursor wird zum Verschiebe-Kreuz), dann auf andere Kachel ziehen | Kacheln tauschen (auf eine leere Kachel = verschieben). Beim Ziehen kurz über einem Seitenpunkt verweilen (oder Mausrad) wechselt die Seite, so lässt sich die Kachel auf eine andere Seite legen. |
-| Rechtsklick auf Kachel | Menü: *Als Administrator starten*, *Immer als Administrator* (Häkchen: Kachel startet künftig immer mit Admin-Rechten, Schild am Icon), *Kachel schützen* (Häkchen: eine auf die Kachel gezogene Datei ersetzt sie nicht mehr), *Kachel bearbeiten …*, *Kachel leeren*, *Auf Seite verschieben* (erste freie Kachel der Seite), *Einstellungen …* |
-| Rechtsklick auf leere Kachel | *Kachel anlegen …*, *Einstellungen …* |
+| Auf eine Kachel zeigen | Wählt sie aus; nach einer halben Sekunde zeigt ein Tooltip den vollen Namen |
+| Linksklick | Startet die Kachel |
+| Mittelklick | Startet die Kachel und lässt das Raster offen |
+| **Strg** + Klick | Startet die Kachel als Administrator |
+| Rechtsklick auf eine Kachel | Öffnet das [Kachelmenü](#kachelmenü) |
+| Mausrad | Vorherige oder nächste Seite |
+| Klick auf einen Seitenpunkt unten | Geht zu dieser Seite |
 
-![Kachel beim Verschieben](docs/images/de/move-tile.png)
+**Kacheln verschieben:** Halte die linke Maustaste knapp eine halbe Sekunde auf einer Kachel gedrückt, bis der Zeiger zum Verschiebe-Kreuz wird, und ziehe die Kachel dann an ihren neuen Platz. Lässt du sie auf einer belegten Kachel los, tauschen die beiden die Plätze.
 
-![Menü einer Kachel](docs/images/de/tile-menu.png)
+Um eine Kachel auf eine **andere Seite** zu legen, halte sie kurz über einen Seitenpunkt oder drehe beim Ziehen das Mausrad. Lass sie dann auf einer Kachel der neuen Seite los.
 
-## 5. Kacheln belegen (Drag & Drop)
+![Eine Kachel wird über eine andere gezogen](docs/images/de/move-tile.png)
 
-Dateien oder Ordner aus dem Explorer auf eine Kachel ziehen (`.exe`, `.lnk`, `.bat`, `.url`, Dokumente, Ordner …). Die Kachel wird sofort gespeichert. Bei einer `.exe` wird der Programmname aus der Datei gelesen (Dateibeschreibung, wie im Task-Manager), sonst der Dateiname verwendet. Bei `.lnk` werden Ziel, Argumente und Arbeitsverzeichnis übernommen. Das Icon wird automatisch in hoher Auflösung geladen.
+## 6. Kacheln einrichten
 
-Während des Ziehens wird die Kachel unter dem Zeiger in der Akzentfarbe hervorgehoben; eine geschützte Kachel zeigt „Geschützt“ und wird nicht ersetzt.
+### Drag-and-drop
 
-Mehrere Dateien auf einmal: Die erste landet auf der Kachel unter dem Zeiger, die übrigen auf den nächsten freien Kacheln der Seite. Reicht der Platz nicht, ertönt ein Warnton.
+Öffne das Raster und ziehe etwas aus dem Explorer auf eine Kachel: ein Programm (`.exe`), eine Verknüpfung (`.lnk`), ein Skript, ein Dokument oder einen Ordner. Beim Ziehen wird die Kachel unter dem Zeiger hervorgehoben. Die Änderung wird sofort gespeichert.
 
-**Rückgängig:** **Strg + Z** im Overlay macht die letzte Kachel-Änderung (Ablegen, Tauschen, Bearbeiten, Leeren) rückgängig.
+- **Programme** bekommen ihren Namen aus der Dateibeschreibung, wie im Task-Manager. Bei allem anderen wird der Dateiname verwendet.
+- **Verknüpfungen** werden aufgelöst: Die Kachel übernimmt Ziel, Argumente und Arbeitsverzeichnis.
+- **Belegte Kacheln** werden erst ersetzt, wenn du zustimmst.
+- **Mehrere Dateien auf einmal:** Die erste landet auf der Kachel unter dem Zeiger, die übrigen auf den nächsten freien Kacheln der Seite. Reicht der Platz nicht, hörst du einen Warnton, und die restlichen Dateien werden ausgelassen.
 
-Kacheln, deren Ziel nicht mehr existiert, erscheinen grau mit „!“. Kacheln mit „Als Administrator“ tragen ein kleines Schild am Icon.
+### Kachel-Editor
 
-![Kachel mit Admin-Schild und Kachel mit fehlendem Ziel](docs/images/de/tile-states.png)
+Klicke mit der rechten Maustaste auf eine Kachel und wähle *Kachel bearbeiten …*, auf einer leeren *Kachel anlegen …*.
 
-**Kachel bearbeiten:** Rechtsklick → *Kachel bearbeiten …* (oder *Kachel anlegen …* auf einer leeren Kachel) öffnet ein Fenster mit Name, Ziel (Datei, Ordner oder Adresse wie `https://…`; **Durchsuchen …** wählt eine Datei aus), Argumente, Arbeitsverzeichnis und „Als Administrator“. Enter = OK, Esc = Abbrechen; ein leeres Ziel leert die Kachel.
+![Kachel-Editor mit Name, Ziel, Argumenten und Arbeitsverzeichnis](docs/images/de/tile-editor.png)
 
-![Kachel-Editor](docs/images/de/tile-editor.png)
-
-Ist die Kachel schon belegt, fragt LaunchGrid vor dem Ersetzen nach.
-
-Hinweis: Läuft der Explorer als Administrator, funktioniert das Ziehen ebenfalls.
-
-## 6. Seiten
-
-Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeigen die aktuelle Seite, links daneben steht ihr Name. Seiten anlegen, löschen und umbenennen (auf den Namen klicken und tippen) geht im Einstellungsdialog (siehe 7).
-
-## 7. Einstellungen
-
-Öffnen: Tray-Icon → Rechtsklick → *Einstellungen …*, Rechtsklick auf eine Kachel → *Einstellungen …* oder **F2** im Overlay. Änderungen gelten erst nach **Speichern**; **ESC** verwirft sie.
-
-![Einstellungsdialog](docs/images/de/settings.png)
-
-| Bereich | Option |
+| Feld | Bedeutung |
 |---|---|
-| Raster & Geometrie | Matrix-Layout (3×3, 4×3, 5×3, 6×2), Kachelgröße (80–200 px), Abstand (0–32 px) |
-| Darstellung & Fokus | Glas-Effekt (halbtransparente Fläche), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow (zeigt die fokussierte Kachel; ausgeschaltet stattdessen ein Akzentrahmen), Akzentfarbe (Blau, Cyan, Amber, Slate), Sprache (Klick öffnet die Auswahl) |
-| Seiten | Seiten anlegen (`+`), löschen (`×`, samt Kacheln) und umbenennen |
-| Bedienung & Hotkeys | Globaler Hotkey (Feld anklicken, Kombination drücken; mind. ein Modifier), Einzeltasten-Start, Maus-Daumentaste, Ziffernblock-Tasten, Zuletzt gestartete Kachel vorwählen, Mit Windows starten (Autostart) |
+| *Name* | Text auf der Kachel. Bleibt er leer, verwendet LaunchGrid den Dateinamen. |
+| *Programm / Datei / Ordner / Adresse* | Das Ziel, zum Beispiel ein Programm oder eine Adresse wie `https://…`. Mit *Durchsuchen …* wählst du eine Datei aus. |
+| *Argumente* | Kommandozeilen-Argumente, optional |
+| *Arbeitsverzeichnis* | Ordner, in dem das Programm startet, optional |
+| *Als Administrator starten* | Startet die Kachel immer als Administrator |
 
-**Sprache:** *Auto* folgt der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, ist die Oberfläche englisch. Mitgeliefert sind Englisch und Deutsch. Die Umstellung gilt sofort nach **Speichern**. Namen von Seiten und Kacheln bleiben dabei unverändert.
+**Enter** oder *OK* speichert, **Esc** oder *Abbrechen* verwirft, **Tab** geht zum nächsten Feld. Speicherst du mit leerem Ziel, wird die Kachel geleert.
 
-Weitere Sprachen lassen sich ergänzen, ohne das Programm zu ändern: eine Übersetzungsdatei wie `launchgrid-fr.mo` in einen Ordner `lang` neben `launchgrid.exe` legen und neu starten. Die Sprache erscheint dann in den Einstellungen. Wie die Datei entsteht, steht in der [README](README.md#translations) (Englisch).
+Programme, die Windows über seinen Suchpfad findet, etwa `notepad.exe`, brauchen keinen vollen Pfad. Für alles andere trägst du den vollen Pfad ein. Umgebungsvariablen wie `%USERPROFILE%` werden **nicht** aufgelöst.
 
-**Standard zurücksetzen** setzt nur die Einstellungen zurück; deine Kacheln bleiben erhalten.
+### Kachelmenü
 
-Auf kleinen Bildschirmen oder bei hoher Skalierung wird der Dialog automatisch verkleinert.
+![Kachelmenü](docs/images/de/tile-menu.png)
 
-Der Hotkey-Aufnehmer erkennt Leertaste, Buchstaben, Ziffern und F1–F12. Kombinationen, die Windows selbst abfängt (z. B. viele mit Win), kommen nicht an – diese trägst du direkt in `config.json` ein.
+| Eintrag | Bedeutung |
+|---|---|
+| *Als Administrator starten* | Startet die Kachel dieses Mal als Administrator |
+| *Immer als Administrator* | Macht das bei jedem Start (Häkchen = an) |
+| *Kachel schützen* | Abgelegte Dateien ersetzen die Kachel nicht mehr (Häkchen = an) |
+| *Kachel bearbeiten …* / *Kachel anlegen …* | Öffnet den Kachel-Editor |
+| *Kachel leeren* | Entfernt die Belegung |
+| *Auf Seite verschieben* | Verschiebt die Kachel auf die erste freie Kachel einer anderen Seite (nur bei mehreren Seiten) |
+| *Einstellungen …* | Öffnet die Einstellungen |
 
-## 8. Konfigurationsdatei `config.json`
+Auf einer leeren Kachel enthält das Menü nur *Kachel anlegen …* und *Einstellungen …*. Das Menü lässt sich auch mit Pfeiltasten, Enter und Esc bedienen.
 
-Ort: `%APPDATA%\LaunchGrid\config.json` (Tray → *Konfigurationsdatei öffnen*).
+**Was der Schutz bewirkt:** Dateien aus dem Explorer können eine geschützte Kachel nicht mehr ersetzen; sie zeigt dann *Geschützt*. Bearbeiten, leeren und verschieben kannst du sie weiterhin.
 
-Tray → *Neu laden* liest die geänderte Datei ein, ohne Neustart.
+### Was die Symbole bedeuten
+
+![Eine normale Kachel, eine mit Administrator-Schild, eine mit fehlendem Ziel und leere Kacheln](docs/images/de/tile-states.png)
+
+| Symbol | Bedeutung |
+|---|---|
+| Schild am Icon | Startet immer als Administrator |
+| Graue Kachel mit `!` | Das Ziel wurde nicht gefunden |
+| Farbiges Quadrat mit Buchstabe | Das Ziel hat kein eigenes Icon, zum Beispiel `ms-settings:`. Es funktioniert normal. |
+| `+` | Leere Kachel |
+
+### Rückgängig
+
+**Strg + Z** im Raster macht die letzte Änderung an einer Kachel rückgängig: Ablegen, Verschieben, Bearbeiten, Leeren, Schützen oder Umschalten des Administrator-Modus.
+
+Es lässt sich nur **ein** Schritt zurücknehmen. Speicherst du die Einstellungen oder lädst du die Konfigurationsdatei neu, entfällt er.
+
+## 7. Seiten
+
+LaunchGrid hat eine bis vier Seiten. Die Punkte unten zeigen, welche offen ist, links daneben steht ihr Name. Seiten verwaltest du in den Einstellungen (**F2**) unter *SEITEN*:
+
+- **Anlegen:** Klicke auf das `+` neben der Überschrift.
+- **Umbenennen:** Klicke auf den Namen und tippe, höchstens 24 Zeichen. Enter bestätigt, Esc stellt den alten Namen wieder her.
+- **Löschen:** Klicke auf `×`. Die letzte verbliebene Seite lässt sich nicht löschen.
+
+Die Änderungen gelten erst, wenn du auf *Speichern* klickst.
+
+> **Vorsicht:** Mit einer Seite löschst du auch ihre Kacheln, und Strg + Z bringt sie nicht zurück. Bis zum Speichern kannst du das Löschen mit Esc abbrechen. Danach hilft nur noch die [Sicherungskopie](#sicherung-und-fehlerhafte-dateien).
+
+Jede Seite speichert bis zu 15 Kacheln, egal welches Raster gewählt ist. Wechselst du zu einem kleineren Raster, werden Kacheln, die nicht mehr passen, nur ausgeblendet. Sie erscheinen wieder, wenn du ein größeres wählst.
+
+## 8. Einstellungen
+
+Öffne die Einstellungen mit **F2** im Raster oder mit *Einstellungen …* im Tray-Menü oder im Kachelmenü. Änderungen gelten, sobald du auf ***Speichern*** klickst. **Esc** verwirft sie. Das Fenster verschiebst du an seiner Kopfzeile.
+
+![Einstellungsfenster mit seinen vier Bereichen](docs/images/de/settings.png)
+
+(Das Bild zeigt einen geänderten Hotkey.)
+
+**RASTER & GEOMETRIE**
+
+| Option | Bedeutung | Standard |
+|---|---|---|
+| *Matrix-Layout* | Spalten × Reihen: 3×3, 4×3, 5×3 oder 6×2 | 3×3 |
+| *Kachelgröße* | Breite × Höhe, 80 bis 200 Pixel | 112 × 104 |
+| *Abstand (Gap)* | Abstand zwischen den Kacheln, 0 bis 32 Pixel | 10 |
+
+**DARSTELLUNG & FOKUS**
+
+| Option | Bedeutung | Standard |
+|---|---|---|
+| *Glas-Effekt* | Raster und Menüs sind leicht durchsichtig | an |
+| *Beschriftungen einblenden* | Zeigt die Namen der Kacheln | an |
+| *Starttasten einblenden* | Zeigt sie auf den Kacheln; sie funktionieren auch, wenn sie ausgeblendet sind | an |
+| *Fokus-Glow* | Die ausgewählte Kachel leuchtet; ausgeschaltet bekommt sie stattdessen einen dünnen Rahmen | an |
+| *Akzentfarbe* | Blau, Cyan, Amber oder Slate | Blau |
+| *Sprache* | Klicke, um aus den vorhandenen Sprachen zu wählen, siehe [Sprache](#sprache) | Auto |
+
+**SEITEN:** siehe [Seiten](#7-seiten).
+
+**BEDIENUNG & HOTKEYS**
+
+| Option | Bedeutung | Standard |
+|---|---|---|
+| *Globaler Hotkey* | Tastenkombination, die das Raster öffnet und schließt | Alt + Leertaste |
+| *Einzeltasten-Start* | Die Starttaste startet die Kachel sofort; ausgeschaltet wählt sie sie nur aus | an |
+| *Maus-Daumentaste (XButton1)* | Die Daumentaste öffnet und schließt das Raster; in anderen Programmen wirkt sie dann nicht mehr als „Zurück“ | aus |
+| *Ziffernblock-Tasten (nur 3×3)* | [Ziffernblock-Modus](#ziffernblock-modus) | aus |
+| *Zuletzt gestartete Kachel vorwählen* | Enter startet sie dann noch einmal. Beendest du LaunchGrid, wird sie vergessen. | aus |
+| *Mit Windows starten* | Startet LaunchGrid, wenn du dich anmeldest | aus |
+
+**Hotkey ändern:** Klicke auf das Feld und drücke die neue Kombination. Sie braucht mindestens eine der Tasten Strg, Alt, Umschalt oder Win, dazu Leertaste, einen Buchstaben, eine Ziffer oder F1 bis F12. Esc bricht ab. Manche Kombinationen fängt Windows selbst ab, vor allem mit Win; trage diese in der [Konfigurationsdatei](#10-konfigurationsdatei) ein.
+
+***Standard zurücksetzen*** setzt alle Optionen zurück, auch Hotkey, Sprache und Autostart. Seiten und Kacheln bleiben erhalten. Auch das gilt erst nach *Speichern*.
+
+### Sprache
+
+Bei *Auto* folgt LaunchGrid der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, ist die Oberfläche englisch. Klicke auf die Sprache, um eine andere zu wählen; Deutsch und Englisch sind enthalten. Sie wechselt sofort beim Klick auf *Speichern*, ohne Neustart.
+
+- Beim ersten Start bekommen die Beispielseiten und -kacheln Namen in der aktuellen Sprache. Diese Namen gehören zu deinen Daten und bleiben gleich, wenn du die Sprache später änderst.
+- Die Schaltflächen in Windows-Dialogen, etwa *Ja* und *Nein*, folgen immer Windows.
+
+Weitere Sprachen lassen sich ergänzen, ohne das Programm zu ändern: Lege eine Übersetzungsdatei wie `launchgrid-fr.mo` in einen Ordner `lang` neben `launchgrid.exe` und starte neu. Die Sprache erscheint dann in den Einstellungen. Wie die Datei entsteht, steht in der [README](README.md#translations) (auf Englisch).
+
+## 9. Tray-Menü und heller oder dunkler Modus
+
+Ein Rechtsklick auf das Tray-Icon öffnet das Menü, ein Linksklick das Raster.
+
+![Tray-Menü](docs/images/de/tray-menu.png)
+
+| Eintrag | Bedeutung |
+|---|---|
+| *Einstellungen …* | Öffnet die Einstellungen |
+| *Konfigurationsdatei öffnen* | Öffnet sie im Editor |
+| *Neu laden* | Liest die Konfigurationsdatei neu ein |
+| *Dunkles Design* | Wechselt vorübergehend zwischen dunkel und hell |
+| *Beenden* | Beendet LaunchGrid |
+
+LaunchGrid folgt dem App-Modus von Windows (*Einstellungen → Personalisierung → Farben*) und wechselt auch im laufenden Betrieb mit. *Dunkles Design* ist zum Ausprobieren des anderen Modus gedacht: Es wird nicht gespeichert, und der nächste Wechsel des Windows-Modus überschreibt es.
+
+![Das Raster im hellen Modus](docs/images/de/overlay-light.png)
+
+## 10. Konfigurationsdatei
+
+Alles steht in `%APPDATA%\LaunchGrid\config.json`. Selbst bearbeiten musst du die Datei selten, außer für `open_at_cursor` und ungewöhnliche Hotkeys.
+
+1. Wähle im Tray-Menü *Konfigurationsdatei öffnen*.
+2. Bearbeite und speichere die Datei.
+3. Wähle im Tray-Menü *Neu laden*. Ein Neustart ist nicht nötig.
+
+> **Lade gleich nach dem Bearbeiten neu.** Bis dahin arbeitet LaunchGrid mit der alten Fassung. Änderst du in der Zwischenzeit eine Kachel oder speicherst die Einstellungen, überschreibt es deine Änderungen.
+
+Beispiel:
 
 ```json
 {
@@ -141,56 +313,134 @@ Tray → *Neu laden* liest die geänderte Datei ein, ohne Neustart.
   "hide_labels": false,
   "hide_keys": false,
   "translucent": true,
+  "quick_launch": true,
   "glow": true,
   "autostart": false,
-  "quick_launch": true,
   "remember_last": false,
   "accent": "blue",
   "language": "auto",
-  "tile_w": 112, "tile_h": 104, "gap": 10,
+  "tile_w": 112,
+  "tile_h": 104,
+  "gap": 10,
   "pages": [
-    { "name": "Alltag", "tiles": [
-      { "name": "Notepad", "path": "notepad.exe" },
-      { "name": "Terminal", "path": "wt.exe", "args": "-d C:\\", "dir": "C:\\", "admin": false },
-      {}
-    ] }
+    {
+      "name": "Alltag",
+      "tiles": [
+        { "name": "Notepad", "path": "notepad.exe" },
+        { "name": "Terminal", "path": "wt.exe", "args": "-d C:\\", "dir": "C:\\" },
+        {},
+        { "name": "Registry", "path": "regedit.exe", "admin": true, "locked": true }
+      ]
+    }
   ]
 }
 ```
 
-- **hotkey:** Modifier `Alt`, `Ctrl`/`Strg`, `Shift`/`Umschalt`, `Win` plus `Space`, `Tab`, `Enter`, `A`–`Z`, `0`–`9` oder `F1`–`F12`, z. B. `Ctrl+Alt+F9`. Ist die Angabe ungültig, gilt `Win+Space`.
-- **mouse_trigger:** `true` aktiviert die Maus-Daumentaste (XButton1) zum Öffnen/Schließen.
-- **open_at_cursor:** Overlay erscheint am Mauszeiger statt in der Bildschirmmitte.
-- **translucent:** Glas-Effekt: Overlay und Menüs halbtransparent. **glow:** Schein um die fokussierte Kachel. **autostart:** Start mit Windows (Eintrag unter `HKCU\…\Run`; ausgeschaltet wird er nur über den Einstellungsdialog entfernt).
-- **remember_last:** `true` wählt beim Öffnen die zuletzt gestartete Kachel vor.
-- **language:** `auto` (wie Windows), `en`, `de` oder das Kürzel einer ergänzten Sprache.
-- **keys:** `qwertz` oder `numpad`.
-- **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
-- **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).
-- **Kachel:** `name` (Anzeigename), `path` (exe, `.lnk`, `.msc`, Programmname im PATH oder URI wie `ms-settings:`), optional `args`, `dir`, `admin`, `locked` (geschützt). Eine leere Kachel ist `{}`.
-- Ist die Datei fehlerhaft, startet LaunchGrid mit Standardwerten und lässt die kaputte Datei zunächst unverändert (Kopie: `config.json.broken`). Repariere sie und lade sie neu, **bevor** du in LaunchGrid etwas änderst: Das nächste Speichern ersetzt sie (vorige Fassung: `config.json.bak`).
+In JSON wird jeder Backslash verdoppelt: `C:\\Tools\\app.exe`.
 
-## 9. Tray-Menü
+### Optionen
 
-Rechtsklick auf das Icon: *Einstellungen …*, *Konfigurationsdatei öffnen*, *Neu laden*, *Dunkles Design*, *Beenden*. Linksklick öffnet das Overlay.
+| Schlüssel | Werte | Standard | Bedeutung |
+|---|---|---|---|
+| `hotkey` | siehe unten | `"Alt+Space"` | Öffnet und schließt das Raster |
+| `open_at_cursor` | `true`, `false` | `false` | Öffnet am Mauszeiger statt in der Bildschirmmitte. Nur hier einstellbar. |
+| `mouse_trigger` | `true`, `false` | `false` | Die Daumentaste öffnet das Raster |
+| `keys` | `"qwertz"`, `"numpad"` | `"qwertz"` | Starttasten; `numpad` geht nur mit `3x3` |
+| `grid` | `"3x3"`, `"4x3"`, `"5x3"`, `"6x2"` | `"3x3"` | Größe des Rasters; jeder andere Wert bedeutet `3x3` |
+| `hide_labels` | `true`, `false` | `false` | Blendet die Namen der Kacheln aus |
+| `hide_keys` | `true`, `false` | `false` | Blendet die Starttasten aus |
+| `translucent` | `true`, `false` | `true` | Glas-Effekt |
+| `quick_launch` | `true`, `false` | `true` | Die Starttaste startet die Kachel sofort |
+| `glow` | `true`, `false` | `true` | Schein um die ausgewählte Kachel |
+| `autostart` | `true`, `false` | `false` | Startet mit Windows. Zum Ausschalten nimm das Einstellungsfenster: `false` in der Datei entfernt den vorhandenen Windows-Eintrag nicht. |
+| `remember_last` | `true`, `false` | `false` | Wählt die zuletzt gestartete Kachel vor |
+| `accent` | `"blue"`, `"cyan"`, `"amber"`, `"slate"` | `"blue"` | Akzentfarbe |
+| `language` | `"auto"`, `"en"`, `"de"` oder das Kürzel einer ergänzten Sprache | `"auto"` | Sprache der Oberfläche; `auto` folgt Windows |
+| `tile_w`, `tile_h` | 80 bis 200 | `112`, `104` | Breite und Höhe der Kacheln; Werte außerhalb werden angepasst |
+| `gap` | 0 bis 32 | `10` | Abstand zwischen den Kacheln; wird ebenso angepasst |
+| `pages` | 1 bis 4 Seiten | Beispielseiten | Jede Seite hat einen `name` und bis zu 15 `tiles` |
 
-![Tray-Menü](docs/images/de/tray-menu.png)
+**Format des Hotkeys:** eine oder mehrere der Tasten `Alt`, `Ctrl`, `Shift` und `Win`, dann eine weitere Taste, verbunden mit `+`. Möglich sind `Space`, `Tab`, `Enter`, `A` bis `Z`, `0` bis `9` und `F1` bis `F12`, zum Beispiel `Ctrl+Alt+F9`. Ist die Angabe ungültig, verwendet LaunchGrid `Win+Space`.
 
-Die Oberfläche folgt dem Windows-Farbmodus für Apps (*Einstellungen → Personalisierung → Farben*): hell oder dunkel, auch beim Umschalten im laufenden Betrieb. *Dunkles Design* schaltet zum Testen manuell um; das wird nicht gespeichert und beim nächsten Wechsel des Windows-Modus überschrieben.
+### Felder einer Kachel
 
-![Overlay im hellen Modus](docs/images/de/overlay-light.png)
+Die Kacheln stehen Reihe für Reihe in der Datei, von links nach rechts. `{}` ist eine leere Kachel.
 
-## 10. Fehlersuche
+| Feld | Bedeutung |
+|---|---|
+| `name` | Text auf der Kachel |
+| `path` | Ziel: Programm, Verknüpfung, Datei, Ordner oder Adresse |
+| `args` | Argumente, optional |
+| `dir` | Arbeitsverzeichnis, optional |
+| `admin` | `true`: startet immer als Administrator |
+| `locked` | `true`: vor abgelegten Dateien geschützt |
+
+### Sicherung und fehlerhafte Dateien
+
+- **`config.json.bak`** ist die vorige Fassung. LaunchGrid ersetzt sie bei jedem Speichern; kopiere sie also bald, wenn du sie brauchst. Zum Wiederherstellen benennst du sie in `config.json` um und wählst *Neu laden*.
+- **Fehlerhafte Datei:** Enthält die Datei einen Syntaxfehler, zeigt LaunchGrid die Beispielkacheln und verwendet die Standardwerte. Deine Datei bleibt unverändert, und daneben liegt eine Kopie als `config.json.broken`. Korrigiere die Datei und wähle *Neu laden*, **bevor** du in LaunchGrid etwas änderst, denn das nächste Speichern ersetzt sie.
+
+## 11. Rezepte
+
+Trage diese Werte in den [Kachel-Editor](#kachel-editor) ein oder als `path`, `args` und `dir` in die Konfigurationsdatei.
+
+| Aufgabe | Ziel | Argumente |
+|---|---|---|
+| Website öffnen | `https://github.com` | |
+| Ordner öffnen | `D:\Projekte` | |
+| Dokument öffnen | `D:\Dokumente\Budget.xlsx` | |
+| Terminal in einem bestimmten Ordner | `wt.exe` | `-d D:\Projekte` |
+| PowerShell-Skript ausführen | `powershell.exe` | `-File "D:\Skripte\backup.ps1"` |
+| Anzeigeeinstellungen von Windows | `ms-settings:display` | |
+| Dienste | `services.msc` | |
+| Registrierung bearbeiten | `regedit.exe` | |
+
+Pfade mit Leerzeichen setzt du in den *Argumenten* in Anführungszeichen. Das *Ziel* selbst braucht keine.
+
+**Mehrere Programme zusammen starten:** Lege sie auf eine Seite, halte **Umschalt** gedrückt und drücke ihre Starttasten nacheinander. Zum Schluss drückst du Esc.
+
+**Zwei Varianten desselben Programms:** Lege zwei Kacheln mit demselben Ziel und verschiedenen Argumenten an, zum Beispiel ein Terminal für jedes Projekt.
+
+## 12. Problemlösung
 
 | Problem | Lösung |
 |---|---|
-| Overlay erscheint nicht | Läuft `launchgrid.exe` (Task-Manager)? Hotkey von anderer App belegt? Anderen Hotkey wählen. |
-| Kein Tray-Icon | Unter dem `^` im Infobereich suchen und in die Taskleiste ziehen. |
-| Kachel startet nicht | Pfad in `config.json` prüfen (voller Pfad oder im PATH). Eine graue Kachel mit „!“ zeigt, dass das Ziel fehlt. |
-| Admin-Start ohne Wirkung | UAC-Abfrage abgelehnt oder hinter einem anderen Fenster. |
-| Änderungen in `config.json` fehlen | Tray → *Neu laden*. |
+| Das Raster erscheint nicht | Prüfe im Task-Manager, ob `launchgrid.exe` läuft. Klicke auf das Tray-Icon: Öffnet sich das Raster, liegt es am Hotkey. Wähle dann einen anderen. |
+| Der Hotkey tut nichts, solange ein bestimmtes Programm vorn ist | Das Programm läuft vielleicht als Administrator, während ein anderes den Hotkey belegt. Wähle einen Hotkey, den sonst niemand verwendet. |
+| Kein Tray-Icon | Sieh hinter dem Pfeil `^` nach und ziehe das Symbol in die Taskleiste. |
+| Eine Starttaste ändert nur die Auswahl | *Einzeltasten-Start* ist aus. Drücke Enter oder schalte es ein. |
+| Der Ziffernblock startet keine Kacheln | Num muss an sein, das Raster muss 3×3 sein, und *Ziffernblock-Tasten* muss eingeschaltet sein. |
+| Eine Kachel ist grau mit `!` | Das Ziel wurde verschoben oder gelöscht. Bearbeite die Kachel und trage den vollen Pfad ein. |
+| *Start fehlgeschlagen* | Windows konnte das Ziel nicht starten. Prüfe Ziel und Arbeitsverzeichnis im Kachel-Editor. |
+| Starten als Administrator bewirkt nichts | Die Rückfrage von Windows wurde abgelehnt oder liegt hinter einem anderen Fenster. |
+| Eine Datei lässt sich nicht auf eine Kachel ziehen | Die Kachel ist geschützt. Klicke mit der rechten Maustaste darauf und entferne das Häkchen bei *Kachel schützen*. |
+| Änderungen in `config.json` haben keine Wirkung | Wähle im Tray-Menü *Neu laden*. |
+| Plötzlich sind nur noch die Beispielkacheln da | Die Konfigurationsdatei enthält einen Fehler, siehe [Sicherung und fehlerhafte Dateien](#sicherung-und-fehlerhafte-dateien). |
+| „Zurück“ auf der Maus geht nicht mehr | *Maus-Daumentaste (XButton1)* belegt diese Taste. Schalte die Option aus. |
 
-## 11. Bekannte Grenzen
+## 13. Bekannte Grenzen
 
-- Kachel-Editor und Dialog sind nicht DPI-nachgeführt, wenn du sie auf einen Monitor mit anderer Skalierung ziehst.
-- Der Glas-Effekt verwischt den Hintergrund nicht (kein Blur): Der Windows-10-Blur ignoriert die abgerundete Fensterform und würde die Ecken eckig füllen.
+- Die Starttasten folgen dem QWERTZ-Layout und lassen sich nicht einzeln belegen.
+- Kacheln zeigen immer das Icon ihres Ziels; eigene Icons sind nicht möglich.
+- Bei Zielen auf Netzlaufwerken prüft LaunchGrid nicht, ob es sie gibt. Ein fehlendes wird nicht mit `!` markiert.
+- Kachel-Editor und Einstellungsfenster passen ihre Größe nicht an, wenn du sie auf einen Monitor mit anderer Skalierung ziehst.
+- Der Glas-Effekt ist durchsichtig, zeichnet den Hintergrund aber nicht weich.
+
+## 14. Alle Tasten auf einen Blick
+
+| Eingabe | Wirkung |
+|---|---|
+| **Alt + Leertaste** | Raster öffnen oder schließen |
+| Starttaste | Starten |
+| **Umschalt** + Starttaste, Mittelklick | Starten, Raster bleibt offen |
+| **Strg** + Starttaste, **Strg** + Klick | Als Administrator starten |
+| Pfeiltasten, **Enter** | Auswählen und starten |
+| **Tab** / **Umschalt + Tab**, Mausrad | Nächste / vorherige Seite |
+| **Leertaste** | Nächste Seite |
+| **1** bis **4** | Zu dieser Seite |
+| Halten und ziehen | Kachel verschieben |
+| Rechtsklick | Kachelmenü |
+| **Strg + Z** | Letzte Änderung an einer Kachel rückgängig machen |
+| **F2** | Einstellungen |
+| **?** oder **F1** | Tastenübersicht |
+| **Esc** | Schließen |

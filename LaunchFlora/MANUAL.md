@@ -1,5 +1,7 @@
 # LaunchFlora – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchFlora is an application launcher for Windows that shows your programs as leaves of a tree. The more often and the
 more recently you use a program, the larger and brighter its leaf and the higher it grows. Programs you no longer use
 shrink to small buds near the ground. There is no search box, and you do not have to assign anything.

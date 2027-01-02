@@ -1,5 +1,7 @@
 # LaunchRibbon – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchRibbon is a small application launcher for Windows that lays your programs out on a curved ribbon. Press the hotkey
 and the ribbon opens at the mouse pointer. It rises like a wave below the pointer, and one click or key opens the program.
 

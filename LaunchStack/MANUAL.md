@@ -1,5 +1,7 @@
 # LaunchStack – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchStack is a small application launcher for Windows that remembers what you used last. Press the hotkey and your most
 recent programs appear as a stack of cards, the newest on top. One key brings a program back. There is no search box, and
 you do not have to assign anything.

@@ -1,5 +1,7 @@
 # LaunchGridMini – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchGridMini is a small application launcher for Windows that mirrors the numeric keypad. Press the hotkey and nine tiles
 appear, each in the place of its key. One more key press opens the program. There is nothing to search and nothing to
 scroll, and after a few days your hand knows where everything is.

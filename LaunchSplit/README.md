@@ -5,7 +5,7 @@ one half, until only one program is left and starts. With eight programs this ta
 
 ![LaunchSplit](docs/images/split.png)
 
-Everything about using it is in the [user manual](MANUAL.md).
+Everything about using it is in the [user manual](MANUAL.md) ([German version](MANUAL.de.md)).
 
 ## Features
 

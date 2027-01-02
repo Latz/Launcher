@@ -19,17 +19,17 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 |---|---|
 | LaunchOne | Eine einzelne Kachel: ein Tastendruck startet das Programm, das du dieser Taste zugewiesen hast. [Handbuch](LaunchOne/docs/MANUAL.de.md) |
 | LaunchGrid | Raster aus Kacheln auf mehreren Seiten: per Taste oder Klick starten, Kacheln per Drag & Drop belegen. [Handbuch](LaunchGrid/MANUAL.de.md) |
-| LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchDaisy/MANUAL.md) |
-| LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchWheel/MANUAL.md) |
+| LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchDaisy/MANUAL.de.md) |
+| LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchWheel/MANUAL.de.md) |
 | LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
-| LaunchStack | Kartenstapel der zuletzt genutzten Programme: eine Ziffer holt das Programm nach vorn oder startet es. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchStack/MANUAL.md) |
-| LaunchPulse | Blasen um ein Zentrum: je öfter und je kürzlicher genutzt, desto größer und weiter innen; ein Buchstabe öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchPulse/MANUAL.md) |
-| LaunchGridMini | Neun Kacheln, angeordnet wie der Ziffernblock: eine Ziffer öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchGridMini/MANUAL.md) |
-| LaunchRibbon | Geschwungenes Band am Mauszeiger, das sich unter dem Zeiger wie eine Welle hebt: ein Klick oder eine Taste öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchRibbon/MANUAL.md) |
-| LaunchFlora | Programme als Blätter an einem Baum: je öfter und je kürzlicher genutzt, desto größer und weiter oben. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchFlora/MANUAL.md) |
-| LaunchHint | Zwei Buchstaben starten ein Programm, zum Beispiel `FF` für Firefox. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchHint/MANUAL.md) |
-| LaunchLeader | Tastenfolgen wie `s` `n`: wer zügig tippt, sieht kein Fenster, wer zögert, bekommt eine Übersicht. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchLeader/MANUAL.md) |
-| LaunchSplit | Zwei Spalten, zwei Tasten: jeder Druck halbiert die Liste, bis ein Programm übrig ist und startet. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchSplit/MANUAL.md) |
+| LaunchStack | Kartenstapel der zuletzt genutzten Programme: eine Ziffer holt das Programm nach vorn oder startet es. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchStack/MANUAL.de.md) |
+| LaunchPulse | Blasen um ein Zentrum: je öfter und je kürzlicher genutzt, desto größer und weiter innen; ein Buchstabe öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchPulse/MANUAL.de.md) |
+| LaunchGridMini | Neun Kacheln, angeordnet wie der Ziffernblock: eine Ziffer öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchGridMini/MANUAL.de.md) |
+| LaunchRibbon | Geschwungenes Band am Mauszeiger, das sich unter dem Zeiger wie eine Welle hebt: ein Klick oder eine Taste öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchRibbon/MANUAL.de.md) |
+| LaunchFlora | Programme als Blätter an einem Baum: je öfter und je kürzlicher genutzt, desto größer und weiter oben. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchFlora/MANUAL.de.md) |
+| LaunchHint | Zwei Buchstaben starten ein Programm, zum Beispiel `FF` für Firefox. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchHint/MANUAL.de.md) |
+| LaunchLeader | Tastenfolgen wie `s` `n`: wer zügig tippt, sieht kein Fenster, wer zögert, bekommt eine Übersicht. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchLeader/MANUAL.de.md) |
+| LaunchSplit | Zwei Spalten, zwei Tasten: jeder Druck halbiert die Liste, bis ein Programm übrig ist und startet. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch](LaunchSplit/MANUAL.de.md) |
 
 LaunchStack öffnet sich mit `Win + Alt + S`, LaunchPulse mit `Alt + P`, LaunchGridMini mit `Alt + N`,
 LaunchRibbon mit `Alt + R`, LaunchFlora mit `Alt + G`, alle anderen standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
@@ -46,7 +46,7 @@ Tray-Menü „Konfiguration neu laden“ wählen. Die Namen der Programme stehen
 `Win + Alt + S` öffnet die zuletzt genutzten Programme als
 Kartenstapel, das neueste liegt oben. Läuft das gewählte Programm schon, kommt sein Fenster nach vorn, sonst wird es
 gestartet. Der Stapel füllt sich von selbst: Jedes Programm, das lange genug im Vordergrund bleibt, wandert nach oben.
-Mehr dazu im [Handbuch](LaunchStack/MANUAL.md) und in der [README von LaunchStack](LaunchStack/README.md) (beide Englisch).
+Mehr dazu im [Handbuch](LaunchStack/MANUAL.de.md) und in der [README von LaunchStack](LaunchStack/README.md) (Englisch).
 
 | Taste | Wirkung |
 |---|---|
@@ -77,8 +77,8 @@ kennt LaunchStack nicht; Neustarts laufen ohne Argumente, außer sie stehen in `
 
 `Alt + P` zeigt deine Programme als Bubbles um ein Zentrum: je
 öfter und je kürzlicher genutzt, desto größer und weiter innen. Läuft das gewählte Programm schon, kommt sein Fenster
-nach vorn, sonst wird es gestartet. Mehr dazu im [Handbuch](LaunchPulse/MANUAL.md) und in der
-[README von LaunchPulse](LaunchPulse/README.md) (beide Englisch).
+nach vorn, sonst wird es gestartet. Mehr dazu im [Handbuch](LaunchPulse/MANUAL.de.md) und in der
+[README von LaunchPulse](LaunchPulse/README.md) (Englisch).
 
 | Zone | Inhalt |
 |---|---|
@@ -119,7 +119,7 @@ Tray-Menü öffnet die Einstellungen und lädt sie neu, den Hotkey ändert man d
 `Alt + N` zeigt neun fest belegte Kacheln, angeordnet wie der
 Ziffernblock: Jede Kachel liegt dort, wo ihre Taste liegt. Läuft das gewählte Programm schon, kommt sein Fenster nach
 vorn, sonst wird es gestartet. Ein Punkt markiert laufende Programme. Mehr dazu im
-[Handbuch](LaunchGridMini/MANUAL.md) und in der [README von LaunchGridMini](LaunchGridMini/README.md) (beide Englisch).
+[Handbuch](LaunchGridMini/MANUAL.de.md) und in der [README von LaunchGridMini](LaunchGridMini/README.md) (Englisch).
 
 ```
 7  8  9
@@ -160,7 +160,7 @@ nach vorn, `Umschalt` + Ziffer startet ein weiteres.
 `Alt + R` spannt am Mauszeiger ein geschwungenes Band mit deinen
 Programmen auf. Es hebt sich unter dem Zeiger wie eine Welle, die Karte dort wird größer und zeigt Fenstertitel oder Pfad.
 Läuft das gewählte Programm schon (grüner Punkt), kommt sein Fenster nach vorn, sonst wird es gestartet.
-Mehr dazu im [Handbuch](LaunchRibbon/MANUAL.md) und in der [README von LaunchRibbon](LaunchRibbon/README.md) (beide Englisch).
+Mehr dazu im [Handbuch](LaunchRibbon/MANUAL.de.md) und in der [README von LaunchRibbon](LaunchRibbon/README.md) (Englisch).
 
 | Taste | Wirkung |
 |---|---|
@@ -196,7 +196,7 @@ nur mit der Zahlenreihe, nicht mit dem Ziffernblock. Programme werden am Pfad er
 `Alt + G` zeigt deine Programme als Blätter an einem Baum: je öfter
 und je kürzlicher genutzt, desto größer, leuchtender und weiter oben. Was du lange nicht benutzt, schrumpft unten zur
 Knospe. Läuft das gewählte Programm schon, kommt sein Fenster nach vorn, sonst wird es gestartet. Mehr dazu im
-[Handbuch](LaunchFlora/MANUAL.md) und in der [README von LaunchFlora](LaunchFlora/README.md) (beide Englisch).
+[Handbuch](LaunchFlora/MANUAL.de.md) und in der [README von LaunchFlora](LaunchFlora/README.md) (Englisch).
 
 | Taste | Wirkung |
 |---|---|

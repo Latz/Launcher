@@ -1,5 +1,7 @@
 # LaunchHint – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchHint is a small keyboard launcher for Windows. Press the hotkey, type two letters and the program starts: `FF` for
 Firefox, `NO` for Notepad. Every program shows its letters, so there is nothing to memorise before you start.
 

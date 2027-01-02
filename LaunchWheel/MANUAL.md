@@ -1,5 +1,7 @@
 # LaunchWheel – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchWheel is a small application launcher for Windows that stays in the background. Press the hotkey and a vertical
 wheel of programs appears at the edge of the screen. Turn it with the mouse wheel and click the program you want.
 

@@ -5,7 +5,7 @@ your most recent programs, newest on top. No search box, nothing to assign.
 
 ![LaunchStack](docs/images/stack.png)
 
-Everything about using it is in the [user manual](MANUAL.md).
+Everything about using it is in the [user manual](MANUAL.md) ([German version](MANUAL.de.md)).
 
 ## Features
 

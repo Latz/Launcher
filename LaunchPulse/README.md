@@ -5,7 +5,7 @@ more recently you use one, the larger it is and the closer it sits. No search bo
 
 ![LaunchPulse](docs/images/pulse.png)
 
-Everything about using it is in the [user manual](MANUAL.md).
+Everything about using it is in the [user manual](MANUAL.md) ([German version](MANUAL.de.md)).
 
 ## Features
 

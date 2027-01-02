@@ -6,7 +6,7 @@ small buds in the shade. No search box, nothing to assign.
 
 ![LaunchFlora](docs/images/tree.png)
 
-Everything about using it is in the [user manual](MANUAL.md).
+Everything about using it is in the [user manual](MANUAL.md) ([German version](MANUAL.de.md)).
 
 ## Features
 

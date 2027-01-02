@@ -5,7 +5,7 @@ you type quickly, you see no window. Only when you hesitate does an overview of 
 
 ![LaunchLeader](docs/images/keys.png)
 
-Everything about using it is in the [user manual](MANUAL.md).
+Everything about using it is in the [user manual](MANUAL.md) ([German version](MANUAL.de.md)).
 
 ## Features
 

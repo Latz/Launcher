@@ -1,5 +1,7 @@
 # LaunchDaisy – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchDaisy is a small application launcher for Windows that stays in the background. Press the hotkey and a ring of
 programs opens around the mouse pointer. Turn the ring with the mouse wheel and click, or click a program directly.
 

@@ -1,5 +1,7 @@
 # LaunchLeader – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchLeader is a small keyboard launcher for Windows. Press the hotkey and then a short sequence of keys, for example
 `s` `n` for *System* and *Notepad*. If you know the sequence, you see no window at all. Only when you hesitate does an
 overview of the possible keys appear.

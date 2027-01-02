@@ -1,5 +1,7 @@
 # LaunchSplit – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchSplit is a small keyboard launcher for Windows that needs only two keys. Press the hotkey and your programs appear
 in two columns. Choose the left or the right one, and its programs are split again, until only one is left. That one
 starts. With eight programs this takes three key presses.

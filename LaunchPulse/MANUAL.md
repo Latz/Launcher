@@ -1,5 +1,7 @@
 # LaunchPulse – User Manual
 
+English | [Deutsch](MANUAL.de.md)
+
 LaunchPulse is a small application launcher for Windows that shows your programs as bubbles around a centre. The more
 often and the more recently you use a program, the larger its bubble is and the closer it sits to the middle. One key
 opens it. There is no search box, and you do not have to assign anything.
