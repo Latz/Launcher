@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- LaunchSplit: tray, used for the small sizes in app.ico. Dark outline for light taskbars. -->
+  <g stroke="#181C24" stroke-width="1.5">
+    <rect x="1" y="1" width="14" height="14" rx="2.5" fill="#88C0D0"/>
+    <rect x="1" y="17" width="14" height="14" rx="2.5" fill="#D8DEE9"/>
+    <rect x="17" y="1" width="14" height="30" rx="2.5" fill="#7C879C"/>
+  </g>
+</svg>

@@ -2,10 +2,10 @@
 ## of hesitation the current level appears. At rest only RegisterHotKey + GetMessage (0 % CPU).
 ##
 ## Invisible phase: the window is already shown and has the focus, but opacity 0. This way the keys
-## per WM_KEYDOWN an, ohne globalen Tastatur-Hook.
+## arrive as WM_KEYDOWN, without a global keyboard hook.
 from std/strutils import toLowerAscii
 import winim/lean
-import config, leader, render
+import config, language, leader, render
 import ../../core/[app_shell, dpi_window, overlay_renderer, state_machine]
 
 const
@@ -59,7 +59,7 @@ proc apply(action: Action) =
   of acLaunch: launch(leaderTree.launched)
   of acLevel:
     if leaderTree.phase == phVisible: redraw()
-    else: SetTimer(hwnd, DelayTimer, UINT cfg.delayMs, nil)   # gleiche ID: Timer startet neu
+    else: SetTimer(hwnd, DelayTimer, UINT cfg.delayMs, nil)   # same id: the timer starts again
 
 proc onKey(virtualKey: uint32) =
   case virtualKey
@@ -71,24 +71,22 @@ proc onKey(virtualKey: uint32) =
   of VK_NUMPAD0 .. VK_NUMPAD9: apply(leaderTree.press(chr(ord('0') + int(virtualKey - VK_NUMPAD0))))
   else: discard
 
-proc applyConfig(): bool =
-  ## false = hotkey not available.
+proc applyConfig() =
+  applyLanguage(loadConfig().cfg.language)          # before the real loading: its warnings are texts as well
   let (loaded, error) = loadConfig()
   reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
   let recent = leaderTree.recent
   leaderTree = initLeader(cfg.root)
   leaderTree.recent = recent
-  applyHotkey(cfg.hotkey, configPath())
-
-proc reload() = discard applyConfig()
+  discard applyHotkey(cfg.hotkey, configPath())
 
 proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRESULT {.stdcall.} =
   case msg
   of WM_HOTKEY:
     if leaderTree.phase == phIdle: arm() else: hide()
   of WM_KEYDOWN, WM_SYSKEYDOWN:                     # SYS: Alt from the hotkey is still held
-    if (lParam and (1 shl 30)) == 0: onKey(uint32 wParam)   # Tastenwiederholung ignorieren
+    if (lParam and (1 shl 30)) == 0: onKey(uint32 wParam)   # ignore key repeat
   of WM_TIMER:
     if wParam == DelayTimer and leaderTree.phase == phArmed: reveal()
   of WM_ACTIVATE:
@@ -97,7 +95,7 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
     finishPaint(windowHandle)
     if leaderTree.phase == phVisible: draw(hwnd, monitor.dpi, leaderTree, cfg)
   of WM_APP_TRAY:
-    if isTrayClick(lParam): showProgramMenu(configPath(), cfg.hotkey, reload, "settings")
+    if isTrayClick(lParam): showProgramMenu(configPath(), cfg.hotkey, applyConfig, "settings")
   of WM_DESTROY:
     closeGraphics()
     closeShell()
@@ -105,14 +103,14 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   0
 
 proc main() =
+  applyLanguage("auto")   # until the configuration is loaded; also decides the names in a new configuration file
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchLeader.SingleInstance"):
     warnAlreadyRunning("LaunchLeader")
     return
   initRenderer()
   hwnd = startShell("LaunchLeader", wndProc)
-  if not applyConfig():                             # without the hotkey the program cannot be operated
-    DestroyWindow(hwnd)
+  applyConfig()
   trimWorkingSet()
   runMessageLoop()
 

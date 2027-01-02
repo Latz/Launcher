@@ -2,18 +2,21 @@
 ## Drawing only happens on fade-in and on a key press.
 import std/[math, os]
 import winim/lean
+import gettext_i18n
 import config, leader
 import ../../core/overlay_renderer
 
+useDomain "launchleader"
+
 const
-  W* = 720.0               # Breite in DIPs
+  W* = 720.0               # width in DIPs
   Radius = 12.0
   Head = 54.0
   Foot = 46.0
   RowH = 46.0
   GridPad = 12.0
   Side = 22.0
-  # Farben
+  # Colours
   Bg = 0x0F141C
   White = 0xFFFFFF
   TextColor = 0xE6EDF3
@@ -31,7 +34,7 @@ proc initRenderer*() =
   pathTextFormat = textFormat(16, 400, DWRITE_TEXT_ALIGNMENT_LEADING, family = monospaceFont)
   infoTextFormat = textFormat(12, 400, DWRITE_TEXT_ALIGNMENT_TRAILING)
   badgeTextFormat = textFormat(15, 400, DWRITE_TEXT_ALIGNMENT_CENTER, family = monospaceFont)
-  labelTextFormat = textFormat(15, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
+  labelTextFormat = textFormat(15, 400, DWRITE_TEXT_ALIGNMENT_LEADING, ellipsis = true)
   footerTextFormat = textFormat(12.5, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
 
 proc heightFor*(items, columns: int): float =
@@ -50,12 +53,12 @@ proc draw*(hwnd: HWND, dpi: int32, leader: Leader, cfg: Config) =
   paint(Bg, 0.92); renderTarget.fillRoundedRect(box, brush)
   paint(White, 0.08); renderTarget.drawRoundedRect(box, brush, 1)
 
-  # Kopfzeile
+  # header line
   paint(TextColor); renderTarget.drawText(leader.pathText, pathTextFormat, rect(Side, 0, W - 260, Head), brush)
-  paint(DimColor); renderTarget.drawText("DELAY: " & $cfg.delayMs & "ms  •  ESC TO CANCEL", infoTextFormat, rect(W - 300, 0, W - Side, Head), brush)
+  paint(DimColor); renderTarget.drawText(tr("DELAY: $1 ms  •  ESC TO CANCEL", [$cfg.delayMs]), infoTextFormat, rect(W - 300, 0, W - Side, Head), brush)
   hline(Head, totalHeight)
 
-  # Raster
+  # grid
   let columnWidth = (W - 2 * Side) / cfg.columns.float
   for childIndex, childNode in currentLevel.children:
     let cellX = Side + (childIndex mod cfg.columns).float * columnWidth
@@ -74,8 +77,8 @@ proc draw*(hwnd: HWND, dpi: int32, leader: Leader, cfg: Config) =
   var footerText = ""
   if leader.stack.len > 1:
     let currentKey = leader.level.key
-    footerText.add "[⌫] Back (" & (if currentKey == RecentKey: "Space" else: $currentKey) & ")      "
-  footerText.add "[Esc] Cancel"
-  if leader.stack.len == 1 and leader.recent.len > 0: footerText.add "      [Space] Recent Apps"
+    footerText.add tr("[⌫] Back ($1)", [if currentKey == RecentKey: tr"Space" else: $currentKey]) & "      "
+  footerText.add tr"[Esc] Cancel"
+  if leader.stack.len == 1 and leader.recent.len > 0: footerText.add "      " & tr"[Space] Recent programs"
   paint(DimColor); renderTarget.drawText(footerText, footerTextFormat, rect(Side, footerY, W - Side, totalHeight), brush)
   endFrame()

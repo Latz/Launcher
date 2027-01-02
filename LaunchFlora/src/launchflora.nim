@@ -2,7 +2,7 @@
 ## A key focuses or starts the program. At rest only RegisterHotKey, a WinEvent hook and GetMessage (0 % CPU).
 import std/[os, sequtils, times]
 import winim/lean
-import config, flora, ornaments, render
+import config, flora, language, ornaments, render
 import ../../core/[app_shell, dpi_window, overlay_renderer, state_machine, theme, windows_apps]
 
 const
@@ -157,6 +157,7 @@ proc onClick(position: LPARAM, action: UINT) =
 # --- Program -----------------------------------------------------------------------
 
 proc applyConfig() =
+  applyLanguage(loadConfig().cfg.language)          # before the real loading: its warnings are texts as well
   let (loaded, error) = loadConfig()
   reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
@@ -200,6 +201,7 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   0
 
 proc main() =
+  applyLanguage("auto")   # until the configuration is loaded; also decides the names in a new configuration file
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchFlora.SingleInstance"):
     warnAlreadyRunning("LaunchFlora")

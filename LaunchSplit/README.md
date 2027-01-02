@@ -1,49 +1,45 @@
 # LaunchSplit
 
-Zwei-Zonen-Launcher: Ein Hotkey öffnet ein Overlay mit zwei Spalten (links/rechts). Jede Taste wählt eine Hälfte,
-bis nur noch ein Eintrag übrig ist – der startet sofort. Mit 8 Programmen sind das 3 Tastendrücke.
-Läuft sonst unsichtbar im Hintergrund (Tray-Symbol, 0 % CPU).
+A native keyboard launcher for Windows that needs only two keys: your programs appear in two columns, and each key press keeps
+one half, until only one program is left and starts. With eight programs this takes three key presses.
 
-## Bauen und testen
+![LaunchSplit](docs/images/split.png)
+
+Everything about using it is in the [user manual](MANUAL.md).
+
+## Features
+
+- Every program always has the same sequence of left and right
+- The keys can be changed
+- Optional filter: type part of a name
+- User interface in English and German; further languages can be added
+- Portable, runs invisibly in the background (notification area icon), 0 % CPU when idle
+
+## Usage
+
+Download the [installer](https://github.com/Latz/Launcher/releases/download/launchsplit/launchsplit-setup.exe) or the
+[portable exe](https://github.com/Latz/Launcher/releases/download/launchsplit/launchsplit.exe). `Alt + Space` opens the columns.
+
+## Building and testing
+
+Requirements: Nim ≥ 2.0, winim ≥ 3.9, [gettext_i18n](https://github.com/Latz/nim_gettext_i18n) ≥ 0.6.0
+(`nimble install winim https://github.com/Latz/nim_gettext_i18n`) and `windres` (part of MinGW).
 
 ```
-cd LaunchSplit
-nim c -d:release -o:launchsplit.exe src/launchsplit.nim
-nim r tests/tbisect.nim
-nim r tests/tconfig.nim
+nim c -o:launchsplit.exe src/launchsplit.nim      # options are set in config.nims
+nimble test
 ```
 
-## Bedienung
+LaunchSplit uses the shared core in [`../core`](../core), so it has to be built from within the whole
+[repository](../README.md).
 
-| Aktion | Standardtasten (`config.json`) |
+| File | Content |
 |---|---|
-| Linke Hälfte | `←` `1` `F` `J` (`keys_left`) |
-| Rechte Hälfte | `→` `2` `L` `K` (`keys_right`) |
-| Einen Schritt zurück | `Backspace` `↑` (`keys_back`) |
-| Abbrechen | `Esc` oder Fokus verlieren |
-| Filter (wenn `"filter": true`) | beliebiger nicht belegter Buchstabe/Ziffer, `Enter` startet den ersten Treffer |
+| `src/bisect_core.nim` | Splitting the list, going back, filter |
+| `src/config.nim` | Loading settings, keys and programs |
+| `src/launchsplit.nim` | Window, hotkey, input, drawing, notification area |
+| `src/language.nim`, `lang/` | Language choice and translations, see the [project page](../README.md#übersetzungen) (in German) |
 
-Bei ungerader Anzahl liegt die größere Hälfte links; bei genau 3 Einträgen steht der erste allein links.
-Die feine Linie in jeder Spalte zeigt, wo der nächste Schritt teilt.
+## License
 
-## Konfiguration
-
-`%APPDATA%\LaunchSplit\config.json` (wird beim ersten Start angelegt; Tray-Menü: Hotkey ändern, neu laden, öffnen).
-
-```json
-{
-  "hotkey": "Alt+Space",
-  "keys_left": ["Left", "1", "F", "J"],
-  "keys_right": ["Right", "2", "L", "K"],
-  "keys_back": ["Back", "Up"],
-  "filter": false,
-  "items": [
-    {"label": "Editor", "target": "%SystemRoot%\\System32\\notepad.exe"},
-    {"label": "Docs", "target": "https://example.com"},
-    {"label": "Shell", "target": "cmd.exe", "args": "/k cd \\", "workdir": "%USERPROFILE%"}
-  ]
-}
-```
-
-`target` kann Exe, `.lnk`, Ordner oder URI sein; `%VAR%` wird ersetzt. Tastennamen: `A`–`Z`, `0`–`9`, `F1`–`F24`,
-`Left` `Right` `Up` `Down` `Back` `Enter` `Space` `Esc`. Fehlgeschlagene Starts erscheinen als Tray-Meldung.
+[MIT](../LICENSE)

@@ -1,8 +1,11 @@
 ## Direct2D drawing of the tree. Only runs while the overlay animates or after an input.
 import std/[math, sequtils, times, unicode]
 import winim/lean
+import gettext_i18n
 import flora, ornaments
 import ../../core/overlay_renderer
+
+useDomain "launchflora"
 
 const
   # Geometry in DIPs
@@ -228,6 +231,8 @@ proc drawSparks(centre: TreePoint, radius: float, seed: uint32, color: int, pale
     paint(color, 0.18 * opacity); renderTarget.fillEllipse(circle(x, y, size * 2.6), brush)
     paint(blend(color, palette.highlight, 0.5), opacity); renderTarget.fillEllipse(circle(x, y, size), brush)
 
+proc bloomText(launchCount: int): string = trn("$1 bloom", "$1 blooms", launchCount, launchCount)
+
 proc drawLeaf(view: View, palette: Palette, leafIndex: int, now: int64) =
   let leaf = view.leaves[leafIndex]
   let entry = view.entries[leaf.entryIndex]
@@ -293,7 +298,7 @@ proc drawLeaf(view: View, palette: Palette, leafIndex: int, now: int64) =
   drawTextShaded(entry.name, nameFormat[formatIndex], rect(left, top, right, top + 21),
                  if leaf.level == levelDormant and not selected: palette.dim else: palette.text, palette, unfolded)
   if badgeInside:
-    drawTextShaded($entry.launchCount & "× Blooms", detailFormat[formatIndex], rect(left, top + 21, right, top + 38), palette.dim, palette, unfolded)
+    drawTextShaded(bloomText(entry.launchCount), detailFormat[formatIndex], rect(left, top + 21, right, top + 38), palette.dim, palette, unfolded)
   elif entry.customKey.len > 0 and unfolded == 1:
     drawBadge(entry.customKey, if onLeft: right - BadgeSize / 2 else: left + BadgeSize / 2, top + 32, color, palette)
 
@@ -317,6 +322,12 @@ proc cardPlace(view: View): TreePoint =
       cost += covered((leaf.x - leaf.radius, leaf.y - leaf.radius, leaf.x + leaf.radius, leaf.y + leaf.radius))
     if cost < bestCost: (bestCost = cost; result = place)
 
+proc levelName(level: BranchLevel): string =
+  case level
+  of levelPrime: tr"Prime branch"
+  of levelSide: tr"Side sprout"
+  of levelDormant: tr"Dormant"
+
 proc drawCard(view: View, palette: Palette, now: int64) =
   let leaf = view.leaves[view.selected]
   let entry = view.entries[leaf.entryIndex]
@@ -326,9 +337,9 @@ proc drawCard(view: View, palette: Palette, now: int64) =
   paint(palette.selected, 0.45); renderTarget.drawRoundedRect(card, brush, 1)
   paint(palette.text)
   renderTarget.drawText(entry.name, cardNameFormat, rect(left + 12, top + 7, left + CardWidth - 10, top + 27), brush, clip = true)
-  let lastUse = if entry.lastUsedUnix > 0: relativeTime(now - entry.lastUsedUnix) else: "noch nie"
-  for lineIndex, line in ["• " & $leaf.level, "• " & $int(round(leaf.vitality * 100)) & " % Vitality", "• " & $entry.launchCount & " Blooms, " & lastUse,
-                          if entry.customKey.len > 0: "[" & entry.customKey & "] zum Öffnen" else: "[Enter] zum Öffnen"]:
+  let lastUse = if entry.lastUsedUnix > 0: relativeTime(now - entry.lastUsedUnix) else: tr"never used"
+  for lineIndex, line in ["• " & levelName(leaf.level), "• " & tr("$1 % vitality", [$int(round(leaf.vitality * 100))]), "• " & bloomText(entry.launchCount) & ", " & lastUse,
+                          tr("[$1] to open", [if entry.customKey.len > 0: entry.customKey else: "Enter"])]:
     paint(if lineIndex == 3: palette.selected else: palette.dim)
     let lineTop = top + 27 + 16 * lineIndex.float
     renderTarget.drawText(line, cardFormat, rect(left + 12, lineTop, left + CardWidth - 10, lineTop + 16), brush, clip = true)
@@ -359,8 +370,8 @@ proc drawTitle(view: View, palette: Palette) =
     drawBlade(((x + side * 9, top + 24.0), (side * 0.6, -0.8), 9.0), (0.0, 0.0), palette.title, palette, 1)
   drawBlade(((x, top + 14.0), (0.0, -1.0), 11.0), (0.0, 0.0), palette.title, palette, 1)
   drawTextShaded("LAUNCHFLORA", titleFormat, rect(x - 150, top + 44, x + 150, top + 84), palette.title, palette)
-  drawTextShaded("Wachstums- und Vitalitätsbaum · " & view.hotkey, centredFormat, rect(x - 200, top + 84, x + 200, top + 102), palette.dim, palette)
-  drawPill($view.leaves.len & (if view.leaves.len == 1: " AKTIVER TRIEB" else: " AKTIVE TRIEBE"), x, top + 119, 64, 10.5, 10.5, palette)
+  drawTextShaded(tr"Growth and vitality tree" & " · " & view.hotkey, centredFormat, rect(x - 200, top + 84, x + 200, top + 102), palette.dim, palette)
+  drawPill(trn("$1 ACTIVE SPROUT", "$1 ACTIVE SPROUTS", view.leaves.len, view.leaves.len), x, top + 119, 64, 10.5, 10.5, palette)
 
 proc draw*(hwnd: HWND, dpi: int32, view: View) =
   ## `dpi` includes the shrinking on small screens, so everything here stays in unscaled DIPs.
@@ -379,12 +390,12 @@ proc draw*(hwnd: HWND, dpi: int32, view: View) =
   for leafIndex in 0 ..< view.leaves.len:
     if leafIndex != view.selected: drawLeaf(view, palette, leafIndex, now)
   drawTitle(view, palette)
-  drawPill("Blattgröße und Höhe = Vitalität  ·  [Umschalt] Neue Instanz  ·  [Entf] Beschneiden  ·  [Esc] Schließen",
+  drawPill(tr"Leaf size and height = vitality  ·  [Shift] New instance  ·  [Del] Prune  ·  [Esc] Close",
            foot.x, foot.y + FooterHeight / 2 - 4, FooterWidth / 2, 14, 7, palette)
   if view.leaves.len > 0:                           # last: glow and details lie on top
     drawLeaf(view, palette, view.selected, now)
     if view.progress == 1: drawCard(view, palette, now)
   else:
-    drawTextShaded("Noch kahl: Programme wachsen hier, sobald du sie benutzt.", centredFormat,
+    drawTextShaded(tr"Still bare: programs grow here as soon as you use them.", centredFormat,
                    rect(foot.x - 200, foot.y - 300, foot.x + 200, foot.y - 280), palette.text, palette)
   endFrame()

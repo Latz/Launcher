@@ -1,14 +1,17 @@
 import config, leader
+import gettext_i18n
 
-let root = parseConfig(DefaultJson).root
+setLocale "en"
+
+let root = parseConfig(defaultJson()).root
 var leaderTree = initLeader(root)
-doAssert leaderTree.press('d') == acIgnore                       # Idle: nichts
+doAssert leaderTree.press('d') == acIgnore                       # idle: nothing
 
 leaderTree.start()
 doAssert leaderTree.phase == phArmed and leaderTree.pathText == "LEADER  >  _"
 doAssert leaderTree.press(RecentKey) == acIgnore                 # nothing launched yet
 doAssert leaderTree.press('z') == acIgnore and leaderTree.stack.len == 1
-doAssert leaderTree.press('d') == acLevel and leaderTree.level.label == "Entwicklung"
+doAssert leaderTree.press('d') == acLevel and leaderTree.level.label == "Coding"
 doAssert leaderTree.pathText == "LEADER  >  d  >  _"
 doAssert leaderTree.back() == acLevel and leaderTree.stack.len == 1
 doAssert leaderTree.press('d') == acLevel

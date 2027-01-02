@@ -1,6 +1,9 @@
 import std/os, config
+import gettext_i18n
 
-let defaultConfig = parseConfig(DefaultJson)
+setLocale "en"
+let defaultConfig = parseConfig(defaultJson())
+doAssert defaultConfig.language == "auto" and defaultConfig.root.children[2].children[0].label == "Notepad"
 doAssert defaultConfig.hotkey == "Alt+Space" and defaultConfig.delayMs == 400 and defaultConfig.columns == 4 and defaultConfig.warnings.len == 0
 doAssert defaultConfig.root.children.len == 4 and defaultConfig.root.children[0].key == 'd' and defaultConfig.root.children[0].children.len == 4
 doAssert defaultConfig.root.children[3].exec == "explorer.exe"

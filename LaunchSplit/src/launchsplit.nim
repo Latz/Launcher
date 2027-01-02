@@ -2,11 +2,14 @@
 ## Rendering only happens on open and on a key press (no timer, 0 % CPU at rest).
 import std/[strutils, unicode]
 import winim/lean
-import bisect_core, config
-import ../../core/[app_shell, dpi_window, overlay_renderer, state_machine]
+import gettext_i18n
+import bisect_core, config, language
+import ../../core/[app_shell, dpi_window, launch_exec, overlay_renderer, state_machine]
+
+useDomain "launchsplit"
 
 const
-  # Geometrie in DIPs
+  # Geometry in DIPs
   W = 620.0
   Pad = 10.0
   Gap = 10.0
@@ -15,7 +18,7 @@ const
   MaxRow = 34.0
   MinRow = 18.0
   ColW = (W - 2 * Pad - Gap) / 2
-  # Farben
+  # Colours
   BgColor = 0x16181D
   BorderColor = 0x3B4252
   ColBg = 0x1E222A
@@ -27,6 +30,7 @@ const
 var
   cfg: Config
   bisectState: Bisect
+  iconSources: seq[string]           # file (or URI) the icon of each item comes from
   path: seq[Side]                    # chosen sides (for the highlight)
   filterMode = false
   query = ""
@@ -59,7 +63,7 @@ proc glyphs(keys: seq[uint32]): string =
 
 proc drawRow(itemIndex: int, left, top, width: float) =
   let item = cfg.items[itemIndex]
-  let icon = icons.bitmap(renderTarget, item.target)
+  let icon = icons.bitmap(renderTarget, iconSources[itemIndex])
   let iconSize = min(24.0, rowH - 8)
   let iconY = top + (rowH - iconSize) / 2
   if icon != nil: renderTarget.drawBitmap(icon, rect(left + 8, iconY, left + 8 + iconSize, iconY + iconSize), 1)
@@ -67,7 +71,7 @@ proc drawRow(itemIndex: int, left, top, width: float) =
     paint(Accent, 0.35); renderTarget.fillRect(rect(left + 8, iconY, left + 8 + iconSize, iconY + iconSize), brush)
     paint(TextColor); renderTarget.drawText(if item.label.len > 0: $item.label.runeAt(0) else: "?", letterTextFormat, rect(left + 8, iconY, left + 8 + iconSize, iconY + iconSize), brush)
   paint(TextColor)
-  renderTarget.drawText(item.label, rowTextFormat, rect(left + 16 + iconSize, top, left + width - 6, top + rowH), brush)
+  renderTarget.drawText(item.label, rowTextFormat, rect(left + 16 + iconSize, top, left + (if item.args.len > 0: width * 0.53 else: width - 6), top + rowH), brush)
   if item.args.len > 0:
     paint(DimColor)
     renderTarget.drawText(item.args, subTextFormat, rect(left + width * 0.55, top, left + width - 8, top + rowH), brush)
@@ -89,7 +93,7 @@ proc render() =
   let bodyHeight = heightDip - Pad - Foot - top
   if filterMode:
     paint(HeadBg); renderTarget.fillRect(rect(Pad, Pad, W - Pad, top), brush)
-    paint(TextColor); renderTarget.drawText("Filter: " & query & "▏", headTextFormat, rect(Pad + 10, Pad, W - Pad, top), brush)
+    paint(TextColor); renderTarget.drawText(tr("Filter: $1", [query]) & "▏", headTextFormat, rect(Pad + 10, Pad, W - Pad, top), brush)
     var labels: seq[string]
     for item in cfg.items: labels.add item.label
     paint(ColBg); renderTarget.fillRect(rect(Pad, top, W - Pad, top + bodyHeight), brush)
@@ -113,13 +117,13 @@ proc render() =
           paint(Accent, 0.45)
           renderTarget.drawLine(D2D1_POINT_2F(x: (columnX + 8).float32, y: splitY.float32), D2D1_POINT_2F(x: (columnX + ColW - 8).float32, y: splitY.float32), brush, 1)
   paint(DimColor)
-  renderTarget.drawText("Esc schließen", subTextFormat, rect(Pad + 4, heightDip - Foot, W / 2, heightDip - 2), brush)
+  renderTarget.drawText(tr"Esc close", subTextFormat, rect(Pad + 4, heightDip - Foot, W / 2, heightDip - 2), brush)
   if bisectState.depth > 0 or filterMode:
-    renderTarget.drawText((if filterMode: "⌫ löschen · ⏎ starten" else: "⌫ zurück · Schritt " & $bisectState.depth), subTextFormat,
+    renderTarget.drawText((if filterMode: tr"⌫ delete · ⏎ launch" else: tr("⌫ back · step $1", [$bisectState.depth])), subTextFormat,
                 rect(W / 2, heightDip - Foot, W - Pad - 4, heightDip - 2), brush)
   endFrame()
 
-# ---------------------------------------------------------------- Zustand
+# ---------------------------------------------------------------- State
 
 proc hide() =
   ShowWindow(hwnd, SW_HIDE)
@@ -148,11 +152,13 @@ proc launch(itemIndex: int) =
   startProgram(item.target, item.args, item.workdir)
 
 proc applyConfig() =
+  applyLanguage(loadConfig().cfg.language)          # before the real loading: its warnings are texts as well
   let (loaded, error) = loadConfig()
   reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
   discardTarget()
   icons.clear()
+  iconSources = @[]
   for item in cfg.items.mitems:
     if item.target.toLowerAscii.endsWith(".lnk"):
       let resolved = resolveShortcutOrPath(item.target)
@@ -160,6 +166,8 @@ proc applyConfig() =
         item.target = resolved.path
         if item.args.len == 0: item.args = resolved.args
         if item.workdir.len == 0: item.workdir = resolved.workdir
+    let fullPath = resolvePath(item.target)           # names such as msedge.exe only have a default icon
+    iconSources.add(if fullPath.len > 0: fullPath else: item.target)
   bisectState = initBisect(cfg.items.len)
   path.setLen 0
   discard applyHotkey(cfg.hotkey, configPath())
@@ -225,13 +233,14 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   0
 
 proc main() =
+  applyLanguage("auto")   # until the configuration is loaded; also decides the names in a new configuration file
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchSplit.SingleInstance"):
     warnAlreadyRunning("LaunchSplit")
     return
   initGraphics()
-  rowTextFormat = textFormat(14, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
-  subTextFormat = textFormat(11, 400, DWRITE_TEXT_ALIGNMENT_LEADING)
+  rowTextFormat = textFormat(14, 400, DWRITE_TEXT_ALIGNMENT_LEADING, ellipsis = true)
+  subTextFormat = textFormat(11, 400, DWRITE_TEXT_ALIGNMENT_LEADING, ellipsis = true)
   headTextFormat = textFormat(13, 600, DWRITE_TEXT_ALIGNMENT_LEADING)
   letterTextFormat = textFormat(13, 600, DWRITE_TEXT_ALIGNMENT_CENTER)
   hwnd = startShell("LaunchSplit", wndProc, perPixelAlpha = false)

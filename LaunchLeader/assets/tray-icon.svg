@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- LaunchLeader: tray, used for the small sizes in app.ico. Dark outline for light taskbars. -->
+  <g>
+    <rect x="14.5" y="12" width="3" height="10" fill="#7C879C"/>
+    <rect x="4" y="15" width="24" height="3" fill="#7C879C"/>
+    <rect x="4" y="15" width="3" height="8" fill="#7C879C"/>
+    <rect x="25" y="15" width="3" height="8" fill="#7C879C"/>
+  </g>
+  <g stroke="#181C24" stroke-width="1.5">
+    <rect x="10.5" y="1" width="11" height="11" rx="2.5" fill="#88C0D0"/>
+    <rect x="1" y="21" width="9" height="9" rx="2" fill="#D8DEE9"/>
+    <rect x="11.5" y="21" width="9" height="9" rx="2" fill="#D8DEE9"/>
+    <rect x="22" y="21" width="9" height="9" rx="2" fill="#D8DEE9"/>
+  </g>
+</svg>

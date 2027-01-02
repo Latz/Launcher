@@ -1,0 +1,56 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchribbon\n"
+
+#: config.nim:40
+msgid "Notepad"
+msgstr "Editor"
+
+#: config.nim:42
+msgid "Calculator"
+msgstr "Rechner"
+
+#: config.nim:43
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: config.nim:44
+msgid "Task Manager"
+msgstr "Task-Manager"
+
+#: config.nim:45
+msgid "Console"
+msgstr "Konsole"
+
+#: config.nim:55
+msgid "\"apps\": list expected"
+msgstr "\"apps\": Liste erwartet"
+
+#: config.nim:61
+msgid "apps, entry $1: object expected"
+msgstr "apps, Eintrag $1: Objekt erwartet"
+
+#: config.nim:64
+msgid "apps, entry $1: \"path\" is missing"
+msgstr "apps, Eintrag $1: \"path\" fehlt"
+
+#: config.nim:70
+msgid "apps, entry $1: \"shortcut\" must be 0 to 9 or A to Z"
+msgstr "apps, Eintrag $1: \"shortcut\" muss 0 bis 9 oder A bis Z sein"
+
+#: config.nim:71
+msgid "apps, entry $1: \"shortcut\" $2 is used twice"
+msgstr "apps, Eintrag $1: \"shortcut\" $2 ist doppelt"
+
+#: render.nim:131
+msgid "No programs: \"apps\" is empty"
+msgstr "Keine Programme: \"apps\" ist leer"
+
+#: render.nim:135
+msgid "Running"
+msgstr "Aktiv"

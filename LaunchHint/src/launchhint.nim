@@ -2,18 +2,19 @@
 ## The abbreviations are derived from the names, fixed ones are set in the configuration. 0 % CPU at rest.
 from std/strutils import toLowerAscii
 import winim/lean
-import config, hints, render
-import ../../core/[app_shell, dpi_window, overlay_renderer, state_machine]
+import config, hints, language, render
+import ../../core/[app_shell, dpi_window, launch_exec, overlay_renderer, state_machine]
 
 var
   cfg: Config
   hintList: seq[string]
+  iconSources: seq[string]           # file (or URI) the icon of each item comes from
   typed = ""
   shown = false
   hwnd: HWND
   monitor: MonitorMetrics
 
-proc redraw() = draw(hwnd, monitor.dpi, cfg, hintList, typed)
+proc redraw() = draw(hwnd, monitor.dpi, cfg, hintList, iconSources, typed)
 
 proc hide() =
   shown = false
@@ -50,33 +51,36 @@ proc onKey(virtualKey: uint32) =
     else: (typed = next; redraw())
   else: discard
 
-proc applyConfig(): bool =
-  ## false = hotkey not available.
+proc applyConfig() =
+  applyLanguage(loadConfig().cfg.language)          # before the real loading: its warnings are texts as well
   let (loaded, error) = loadConfig()
   reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
   var labels, fixed: seq[string]
-  for item in cfg.items: (labels.add item.label; fixed.add item.hint)
+  iconSources = @[]
+  for item in cfg.items:
+    labels.add item.label
+    fixed.add item.hint
+    let fullPath = resolvePath(item.exec)           # names such as msedge.exe only have a default icon
+    iconSources.add(if fullPath.len > 0: fullPath else: item.exec)
   hintList = assignHints(labels, fixed)
   discardTarget()
   icons.clear()
-  applyHotkey(cfg.hotkey, configPath())
-
-proc reload() = discard applyConfig()
+  discard applyHotkey(cfg.hotkey, configPath())
 
 proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRESULT {.stdcall.} =
   case msg
   of WM_HOTKEY:
     if shown: hide() else: open()
   of WM_KEYDOWN, WM_SYSKEYDOWN:                     # SYS: Alt from the hotkey is still held
-    if (lParam and (1 shl 30)) == 0: onKey(uint32 wParam)   # Tastenwiederholung ignorieren
+    if (lParam and (1 shl 30)) == 0: onKey(uint32 wParam)   # ignore key repeat
   of WM_ACTIVATE:
     if LOWORD(wParam) == WA_INACTIVE and shown: hide()
   of WM_PAINT:
     finishPaint(windowHandle)
     if shown: redraw()
   of WM_APP_TRAY:
-    if isTrayClick(lParam): showProgramMenu(configPath(), cfg.hotkey, reload, "settings")
+    if isTrayClick(lParam): showProgramMenu(configPath(), cfg.hotkey, applyConfig, "settings")
   of WM_DESTROY:
     closeGraphics()
     closeShell()
@@ -84,14 +88,14 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   0
 
 proc main() =
+  applyLanguage("auto")   # until the configuration is loaded; also decides the names in a new configuration file
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchHint.SingleInstance"):
     warnAlreadyRunning("LaunchHint")
     return
   initRenderer()
   hwnd = startShell("LaunchHint", wndProc)
-  if not applyConfig():                             # without the hotkey the program cannot be operated
-    DestroyWindow(hwnd)
+  applyConfig()
   trimWorkingSet()
   runMessageLoop()
 

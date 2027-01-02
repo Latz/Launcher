@@ -1,6 +1,9 @@
 import std/[os, strutils], config
+import gettext_i18n
 
-let defaults = parseConfig(DefaultJson)
+setLocale "en"
+let defaults = parseConfig(defaultJson())
+doAssert defaults.language == "auto" and defaults.apps[3].name == "Notepad"
 doAssert defaults.hotkey == "Alt+R" and defaults.theme == themeAuto and defaults.closeOnLaunch and defaults.warnings.len == 0
 doAssert defaults.maxVisibleItems == 10 and defaults.liftAmount == 25 and defaults.waveRadius == 120
 var shortcuts: string
@@ -40,7 +43,7 @@ doAssertRaises(ValueError): discard parseConfig("[]")
 let testDir = getTempDir() / "launchribbon-test"
 removeDir(testDir)
 putEnv("APPDATA", testDir)
-doAssert loadConfig().error == "" and readFile(configPath()) == DefaultJson
+doAssert loadConfig().error == "" and readFile(configPath()) == defaultJson()
 writeFile(configPath(), "{kaputt")
 let broken = loadConfig()
 doAssert broken.error.len > 0 and broken.cfg.apps == defaults.apps and readFile(configPath()) == "{kaputt"

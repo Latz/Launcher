@@ -1,4 +1,4 @@
-## Bisektions-Logik: aktiver Bereich [lo, hi), History-Stack, Filter. Kein Win32.
+## Bisection: active range [lo, hi), history stack, filter. No Win32.
 import std/strutils
 
 type

@@ -1,6 +1,9 @@
 ## State machine of the leader tree. Pure Nim (no Win32), tested in tests/tleader.nim.
 ## launchleader.nim drives timer and window based on the returned action.
+import gettext_i18n
 import config
+
+useDomain "launchleader"
 
 const
   RecentKey* = ' '
@@ -9,15 +12,15 @@ const
 type
   Phase* = enum phIdle, phArmed, phVisible      ## Armed = active, window still invisible
   Action* = enum
-    acIgnore      ## Taste ohne Belegung
-    acLevel       ## Ebene gewechselt: Timer neu starten bzw. neu zeichnen
+    acIgnore      ## key without an entry
+    acLevel       ## level changed: restart the timer or redraw
     acLaunch      ## start `launched`, back to Idle
     acCancel      ## back to Idle
   Leader* = object
     root*: Node
-    stack*: seq[Node]        ## Pfad ab root; stack[^1] = aktuelle Ebene
+    stack*: seq[Node]        ## path from root; stack[^1] = current level
     phase*: Phase
-    recent*: seq[Node]       ## zuletzt gestartet, neuestes zuerst
+    recent*: seq[Node]       ## recently launched, newest first
     launched*: Node
 
 proc initLeader*(root: Node): Leader = Leader(root: root)
@@ -40,7 +43,7 @@ proc remember(leader: var Leader, node: Node) =
 
 proc recentLevel(leader: Leader): Node =
   ## Virtual level: digits 1..9 for the most recently launched entries.
-  result = Node(key: RecentKey, label: "Zuletzt")
+  result = Node(key: RecentKey)
   for recentIndex, recentNode in leader.recent:
     result.children.add Node(key: char(ord('1') + recentIndex), label: recentNode.label, exec: recentNode.exec, args: recentNode.args, workdir: recentNode.workdir)
 
@@ -74,5 +77,5 @@ proc back*(leader: var Leader): Action =
 proc pathText*(leader: Leader): string =
   ## "LEADER > d > _"
   result = "LEADER"
-  for node in leader.stack[1 .. ^1]: result.add "  >  " & (if node.key == RecentKey: "Space" else: $node.key)
+  for node in leader.stack[1 .. ^1]: result.add "  >  " & (if node.key == RecentKey: tr"Space" else: $node.key)
   result.add "  >  _"

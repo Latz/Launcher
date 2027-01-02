@@ -7,7 +7,6 @@ import core_text, dpi_window, focus, hotkey, hotkey_dialog, hooks, icon_cache, l
 export acquireSingleInstance
 
 useDomain "core"
-setLocale "de"   # programs without a language setting stay German; the others call applyLanguage at the start
 
 const
   WM_APP_TRAY* = WM_APP + 1

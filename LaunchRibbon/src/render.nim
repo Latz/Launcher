@@ -1,8 +1,11 @@
 ## Direct2D drawing of the ribbon. Only runs while something moves or after an input.
 import std/unicode
 import winim/lean
+import gettext_i18n
 import config, ribbon
 import ../../core/overlay_renderer
+
+useDomain "launchribbon"
 
 type
   Palette = object
@@ -125,11 +128,11 @@ proc drawCard(view: View, palette: Palette, card: Card) =
 proc tooltipText(view: View): string =
   ## Window title of a running program, otherwise the path; the end of a path says more than its beginning.
   const MaxCharacters = 46
-  if view.focused < 0: return "Keine Programme: \"apps\" ist leer"
+  if view.focused < 0: return tr("No programs: \"apps\" is empty")
   if view.running[view.focused]:
     let windowTitle = view.windowTitles[view.focused]
     result = if windowTitle.runeLen > MaxCharacters: windowTitle.runeSubStr(0, MaxCharacters) & "…" else: windowTitle
-    return (if result.len > 0: result & "  •  " else: "") & "Aktiv"
+    return (if result.len > 0: result & "  •  " else: "") & tr"Running"
   result = view.apps[view.focused].path
   if result.runeLen > MaxCharacters: result = "…" & result.runeSubStr(-MaxCharacters)
 

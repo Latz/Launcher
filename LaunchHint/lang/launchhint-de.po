@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchhint\n"
+
+#: config.nim:32
+msgid "Notepad"
+msgstr "Editor"
+
+#: config.nim:34
+msgid "Calculator"
+msgstr "Rechner"
+
+#: config.nim:36
+msgid "Task Manager"
+msgstr "Task-Manager"
+
+#: config.nim:37
+msgid "Command Prompt"
+msgstr "Eingabeaufforderung"
+
+#: config.nim:38
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: config.nim:53
+msgid "entry $1: \"exec\" is missing"
+msgstr "Eintrag $1: \"exec\" fehlt"
+
+#: config.nim:56
+msgid "entry $1: hint \"$2\" must consist of two letters"
+msgstr "Eintrag $1: hint \"$2\" muss aus zwei Buchstaben bestehen"
+
+#: config.nim:60
+msgid "no valid entries in \"items\""
+msgstr "keine gültigen Einträge in \"items\""
+
+#: render.nim:58
+msgid "TWO KEYS TO LAUNCH  •  ESC TO CANCEL"
+msgstr "ZWEI TASTEN STARTEN  •  ESC BRICHT AB"
+
+#: render.nim:82
+msgid "[⌫] Back"
+msgstr "[⌫] Zurück"
+
+#: render.nim:82
+msgid "[Esc] Cancel"
+msgstr "[Esc] Abbrechen"

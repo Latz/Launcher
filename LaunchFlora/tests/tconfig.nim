@@ -1,6 +1,9 @@
 import std/os, config, flora
+import gettext_i18n
 
-let defaults = parseConfig(DefaultJson)
+setLocale "en"
+let defaults = parseConfig(defaultJson())
+doAssert defaults.language == "auto" and defaults.seedItems[3].name == "Notepad"
 doAssert defaults.hotkey == "Alt+G" and defaults.maxSprouts == 18 and defaults.halfLifeHours == 168 and defaults.debounceMs == 800
 doAssert defaults.passiveTracking and defaults.theme == themeAuto and defaults.warnings.len == 0
 doAssert "explorer.exe" in defaults.ignoreProcesses and defaults.seedItems.len == 11 and defaults.seedItems[0].customKey == "C" and

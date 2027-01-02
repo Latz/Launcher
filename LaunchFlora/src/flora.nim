@@ -4,7 +4,7 @@ import ../../core/[arrow_nav, usage]
 export arrow_nav, usage
 
 type
-  BranchLevel* = enum levelPrime = "Prime Branch", levelSide = "Side Sprout", levelDormant = "Dormant"
+  BranchLevel* = enum levelPrime, levelSide, levelDormant
   TreePoint* = tuple[x, y: float]
   Curve* = object                  ## cubic Bézier
     start*, control1*, control2*, finish*: TreePoint

@@ -1,0 +1,80 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchflora\n"
+
+#: config.nim:46
+msgid "Command Prompt"
+msgstr "Eingabeaufforderung"
+
+#: config.nim:49
+msgid "Notepad"
+msgstr "Editor"
+
+#: config.nim:51
+msgid "Character Map"
+msgstr "Zeichentabelle"
+
+#: config.nim:54
+msgid "Task Manager"
+msgstr "Task-Manager"
+
+#: config.nim:55
+msgid "Remote Desktop"
+msgstr "Remotedesktop"
+
+#: config.nim:56
+msgid "System Information"
+msgstr "Systeminformationen"
+
+#: render.nim:234
+msgid "$1 bloom"
+msgid_plural "$1 blooms"
+msgstr[0] "$1 Blüte"
+msgstr[1] "$1 Blüten"
+
+#: render.nim:327
+msgid "Prime branch"
+msgstr "Haupttrieb"
+
+#: render.nim:328
+msgid "Side sprout"
+msgstr "Seitentrieb"
+
+#: render.nim:329
+msgid "Dormant"
+msgstr "Ruhend"
+
+#: render.nim:340
+msgid "never used"
+msgstr "noch nie"
+
+#: render.nim:341
+msgid "$1 % vitality"
+msgstr "$1 % Vitalität"
+
+#: render.nim:342
+msgid "[$1] to open"
+msgstr "[$1] zum Öffnen"
+
+#: render.nim:373
+msgid "Growth and vitality tree"
+msgstr "Wachstums- und Vitalitätsbaum"
+
+#: render.nim:374
+msgid "$1 ACTIVE SPROUT"
+msgid_plural "$1 ACTIVE SPROUTS"
+msgstr[0] "$1 AKTIVER TRIEB"
+msgstr[1] "$1 AKTIVE TRIEBE"
+
+#: render.nim:393
+msgid "Leaf size and height = vitality  ·  [Shift] New instance  ·  [Del] Prune  ·  [Esc] Close"
+msgstr "Blattgröße und Höhe = Vitalität  ·  [Umschalt] Neue Instanz  ·  [Entf] Beschneiden  ·  [Esc] Schließen"
+
+#: render.nim:399
+msgid "Still bare: programs grow here as soon as you use them."
+msgstr "Noch kahl: Programme wachsen hier, sobald du sie benutzt."

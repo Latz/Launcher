@@ -1,0 +1,81 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchleader\n"
+
+#: config.nim:33
+msgid "Coding"
+msgstr "Entwicklung"
+
+#: config.nim:52
+msgid "Notepad"
+msgstr "Editor"
+
+#: config.nim:53
+msgid "Calculator"
+msgstr "Rechner"
+
+#: config.nim:54
+msgid "Task Manager"
+msgstr "Task-Manager"
+
+#: config.nim:55
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: config.nim:56
+msgid "Console"
+msgstr "Konsole"
+
+#: config.nim:70
+msgid "$1: the key must be a letter or a digit"
+msgstr "$1: Die Taste muss ein Buchstabe oder eine Ziffer sein"
+
+#: config.nim:72
+msgid "$1: key used twice"
+msgstr "$1: Taste doppelt"
+
+#: config.nim:74
+msgid "$1: object expected"
+msgstr "$1: Objekt erwartet"
+
+#: config.nim:80
+msgid "$1: empty group"
+msgstr "$1: leere Gruppe"
+
+#: config.nim:82
+msgid "$1: neither \"exec\" nor \"children\""
+msgstr "$1: weder \"exec\" noch \"children\""
+
+#: config.nim:94
+msgid "\"tree\" is missing"
+msgstr "\"tree\" fehlt"
+
+#: config.nim:96
+msgid "no valid entries in \"tree\""
+msgstr "keine gültigen Einträge in \"tree\""
+
+#: leader.nim:80
+#: render.nim:80
+msgid "Space"
+msgstr "Leertaste"
+
+#: render.nim:58
+msgid "DELAY: $1 ms  •  ESC TO CANCEL"
+msgstr "VERZÖGERUNG: $1 ms  •  ESC BRICHT AB"
+
+#: render.nim:80
+msgid "[⌫] Back ($1)"
+msgstr "[⌫] Zurück ($1)"
+
+#: render.nim:81
+msgid "[Esc] Cancel"
+msgstr "[Esc] Abbrechen"
+
+#: render.nim:82
+msgid "[Space] Recent programs"
+msgstr "[Leertaste] Zuletzt gestartet"
