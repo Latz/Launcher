@@ -1,6 +1,10 @@
 import std/os, config, numpad
+import gettext_i18n
 
-let defaults = parseConfig(DefaultJson)
+setLocale "en"
+let defaults = parseConfig(defaultJson())
+doAssert defaults.language == "auto" and defaults.slots[4].name == "Notepad" and defaults.slots[6].subtitle == "Tool"
+doAssert parseConfig("""{"language": "pt-BR"}""").language == "pt-BR"
 doAssert defaults.hotkey == "Alt+N" and defaults.theme == themeAuto and defaults.showSubtitles and defaults.closeOnLaunch
 doAssert defaults.warnings.len == 0
 for slot in defaults.slots: doAssert slot.path.len > 0 and slot.name.len > 0
@@ -22,7 +26,8 @@ doAssert partial.slots[5].path == "" and partial.slots[4].path == ""
 let odd = parseConfig("""{"theme": "pink", "slots": {"0": {"path": "a"}, "10": {"path": "a"}, "x": 1, "1": "text", "2": {"name": "ohne Pfad"},
   "3": {"path": "ok.exe"}}}""")
 doAssert odd.theme == themeAuto and odd.warnings.len == 6 and odd.slots[3].path == "ok.exe" and odd.slots[1] == Slot() and odd.slots[2] == Slot()
-doAssert parseConfig("""{"slots": []}""").warnings.len == 1
+doAssert parseConfig("""{"slots": []}""").warnings == @["\"slots\": object expected"]
+doAssert "slots \"2\": \"path\" is missing" in odd.warnings and "slots \"0\": only the keys 1 to 9 are possible" in odd.warnings
 
 doAssertRaises(CatchableError): discard parseConfig("{kaputt")
 doAssertRaises(ValueError): discard parseConfig("[]")
@@ -31,7 +36,7 @@ doAssertRaises(ValueError): discard parseConfig("[]")
 let testDir = getTempDir() / "launchgridmini-test"
 removeDir(testDir)
 putEnv("APPDATA", testDir)
-doAssert loadConfig().error == "" and readFile(configPath()) == DefaultJson
+doAssert loadConfig().error == "" and readFile(configPath()) == defaultJson()
 writeFile(configPath(), "{kaputt")
 let broken = loadConfig()
 doAssert broken.error.len > 0 and broken.cfg.slots == defaults.slots and readFile(configPath()) == "{kaputt"

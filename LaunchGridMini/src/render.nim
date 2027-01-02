@@ -1,6 +1,7 @@
 ## Direct2D drawing of the 3x3 grid. Only runs while the overlay animates or after an input.
 import std/unicode
 import winim/lean
+import gettext_i18n
 import numpad
 import ../../core/overlay_renderer
 
@@ -92,7 +93,7 @@ proc drawFooter(palette: Palette) =
   paint(palette.tile, 0.45); renderTarget.fillRoundedRect(rounded(footer, 8), brush)
   drawBadge(palette, 0, footer.right - 7, footer.top + 5, 1.0)
   paint(palette.dim)
-  renderTarget.drawText("Konfiguration öffnen", subtitleFormat, rect(footer.left, footer.top, footer.right, footer.bottom - 1), brush)
+  renderTarget.drawText(tr("core", "Open configuration"), subtitleFormat, rect(footer.left, footer.top, footer.right, footer.bottom - 1), brush)
 
 proc draw*(hwnd: HWND, dpi: int32, view: View) =
   ## `dpi` includes the shrinking on small screens, so everything here stays in unscaled DIPs.

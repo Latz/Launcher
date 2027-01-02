@@ -12,7 +12,7 @@ Native Windows-Launcher (Nim + winim, Direct2D) mit gemeinsamem Kern.
 
 ## Programme
 
-Sieben native Windows-Programmstarter, jeder mit einem eigenen Bedienkonzept. Ein Hotkey öffnet sie, sie laufen
+Acht native Windows-Programmstarter, jeder mit einem eigenen Bedienkonzept. Ein Hotkey öffnet sie, sie laufen
 sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 
 | Programm | Bedienung |
@@ -24,15 +24,17 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 | LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
 | LaunchStack | Kartenstapel der zuletzt genutzten Programme: eine Ziffer holt das Programm nach vorn oder startet es. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchStack/MANUAL.md) |
 | LaunchPulse | Blasen um ein Zentrum: je öfter und je kürzlicher genutzt, desto größer und weiter innen; ein Buchstabe öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchPulse/MANUAL.md) |
+| LaunchGridMini | Neun Kacheln, angeordnet wie der Ziffernblock: eine Ziffer öffnet das Programm. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchGridMini/MANUAL.md) |
 
-LaunchStack öffnet sich mit `Win + Alt + S`, LaunchPulse mit `Alt + P`, alle anderen standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
+LaunchStack öffnet sich mit `Win + Alt + S`, LaunchPulse mit `Alt + P`, LaunchGridMini mit `Alt + N`, alle anderen standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
 eigenen Hotkey ein: in LaunchOne und LaunchGrid in den Einstellungen, bei allen anderen per Rechtsklick auf das
 Tray-Symbol über „Hotkey ändern …“.
 
-LaunchDaisy, LaunchWheel, LaunchStack und LaunchPulse richten sich nach der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, sind sie
+LaunchDaisy, LaunchWheel, LaunchStack, LaunchPulse und LaunchGridMini richten sich nach der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, sind sie
 englisch. Fest einstellen lässt sich die Sprache mit ihrem Kürzel, z. B. `"language": "en"` oder `"de"`, in der
 Konfigurationsdatei (`%APPDATA%\LaunchDaisy\config.json`, `%APPDATA%\SideWheel\config.json`,
-`%APPDATA%\LaunchStack\launchstack.json` bzw. `%APPDATA%\LaunchPulse\launchpulse.json`), danach im Tray-Menü „Konfiguration neu laden“ wählen. Die Namen der Programme stehen in derselben Datei und werden nicht übersetzt.
+`%APPDATA%\LaunchStack\launchstack.json`, `%APPDATA%\LaunchPulse\launchpulse.json` bzw.
+`%APPDATA%\LaunchGridMini\launchgridmini.json`), danach im Tray-Menü „Konfiguration neu laden“ wählen. Die Namen der Programme stehen in derselben Datei und werden nicht übersetzt.
 
 ## LaunchStack
 
@@ -109,10 +111,10 @@ Tray-Menü öffnet die Einstellungen und lädt sie neu, den Hotkey ändert man d
 
 ## LaunchGridMini
 
-Noch ohne Download, bitte selbst bauen (siehe unten). `Alt + N` zeigt neun fest belegte Kacheln, angeordnet wie der
+`Alt + N` zeigt neun fest belegte Kacheln, angeordnet wie der
 Ziffernblock: Jede Kachel liegt dort, wo ihre Taste liegt. Läuft das gewählte Programm schon, kommt sein Fenster nach
-vorn, sonst wird es gestartet. Ein Punkt markiert laufende Programme. Mehr dazu in der
-[README von LaunchGridMini](LaunchGridMini/README.md) (Englisch).
+vorn, sonst wird es gestartet. Ein Punkt markiert laufende Programme. Mehr dazu im
+[Handbuch](LaunchGridMini/MANUAL.md) und in der [README von LaunchGridMini](LaunchGridMini/README.md) (beide Englisch).
 
 ```
 7  8  9
@@ -136,6 +138,7 @@ Tray-Menü neu, den Hotkey ändert man dort über „Hotkey ändern …“.
 |---|---|---|
 | `hotkey` | `"Alt+N"` | Tastenkombination zum Öffnen und Schließen |
 | `theme` | `"auto"` | `"auto"` (wie Windows), `"light"` oder `"dark"` |
+| `language` | `"auto"` | `"auto"` (wie Windows), `"en"`, `"de"` oder das Kürzel einer ergänzten Sprache |
 | `showSubtitles` | `true` | Zweite Zeile der Kacheln anzeigen |
 | `closeOnLaunch` | `true` | `false`: Das Raster bleibt nach dem Öffnen eines Programms stehen |
 | `slots` | neun Windows-Programme | Belegung der Tasten `"1"` bis `"9"`: `path`, optional `name`, `subtitle`, `args`, `workdir` und `icon`; fehlende Tasten bleiben leer |
@@ -240,6 +243,7 @@ Die Links zeigen immer auf die neueste Version.
 | LaunchGate | [launchgate-setup.exe](https://github.com/Latz/Launcher/releases/download/launchgate/launchgate-setup.exe) | [launchgate.exe](https://github.com/Latz/Launcher/releases/download/launchgate/launchgate.exe) |
 | LaunchStack | [launchstack-setup.exe](https://github.com/Latz/Launcher/releases/download/launchstack/launchstack-setup.exe) | [launchstack.exe](https://github.com/Latz/Launcher/releases/download/launchstack/launchstack.exe) |
 | LaunchPulse | [launchpulse-setup.exe](https://github.com/Latz/Launcher/releases/download/launchpulse/launchpulse-setup.exe) | [launchpulse.exe](https://github.com/Latz/Launcher/releases/download/launchpulse/launchpulse.exe) |
+| LaunchGridMini | [launchgridmini-setup.exe](https://github.com/Latz/Launcher/releases/download/launchgridmini/launchgridmini-setup.exe) | [launchgridmini.exe](https://github.com/Latz/Launcher/releases/download/launchgridmini/launchgridmini.exe) |
 
 Die Dateien sind nicht signiert, SmartScreen kann beim ersten Start warnen.
 
@@ -264,7 +268,7 @@ Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dat
 
 ### Übersetzungen
 
-Die Texte in `core/`, LaunchDaisy, LaunchWheel, LaunchStack und LaunchPulse stehen auf Englisch im Quellcode. Nach Änderungen die Kataloge auffrischen und alle
+Die Texte in `core/`, LaunchDaisy, LaunchWheel, LaunchStack, LaunchPulse und LaunchGridMini stehen auf Englisch im Quellcode. Nach Änderungen die Kataloge auffrischen und alle
 drei Dateien in `lang` committen, denn die `.mo` wird in die Exe eingebettet (LaunchDaisy als Beispiel, für den Kern
 `core`, `core/lang/core…` und `--domain=core`):
 
@@ -274,7 +278,7 @@ i18n_tool merge LaunchDaisy/lang/launchdaisy-de.po LaunchDaisy/lang/launchdaisy.
 i18n_tool compile LaunchDaisy/lang/launchdaisy-de.po
 ```
 
-Neue Sprache für LaunchDaisy (LaunchWheel, LaunchStack und LaunchPulse entsprechend), hier Französisch: beide `.pot`-Dateien als `LaunchDaisy/lang/launchdaisy-fr.po` und
+Neue Sprache für LaunchDaisy (LaunchWheel, LaunchStack, LaunchPulse und LaunchGridMini entsprechend), hier Französisch: beide `.pot`-Dateien als `LaunchDaisy/lang/launchdaisy-fr.po` und
 `core/lang/core-fr.po` kopieren, im Kopf `Language` und `Plural-Forms` für die Sprache eintragen (Französisch:
 `nplurals=2; plural=n > 1;`), übersetzen, mit `i18n_tool compile` in `.mo`-Dateien umwandeln und neu bauen. Der Quellcode bleibt
 unverändert. Ohne neuen Build geht es auch: beide `.mo`-Dateien in einen Ordner `lang` neben der Exe legen.

@@ -2,7 +2,7 @@
 ## program on that key. At rest only RegisterHotKey and GetMessage (0 % CPU).
 from std/strutils import cmpIgnoreCase
 import winim/lean
-import config, numpad, render
+import config, language, numpad, render
 import ../../core/[app_shell, dpi_window, focus, launch_exec, overlay_renderer, state_machine, theme, windows_apps]
 
 const
@@ -126,6 +126,7 @@ proc onClick(position: LPARAM, forceNew: bool) =
 # --- Program -----------------------------------------------------------------------
 
 proc applyConfig() =
+  applyLanguage(loadConfig().cfg.language)          # before the real loading: its warnings are texts as well
   let (loaded, error) = loadConfig()
   reportConfigProblems(configPath(), error, loaded.warnings)
   cfg = loaded
@@ -167,6 +168,7 @@ proc wndProc(windowHandle: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): LRE
   0
 
 proc main() =
+  applyLanguage("auto")   # until the configuration is loaded; also decides the names in a new configuration file
   enablePerMonitorDpiV2()
   if not acquireSingleInstance("LaunchGridMini.SingleInstance"):
     warnAlreadyRunning("LaunchGridMini")

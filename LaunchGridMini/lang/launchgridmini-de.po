@@ -1,0 +1,60 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: launchgridmini\n"
+
+#: config.nim:31
+msgid "Files"
+msgstr "Dateien"
+
+#: config.nim:32
+msgid "Console"
+msgstr "Konsole"
+
+#: config.nim:33
+msgid "Notepad"
+msgstr "Editor"
+
+#: config.nim:34
+msgid "Folder"
+msgstr "Ordner"
+
+#: config.nim:35
+msgid "Calculator"
+msgstr "Rechner"
+
+#: config.nim:35
+msgid "Tool"
+msgstr "Werkzeug"
+
+#: config.nim:36
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: config.nim:37
+msgid "Task Manager"
+msgstr "Task-Manager"
+
+#: config.nim:38
+msgid "Command Prompt"
+msgstr "Eingabeaufforderung"
+
+#: config.nim:47
+msgid "\"slots\": object expected"
+msgstr "\"slots\": Objekt erwartet"
+
+#: config.nim:51
+msgid "slots \"$1\": only the keys 1 to 9 are possible"
+msgstr "slots \"$1\": nur die Tasten 1 bis 9 sind möglich"
+
+#: config.nim:54
+msgid "slots \"$1\": object expected"
+msgstr "slots \"$1\": Objekt erwartet"
+
+#: config.nim:58
+msgid "slots \"$1\": \"path\" is missing"
+msgstr "slots \"$1\": \"path\" fehlt"

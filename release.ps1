@@ -2,7 +2,7 @@
 # Ein Tag je Programm ohne Version, damit der Download-Link immer gleich bleibt.
 param(
   [Parameter(Mandatory)]
-  [ValidateSet('LaunchOne', 'LaunchGrid', 'LaunchDaisy', 'LaunchWheel', 'LaunchGate', 'LaunchStack', 'LaunchPulse')]
+  [ValidateSet('LaunchOne', 'LaunchGrid', 'LaunchDaisy', 'LaunchWheel', 'LaunchGate', 'LaunchStack', 'LaunchPulse', 'LaunchGridMini')]
   [string]$Program,
   [switch]$BuildOnly   # testen und bauen (Exe und Installer nach build\release), ohne Git-Pruefung und ohne Veroeffentlichung
 )
@@ -18,7 +18,7 @@ $setup = Join-Path $outDir "$name-setup.exe"
 # Autostart: LaunchGrid steuert ihn selbst ueber seine Config, dort kein Haekchen im Installer.
 $mutex = @{ LaunchOne = 'Local\LaunchOne.KineticLauncher'; LaunchGrid = 'LaunchGridSingleton'; LaunchDaisy = 'LaunchDaisy.SingleInstance'
             LaunchWheel = 'LaunchWheel.SingleInstance'; LaunchGate = 'LaunchGate.Single'; LaunchStack = 'LaunchStack.SingleInstance'
-            LaunchPulse = 'LaunchPulse.SingleInstance' }[$Program]
+            LaunchPulse = 'LaunchPulse.SingleInstance'; LaunchGridMini = 'LaunchGridMini.SingleInstance' }[$Program]
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw 'Inno Setup 6 fehlt: winget install JRSoftware.InnoSetup' }
 
