@@ -1,4 +1,4 @@
-version       = "0.1.2"
+version       = "0.2.0"
 author        = "LaunchDaisy"
 description   = "Mausrad-Revolver-Launcher (Win32 + Direct2D)"
 license       = "MIT"
