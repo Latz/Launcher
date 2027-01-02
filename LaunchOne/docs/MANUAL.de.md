@@ -163,7 +163,7 @@ Du öffnest es mit einem Doppelklick auf das Tray-Icon oder über Rechtsklick �
 - **Am Mauszeiger öffnen:** Die Kachel erscheint unter dem Mauszeiger statt in der Bildschirmmitte.
 - **Ausklingdauer nach dem Start:** Wie lange die Start-Animation noch zu sehen ist, von 60 bis 1000 ms (in der
   Datei bis 2000).
-- **Sprache:** Auto, English oder Deutsch, siehe [Aussehen und Sprache](#7-aussehen-und-sprache).
+- **Sprache:** Anklicken und aus den vorhandenen Sprachen wählen, siehe [Aussehen und Sprache](#7-aussehen-und-sprache).
 
 <p align="center"><img src="images/de/settings-general-light.png" width="600" alt="Tab Allgemein im Einstellungsfenster, heller Modus"></p>
 
@@ -197,9 +197,11 @@ fehlgeschlagen“ oder „config.json fehlerhaft“.
   Personalisierung → Farben) und wechselt sofort mit, wenn du ihn änderst. Über „Heller Modus“ im
   Tray-Menü legst du die Darstellung fest. Danach folgt LaunchOne Windows nicht mehr. Zurück zum
   Automatikbetrieb geht es mit `"theme": "system"` in der Konfigurationsdatei.
-- **Sprache:** Bei „Auto“ Deutsch, wenn die Windows-Anzeigesprache Deutsch ist, sonst Englisch. Im
-  Einstellungsfenster (Tab „Allgemein“) legst du Englisch oder Deutsch fest; das gilt nach dem Speichern.
+- **Sprache:** Bei „Auto“ die Windows-Anzeigesprache; gibt es dafür keine Übersetzung, Englisch. Im
+  Einstellungsfenster (Tab „Allgemein“) legst du eine Sprache fest, mitgeliefert sind Englisch und Deutsch; das gilt nach dem Speichern.
   Die Bezeichnungen deiner Tasten bleiben, wie sie sind.
+
+Weitere Sprachen lassen sich ergänzen, ohne das Programm zu ändern: eine Übersetzungsdatei wie `launchone-fr.mo` in einen Ordner `lang` neben `launchone.exe` legen und neu starten. Die Sprache erscheint dann in den Einstellungen. Wie die Datei entsteht, steht in der [README](../README.md#translations) (Englisch).
 
 <p align="center">
   <img src="images/de/tile-cube-dark.png" width="200" alt="Dunkler Modus">
@@ -230,7 +232,7 @@ Ablageort: `config.json` neben der Exe (portabel), sonst `%APPDATA%\KineticLaunc
 |---|---|---|
 | `hotkey` | Modifier (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) + Taste (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`), mit `+` verbunden, z. B. `Ctrl+Alt+Space` | `Alt+Space` |
 | `theme` | `system`, `dark` oder `light` | `system` |
-| `language` | `auto` (Windows-Anzeigesprache), `en` oder `de` | `auto` |
+| `language` | `auto` (Windows-Anzeigesprache), `en`, `de` oder das Kürzel einer ergänzten Sprache | `auto` |
 | `case_sensitive` | `t` und `T` getrennt belegbar | `false` |
 | `open_at_cursor` | Kachel am Mauszeiger statt in der Mitte | `false` |
 | `outro_duration_ms` | Dauer der Start-Animation in ms (60–2000) | `180` |

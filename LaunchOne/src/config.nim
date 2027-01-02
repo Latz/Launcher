@@ -1,6 +1,7 @@
 ## config.json: Laden, Defaults, Hotkey-Parser und Tastensuche. Ohne Win32 → testbar.
 import std/[json, os, strutils, unicode]
 import gettext_i18n
+import language
 import ../../core/config_util
 import ../../core/hotkey as hkcore
 
@@ -24,11 +25,10 @@ type
     theme*: ThemeMode     # nur über withTheme geschrieben, renderConfig lässt den Wert in Ruhe
     caseSensitive*, openAtCursor*: bool
     outroMs*: int
-    language*: string     # one of Languages
+    language*: string     # one of languages(); auto = display language of Windows
     bindings*: seq[Binding]
 
 const
-  Languages* = ["auto", "en", "de"]   # auto = display language of Windows
   ModAlt* = 1'u32
   ModCtrl* = 2'u32
   ModShift* = 4'u32
@@ -92,9 +92,9 @@ proc parseConfig*(text: string): Config =
   let th = j{"theme"}.getStr("system")
   try: result.theme = parseEnum[ThemeMode](th)
   except ValueError: raise newException(ValueError, tr("Unknown theme (system, dark or light): $1", [th]))
-  result.language = j{"language"}.getStr("auto")
-  if result.language notin Languages:
-    raise newException(ValueError, tr("Unknown language (auto, en or de): $1", [result.language]))
+  result.language = sanitizeLocale(j{"language"}.getStr("auto"))   # "pt-BR" is stored as "pt_BR", like the catalogs
+  if result.language notin languages():
+    raise newException(ValueError, tr("Unknown language: $1 (available: $2)", [result.language, languages().join(", ")]))
   result.caseSensitive = j{"case_sensitive"}.getBool(false)
   result.openAtCursor = j{"open_at_cursor"}.getBool(false)
   result.outroMs = clamp(j{"outro_duration_ms"}.getInt(180), 60, 2000)

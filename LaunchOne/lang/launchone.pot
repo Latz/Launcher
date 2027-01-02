@@ -39,7 +39,7 @@ msgid "Unknown theme (system, dark or light): $1"
 msgstr ""
 
 #: config.nim:97
-msgid "Unknown language (auto, en or de): $1"
+msgid "Unknown language: $1 (available: $2)"
 msgstr ""
 
 #: config.nim:102
@@ -172,8 +172,8 @@ msgid "Discard"
 msgstr ""
 
 #: settings.nim:182
-#: settings.nim:350
-#: settings.nim:484
+#: settings.nim:348
+#: settings.nim:482
 msgid "Cancel"
 msgstr ""
 
@@ -257,47 +257,47 @@ msgstr ""
 msgid "Language"
 msgstr ""
 
-#: settings.nim:334
+#: settings.nim:332
 msgid "LaunchOne  ·  Settings"
 msgstr ""
 
-#: settings.nim:340
+#: settings.nim:338
 msgid "Keys"
 msgstr ""
 
-#: settings.nim:340
+#: settings.nim:338
 msgid "General"
 msgstr ""
 
-#: settings.nim:351
+#: settings.nim:349
 msgid "Save"
 msgstr ""
 
-#: settings.nim:415
+#: settings.nim:413
 msgid "Programs and shortcuts"
 msgstr ""
 
-#: settings.nim:415
+#: settings.nim:413
 msgid "All files"
 msgstr ""
 
-#: settings.nim:449
+#: settings.nim:447
 msgid "This key cannot be used as a hotkey (allowed: A–Z, 0–9, F1–F24, Space, Tab, Enter)."
 msgstr ""
 
-#: settings.nim:457
+#: settings.nim:455
 msgid "Please also hold Ctrl, Alt, Shift or Win."
 msgstr ""
 
-#: settings.nim:483
+#: settings.nim:481
 msgid "Delete key \"$1\" ($2)?"
 msgstr ""
 
-#: settings.nim:484
+#: settings.nim:482
 msgid "Delete"
 msgstr ""
 
-#: settings.nim:688
+#: settings.nim:691
 msgid "LaunchOne – Settings"
 msgstr ""
 

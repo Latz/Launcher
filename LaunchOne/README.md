@@ -20,7 +20,8 @@ There is no search box, no result list and nothing to type.
 - 🎨 **Light and dark:** follows the Windows app mode, switchable in the tray menu.
 - ✨ **27 animations:** a different random one each time the tile opens.
 - 🖥️ **Per-monitor DPI:** sharp on every screen, opens on the monitor with the mouse pointer.
-- 🌍 **English and German:** follows the display language of Windows, can be changed in the settings.
+- 🌍 **English and German,** [further languages](#translations) can be added: follows the display language of Windows,
+  can be changed in the settings.
 - 💼 **Portable:** If there is a `config.json` next to the exe, LaunchOne uses it.
 
 ## Installation
@@ -78,7 +79,7 @@ Requirements: [Nim](https://nim-lang.org) ≥ 2.0 with MinGW, [winim](https://gi
 ```sh
 nimble install winim https://github.com/Latz/nim_gettext_i18n
 nimble build        # launchone.exe (release, optimized for size)
-nimble test         # 82 tests, Windows only (real Win32/Direct2D calls)
+nimble test         # 83 tests, Windows only (real Win32/Direct2D calls)
 nimble icon         # regenerate the app icon (needs Python + Pillow)
 ```
 
@@ -95,6 +96,10 @@ i18n_tool makepot src lang/launchone.pot --domain=launchone
 i18n_tool merge lang/launchone-de.po lang/launchone.pot      # then translate the new texts in the .po file
 i18n_tool compile lang/launchone-de.po
 ```
+
+To add a language, copy `lang/launchone.pot` to `lang/launchone-fr.po` (here: French), set `Language` and `Plural-Forms` in its
+header (French: `nplurals=2; plural=n > 1;`), translate it and compile it as above. The next build embeds every `.mo` file
+in `lang`, the source stays unchanged. Without a build, the `.mo` file also works in a folder `lang` next to the exe.
 
 ## How it works
 

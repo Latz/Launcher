@@ -1,0 +1,104 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"X-Domain: core\n"
+
+#: app_shell.nim:35
+msgid "$1 is already running (tray icon)."
+msgstr ""
+
+#: app_shell.nim:58
+msgid "The configuration could not be opened: $1"
+msgstr ""
+
+#: app_shell.nim:68
+msgid "Invalid hotkey \"$1\" in $2"
+msgstr ""
+
+#: app_shell.nim:72
+msgid ""
+"The hotkey $1 is already in use (for example by PowerToys Run).\n"
+"Enter another hotkey in $2. It takes effect after \"Reload configuration\" in the tray menu or after a restart."
+msgstr ""
+
+#: app_shell.nim:77
+msgid "Change hotkey …"
+msgstr ""
+
+#: app_shell.nim:77
+msgid "Reload configuration"
+msgstr ""
+
+#: app_shell.nim:78
+msgid "Open configuration"
+msgstr ""
+
+#: app_shell.nim:78
+msgid "Quit"
+msgstr ""
+
+#: app_shell.nim:100
+msgid "Launch failed: $1"
+msgstr ""
+
+#: app_shell.nim:117
+msgid "Launch failed (error $1): $2"
+msgstr ""
+
+#: config_util.nim:48
+msgid "Object expected"
+msgstr ""
+
+#: config_util.nim:111
+msgid "Could not create $1: $2"
+msgstr ""
+
+#: config_util.nim:112
+msgid ""
+"$1: $2\n"
+"The default settings are used."
+msgstr ""
+
+#: config_util.nim:117
+msgid "theme \"$1\" is unknown (auto, light, dark)"
+msgstr ""
+
+#: hotkey_dialog.nim:51
+msgid "Please press it together with Ctrl, Alt, Shift or Win."
+msgstr ""
+
+#: hotkey_dialog.nim:52
+msgid ""
+"This key cannot be used. Possible are A–Z, 0–9, F1–F24,\n"
+"Space, Tab and Enter."
+msgstr ""
+
+#: hotkey_dialog.nim:54
+msgid "Shift alone is not enough, you could no longer type this key."
+msgstr ""
+
+#: hotkey_dialog.nim:59
+msgid ""
+"Already used by Windows or another program.\n"
+"Press it again to use it anyway, or press another one."
+msgstr ""
+
+#: hotkey_dialog.nim:112
+msgid ""
+"Press the new key combination.\n"
+"Esc cancels."
+msgstr ""
+
+#: hotkey_dialog.nim:133
+msgid "$1 – Change hotkey"
+msgstr ""
+
+#: hotkey_dialog.nim:137
+msgid ""
+"The hotkey could not be saved.\n"
+"$1:\n"
+"$2"
+msgstr ""

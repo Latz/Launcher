@@ -76,7 +76,8 @@ by its hash; without a category the path decides. To give a program a category l
 
 ## Building and testing
 
-Requirements: Nim ≥ 2.0, winim ≥ 3.9 (`nimble install winim`) and `windres` (part of MinGW).
+Requirements: Nim ≥ 2.0, winim ≥ 3.9, [gettext_i18n](https://github.com/Latz/nim_gettext_i18n) ≥ 0.6.0
+(`nimble install winim https://github.com/Latz/nim_gettext_i18n`) and `windres` (part of MinGW).
 
 ```
 nim c -o:launchflora.exe src/launchflora.nim      # options are set in config.nims

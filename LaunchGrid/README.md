@@ -12,7 +12,7 @@ A native application launcher for Windows: press the hotkey, pick a tile with **
 - Light and dark mode following the Windows setting
 - Portable, runs invisibly in the background (notification area icon)
 
-The user interface is available in English and German. By default it follows the display language of Windows.
+The user interface is available in English and German, [further languages](#translations) can be added. By default it follows the display language of Windows.
 
 ## Download
 
@@ -55,6 +55,10 @@ i18n_tool makepot src lang/launchgrid.pot --domain=launchgrid
 i18n_tool merge lang/launchgrid-de.po lang/launchgrid.pot      # then translate the new texts in the .po file
 i18n_tool compile lang/launchgrid-de.po
 ```
+
+To add a language, copy `lang/launchgrid.pot` to `lang/launchgrid-fr.po` (here: French), set `Language` and `Plural-Forms` in its
+header (French: `nplurals=2; plural=n > 1;`), translate it and compile it as above. The next build embeds every `.mo` file
+in `lang`, the source stays unchanged. Without a build, the `.mo` file also works in a folder `lang` next to the exe.
 
 ## License
 

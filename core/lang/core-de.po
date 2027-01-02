@@ -1,0 +1,105 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=n != 1;\n"
+"X-Domain: core\n"
+
+#: app_shell.nim:35
+msgid "$1 is already running (tray icon)."
+msgstr "$1 läuft bereits (Tray-Icon)."
+
+#: app_shell.nim:58
+msgid "The configuration could not be opened: $1"
+msgstr "Konfiguration konnte nicht geöffnet werden: $1"
+
+#: app_shell.nim:68
+msgid "Invalid hotkey \"$1\" in $2"
+msgstr "Ungültiger Hotkey \"$1\" in $2"
+
+#: app_shell.nim:72
+msgid ""
+"The hotkey $1 is already in use (for example by PowerToys Run).\n"
+"Enter another hotkey in $2. It takes effect after \"Reload configuration\" in the tray menu or after a restart."
+msgstr "Hotkey $1 ist bereits belegt (z. B. durch PowerToys Run).\nAnderen Hotkey in $2 eintragen. Er gilt nach \"Konfiguration neu laden\" im Tray-Menü oder nach einem Neustart."
+
+#: app_shell.nim:77
+msgid "Change hotkey …"
+msgstr "Hotkey ändern …"
+
+#: app_shell.nim:77
+msgid "Reload configuration"
+msgstr "Konfiguration neu laden"
+
+#: app_shell.nim:78
+msgid "Open configuration"
+msgstr "Konfiguration öffnen"
+
+#: app_shell.nim:78
+msgid "Quit"
+msgstr "Beenden"
+
+#: app_shell.nim:100
+msgid "Launch failed: $1"
+msgstr "Start fehlgeschlagen: $1"
+
+#: app_shell.nim:117
+msgid "Launch failed (error $1): $2"
+msgstr "Start fehlgeschlagen (Fehler $1): $2"
+
+#: config_util.nim:48
+msgid "Object expected"
+msgstr "Objekt erwartet"
+
+#: config_util.nim:111
+msgid "Could not create $1: $2"
+msgstr "Konnte $1 nicht anlegen: $2"
+
+#: config_util.nim:112
+msgid ""
+"$1: $2\n"
+"The default settings are used."
+msgstr "$1: $2\nStandardwerte werden verwendet."
+
+#: config_util.nim:117
+msgid "theme \"$1\" is unknown (auto, light, dark)"
+msgstr "theme \"$1\" ist unbekannt (auto, light, dark)"
+
+#: hotkey_dialog.nim:51
+msgid "Please press it together with Ctrl, Alt, Shift or Win."
+msgstr "Bitte zusammen mit Strg, Alt, Umschalt oder Win drücken."
+
+#: hotkey_dialog.nim:52
+msgid ""
+"This key cannot be used. Possible are A–Z, 0–9, F1–F24,\n"
+"Space, Tab and Enter."
+msgstr "Diese Taste geht nicht. Möglich sind A–Z, 0–9, F1–F24,\nLeertaste, Tab und Enter."
+
+#: hotkey_dialog.nim:54
+msgid "Shift alone is not enough, you could no longer type this key."
+msgstr "Umschalt allein reicht nicht, die Taste würde beim Tippen fehlen."
+
+#: hotkey_dialog.nim:59
+msgid ""
+"Already used by Windows or another program.\n"
+"Press it again to use it anyway, or press another one."
+msgstr "Schon von Windows oder einem anderen Programm belegt.\nZum Übernehmen noch einmal drücken, sonst eine andere."
+
+#: hotkey_dialog.nim:112
+msgid ""
+"Press the new key combination.\n"
+"Esc cancels."
+msgstr "Neue Tastenkombination drücken.\nEsc bricht ab."
+
+#: hotkey_dialog.nim:133
+msgid "$1 – Change hotkey"
+msgstr "$1 – Hotkey ändern"
+
+#: hotkey_dialog.nim:137
+msgid ""
+"The hotkey could not be saved.\n"
+"$1:\n"
+"$2"
+msgstr "Hotkey konnte nicht gespeichert werden.\n$1:\n$2"

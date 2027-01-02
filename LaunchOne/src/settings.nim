@@ -3,9 +3,10 @@
 ## Aufbau "immediate mode": paint() zeichnet und merkt sich Klickzonen, die Maus-Events nutzen.
 import std/[math, os, strutils], winim/lean, winim/inc/commdlg
 import ../../core/dpi_window
+from ../../core/tray import showMenu
 from ../../core/state_machine import trimWorkingSet
 import gettext_i18n
-import d2d, anim, config, textedit, theme, msgbox
+import d2d, anim, config, textedit, theme, msgbox, language
 
 useDomain "launchone"
 
@@ -16,7 +17,6 @@ const
   RowH = 44.0
   EX = 332.0                # linker Rand des Editors
   ER = W - 36               # rechter Rand des Editors
-  LanguageNames = ["Auto", "English", "Deutsch"]   # every language by its own name, order as in config.Languages
   CaretTimer = 1
   WM_DPICHANGED = 0x02E0
   WCA_ACCENT_POLICY = 19'i32
@@ -318,9 +318,7 @@ proc drawGeneral() =
   zone(rect(40, 316, 384, 348), zSlider)
 
   label(tr"Language", rect(52, 364, W - 52, 384), ui.smallFmt, rgb(Sub, 0.7))
-  for i, languageName in LanguageNames:
-    let left = 52 + i.float * 108
-    button(rect(left, 388, left + 104, 424), languageName, zLanguage, i, primary = ui.language == Languages[i])
+  button(rect(52, 388, 372, 424), languageName(ui.language) & "  ▾", zLanguage)
 
 proc paint() =
   let rt = ui.rt
@@ -496,7 +494,12 @@ proc onMouseDown(p: D2D1_POINT_2F) =
   of zCase: ui.caseSens = not ui.caseSens
   of zCursor: ui.atCursor = not ui.atCursor
   of zFocus: ui.binds[ui.sel].focus = not ui.binds[ui.sel].focus
-  of zLanguage: ui.language = Languages[z.idx]   # takes effect on saving
+  of zLanguage:
+    let choices = languages()
+    var items: seq[tuple[id: int, text: string]]
+    for i, language in choices: items.add (i + 1, languageName(language))
+    let choice = showMenu(ui.hwnd, items)
+    if choice > 0: ui.language = choices[choice - 1]   # takes effect on saving
   of zHotkey:
     if not ui.capturing:
       ui.capturing = true

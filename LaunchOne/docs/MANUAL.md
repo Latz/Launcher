@@ -159,7 +159,7 @@ Open it with a double-click on the tray icon or with right click → "Settings �
 - **Open at the mouse pointer:** The tile appears under the mouse pointer instead of in the screen center.
 - **Fade-out after launch:** How long the launch animation remains visible, from 60 to 1000 ms (up to 2000 in
   the file).
-- **Language:** Auto, English or Deutsch, see [Appearance and language](#7-appearance-and-language).
+- **Language:** Click it to choose from the available languages, see [Appearance and language](#7-appearance-and-language).
 
 <p align="center"><img src="images/settings-general-light.png" width="600" alt="General tab of the settings window, light mode"></p>
 
@@ -193,9 +193,13 @@ failed or `config.json` is invalid.
   and switches along immediately when you change it. "Light mode" in the tray menu fixes the appearance;
   from then on LaunchOne no longer follows Windows. To return to automatic mode, set `"theme": "system"` in
   the configuration file.
-- **Language:** With "Auto", German if the display language of Windows is German, otherwise English. Choose
-  English or German permanently in the settings window ("General" tab); it takes effect when you save.
-  The labels of your keys stay as they are.
+- **Language:** With "Auto", LaunchOne follows the display language of Windows and uses English if there is no
+  translation. Choose a language permanently in the settings window ("General" tab); it takes effect when you
+  save. English and German are included. The labels of your keys stay as they are.
+
+Further languages can be added without changing the program: put a translation file such as `launchone-fr.mo` into a
+folder `lang` next to `launchone.exe` and restart. The language then appears in the settings. The [README](../README.md#translations)
+explains how to create the file.
 
 <p align="center">
   <img src="images/tile-cube-dark.png" width="200" alt="Dark mode">
@@ -226,7 +230,7 @@ Location: `config.json` next to the exe (portable), otherwise `%APPDATA%\Kinetic
 |---|---|---|
 | `hotkey` | modifiers (`Alt`, `Ctrl`/`Strg`, `Shift`, `Win`) + key (`A`–`Z`, `0`–`9`, `F1`–`F24`, `Space`, `Tab`, `Enter`), joined with `+`, e.g. `Ctrl+Alt+Space` | `Alt+Space` |
 | `theme` | `system`, `dark` or `light` | `system` |
-| `language` | `auto` (display language of Windows), `en` or `de` | `auto` |
+| `language` | `auto` (display language of Windows), `en`, `de` or the code of an added language | `auto` |
 | `case_sensitive` | `t` and `T` can be assigned separately | `false` |
 | `open_at_cursor` | tile at the mouse pointer instead of in the center | `false` |
 | `outro_duration_ms` | duration of the launch animation in ms (60–2000) | `180` |

@@ -2,8 +2,12 @@
 ## tray menu, "focus or launch". One process has one overlay, so program, window and icon are kept here as module state.
 import std/strutils
 import winim/lean
-import dpi_window, focus, hotkey, hotkey_dialog, hooks, icon_cache, launch_exec, tray, windows_apps
+import gettext_i18n
+import core_text, dpi_window, focus, hotkey, hotkey_dialog, hooks, icon_cache, launch_exec, tray, windows_apps
 export acquireSingleInstance
+
+useDomain "core"
+setLocale "de"   # programs without a language setting stay German; the others call applyLanguage at the start
 
 const
   WM_APP_TRAY* = WM_APP + 1
@@ -28,7 +32,7 @@ proc warn*(text: string) =
 
 proc warnAlreadyRunning*(program: string) =
   programName = program
-  warn(program & " läuft bereits (Tray-Icon).")
+  warn(tr("$1 is already running (tray icon).", [program]))
 
 proc startShell*(program: string, windowProc: WNDPROC, perPixelAlpha = true): HWND =
   ## Creates the hidden overlay window and its tray icon. `perPixelAlpha`: soft edges and translucent surfaces.
@@ -51,7 +55,7 @@ proc closeShell*() =
 proc openConfigFile*(configPath: string) =
   if shellRun(0, "open", configPath, "", ""): return
   if not shellRun(0, "open", "notepad.exe", "\"" & configPath & "\"", ""):     # no program registered for .json
-    warn("Konfiguration konnte nicht geöffnet werden: " & configPath)
+    warn(tr("The configuration could not be opened: $1", [configPath]))
 
 proc reportConfigProblems*(configPath, error: string, warnings: openArray[string]) =
   if error.len > 0: warn(error)
@@ -61,17 +65,17 @@ proc applyHotkey*(hotkeyText, configPath: string): bool =
   ## Tells the user what is wrong if the hotkey cannot be used.
   let parsedHotkey = parseHotkey(hotkeyText)
   if not parsedHotkey.ok:
-    warn("Ungültiger Hotkey \"" & hotkeyText & "\" in " & configPath)
+    warn(tr("Invalid hotkey \"$1\" in $2", [hotkeyText, configPath]))
     return false
   result = installHotkey(shellWindow, HotkeyId, parsedHotkey)
   if not result:
-    warn("Hotkey " & hotkeyText & " ist bereits belegt (z. B. durch PowerToys Run).\nAnderen Hotkey in " & configPath &
-         " eintragen. Er gilt nach \"Konfiguration neu laden\" im Tray-Menü oder nach einem Neustart.")
+    warn(tr("The hotkey $1 is already in use (for example by PowerToys Run).\nEnter another hotkey in $2. It takes effect after \"Reload configuration\" in the tray menu or after a restart.",
+            [hotkeyText, configPath]))
 
 proc showProgramMenu*(configPath, hotkeyText: string, reload: proc (), section = "") =
   ## `section`: object in the configuration that holds "hotkey", if it is not at the top level.
-  case showMenu(shellWindow, [(MenuHotkey, "Hotkey ändern …"), (MenuReload, "Konfiguration neu laden"),
-                              (MenuOpenConfig, "Konfiguration öffnen"), (0, ""), (MenuExit, "Beenden")])
+  case showMenu(shellWindow, [(MenuHotkey, tr"Change hotkey …"), (MenuReload, tr"Reload configuration"),
+                              (MenuOpenConfig, tr"Open configuration"), (0, ""), (MenuExit, tr"Quit")])
   of MenuHotkey:
     if changeHotkey(shellWindow, HotkeyId, programName, configPath, hotkeyText, section): reload()
   of MenuReload: reload()
@@ -93,7 +97,7 @@ proc startProgram*(path, args, workdir: string) =
   let workingDirectory = if workdir.len > 0: workdir else: defaultWorkdir(path)
   if not executeTargetAsync(shellWindow, ResolvedTarget(path: path, args: args, workdir: workingDirectory), lvOpenNormal,
                             WM_APP_FAIL, tag = slot, trimIfHidden = true):
-    trayIcon.balloon(programName, "Start fehlgeschlagen: " & path)
+    trayIcon.balloon(programName, tr("Launch failed: $1", [path]))
 
 proc focusOrStart*(path, args, workdir: string, forceNew = false, windowPath = "") =
   ## Brings the running program to the front; starts it if it is not running or `forceNew` is set.
@@ -110,7 +114,8 @@ proc defaultMessage*(window: HWND, msg: UINT, wParam: WPARAM, lParam: LPARAM): L
   of WM_CHAR, WM_SYSCHAR: 0                                       # no beep for Alt+letter
   of WM_ERASEBKGND: 1
   of WM_APP_FAIL:
-    trayIcon.balloon(programName, "Start fehlgeschlagen (Fehler " & $wParam & "): " & startedPaths[lParam.int and startedPaths.high])
+    trayIcon.balloon(programName, tr("Launch failed (error $1): $2",
+                                      [$wParam, startedPaths[lParam.int and startedPaths.high]]))
     0
   else:
     if msg == WM_SYSCOMMAND and (wParam and 0xFFF0) == SC_KEYMENU: 0   # otherwise releasing Alt opens the menu mode

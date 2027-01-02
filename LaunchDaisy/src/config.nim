@@ -1,6 +1,9 @@
 ## config.json: parsing, defaults, hotkey/colour parsing. Pure Nim (no Win32), tested in tests/tconfig.nim.
 import std/[json, os, strutils]
+import gettext_i18n
 import ../../core/config_util
+
+useDomain "launchdaisy"
 
 type
   SlotCfg* = object
@@ -12,21 +15,25 @@ type
     animationSpeed*: float
     openAtCursor*: bool
     mouseTrigger*: int           ## 0 = off, 1 = XButton1, 2 = XButton2
+    language*: string            ## "en" or a language with a catalog, anything else = display language of Windows
 
-const DefaultJson* = """{
+proc defaultJson*(): string =
+  ## The labels are written in the active language.
+  """{
   "hotkey": "Alt+Space",
   "animation_speed": 1.0,
   "open_at_cursor": true,
   "mouse_trigger": "",
+  "language": "auto",
   "slots": [
-    {"label": "Editor", "target": "%SystemRoot%\\System32\\notepad.exe", "color": "#4C8BF5"},
+    {"label": """" & tr"Notepad" & """", "target": "%SystemRoot%\\System32\\notepad.exe", "color": "#4C8BF5"},
     {"label": "Explorer", "target": "%SystemRoot%\\explorer.exe", "color": "#F2B134"},
-    {"label": "Rechner", "target": "%SystemRoot%\\System32\\calc.exe", "color": "#6C6C80"},
+    {"label": """" & tr"Calculator" & """", "target": "%SystemRoot%\\System32\\calc.exe", "color": "#6C6C80"},
     {"label": "Paint", "target": "%SystemRoot%\\System32\\mspaint.exe", "color": "#E0457B"},
-    {"label": "Eingabeaufforderung", "target": "%SystemRoot%\\System32\\cmd.exe", "workdir": "%USERPROFILE%", "color": "#2E9E5B"},
+    {"label": """" & tr"Command Prompt" & """", "target": "%SystemRoot%\\System32\\cmd.exe", "workdir": "%USERPROFILE%", "color": "#2E9E5B"},
     {"label": "PowerShell", "target": "%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "workdir": "%USERPROFILE%", "color": "#3A5BC7"},
-    {"label": "Task-Manager", "target": "%SystemRoot%\\System32\\Taskmgr.exe", "color": "#1BA1E2"},
-    {"label": "Einstellungen", "target": "ms-settings:", "color": "#8E7CC3"}
+    {"label": """" & tr"Task Manager" & """", "target": "%SystemRoot%\\System32\\Taskmgr.exe", "color": "#1BA1E2"},
+    {"label": """" & tr"Settings" & """", "target": "ms-settings:", "color": "#8E7CC3"}
   ]
 }
 """
@@ -52,6 +59,7 @@ proc parseConfig*(text: string): Config =
   result.animationSpeed = clamp(n{"animation_speed"}.getFloat(1.0), 0.25, 4.0)
   result.openAtCursor = n{"open_at_cursor"}.getBool(true)
   result.mouseTrigger = parseMouseTrigger(n{"mouse_trigger"}.getStr)
+  result.language = n{"language"}.getStr("auto")
   for s in n{"slots"}.getElems:
     let target = s{"target"}.getStr
     if target.len == 0: continue
@@ -59,8 +67,8 @@ proc parseConfig*(text: string): Config =
                              target: expandVars(target), args: expandVars(s{"args"}.getStr),
                              workdir: expandVars(s{"workdir"}.getStr),
                              color: parseColor(s{"color"}.getStr))
-  if result.slots.len == 0: raise newException(ValueError, "keine gültigen Slots")
+  if result.slots.len == 0: raise newException(ValueError, tr"no valid slots")
 
 proc configPath*(): string = appDataConfigPath("LaunchDaisy")
 
-proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), DefaultJson, parseConfig)
+proc loadConfig*(): tuple[cfg: Config, error: string] = loadConfigOrDefaults(configPath(), defaultJson(), parseConfig)

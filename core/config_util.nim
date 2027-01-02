@@ -1,5 +1,9 @@
 ## Kleine Konfigurations-Helfer, die jeder Launcher braucht. Kein Win32.
 import std/[json, os, strutils]
+import gettext_i18n
+import core_text
+
+useDomain "core"
 
 proc parseHexColor*(s: string): int =
   ## "#RRGGBB" oder "RRGGBB" -> 0xRRGGBB; -1 bei ungültiger Eingabe.
@@ -41,7 +45,7 @@ proc withHotkey*(text, hotkey: string, section = ""): string =
   ## Config `text` with a new "hotkey" value (inside the object `section`, if given). Only the value is replaced, so the
   ## user's own formatting survives; if the key is missing, the file is rebuilt. Raises if `text` is not a JSON object.
   let rootNode = parseJson(text)
-  if rootNode.kind != JObject: raise newException(ValueError, "Objekt erwartet")
+  if rootNode.kind != JObject: raise newException(ValueError, tr"Object expected")
   proc storedHotkey(node: JsonNode): string =
     (if section.len > 0: node{section} else: node){"hotkey"}.getStr
   const Key = "\"hotkey\""
@@ -101,15 +105,16 @@ proc loadConfigOrDefaults*[T](path, defaultJson: string, parse: proc (text: stri
   ## Writes the defaults on first start; a broken file is left untouched (defaults + error text for the user).
   let loadResult = loadConfigFile(path, defaultJson, parse, proc (): T = parse(defaultJson))
   result.cfg = loadResult.cfg
+  # Explicit domain: in a generic the short form would clash with that of the calling module.
   case loadResult.err
   of leNone: discard
-  of leCreateFailed: result.error = "Konnte " & path & " nicht anlegen: " & loadResult.msg
-  of leBroken: result.error = path & ": " & loadResult.msg & "\nStandardwerte werden verwendet."
+  of leCreateFailed: result.error = tr("core", "Could not create $1: $2", path, loadResult.msg)
+  of leBroken: result.error = tr("core", "$1: $2\nThe default settings are used.", path, loadResult.msg)
 
 proc parseTheme*(rootNode: JsonNode, warnings: var seq[string]): Theme =
   let themeName = rootNode{"theme"}.getStr("auto")
   try: result = parseEnum[Theme](themeName)
-  except ValueError: warnings.add "theme \"" & themeName & "\" ist unbekannt (auto, light, dark)"
+  except ValueError: warnings.add tr("theme \"$1\" is unknown (auto, light, dark)", [themeName])
 
 proc parseIgnoreList*(rootNode: JsonNode, defaultJson: string): seq[string] =
   ## Lowercase file names. A missing key means the list in `defaultJson`, an empty list is respected.

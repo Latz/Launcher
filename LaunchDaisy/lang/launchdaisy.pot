@@ -1,0 +1,37 @@
+msgid ""
+msgstr ""
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+"X-Domain: launchdaisy\n"
+
+#: config.nim:29
+msgid "Notepad"
+msgstr ""
+
+#: config.nim:31
+msgid "Calculator"
+msgstr ""
+
+#: config.nim:33
+msgid "Command Prompt"
+msgstr ""
+
+#: config.nim:35
+msgid "Task Manager"
+msgstr ""
+
+#: config.nim:36
+msgid "Settings"
+msgstr ""
+
+#: config.nim:70
+msgid "no valid slots"
+msgstr ""
+
+#: launchdaisy.nim:215
+msgid ""
+"Launch failed:\n"
+"$1"
+msgstr ""

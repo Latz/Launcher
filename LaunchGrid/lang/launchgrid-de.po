@@ -17,8 +17,8 @@ msgid "Calculator"
 msgstr "Rechner"
 
 #: config.nim:40
-#: settings.nim:104
-#: settings.nim:387
+#: settings.nim:103
+#: settings.nim:394
 msgid "Settings"
 msgstr "Einstellungen"
 
@@ -50,10 +50,10 @@ msgstr "Datenträger"
 msgid "Events"
 msgstr "Ereignisse"
 
-#: config.nim:105
+#: config.nim:106
 #: launchgrid.nim:425
-#: settings.nim:130
-#: settings.nim:240
+#: settings.nim:129
+#: settings.nim:239
 msgid "Page $1"
 msgstr "Seite $1"
 
@@ -169,107 +169,107 @@ msgstr "Direct2D/DirectWrite nicht verfügbar"
 msgid "The hotkey “$1” is already in use (change “hotkey” in config.json)."
 msgstr "Der Hotkey „$1“ ist belegt („hotkey“ in config.json ändern)."
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Blue"
 msgstr "Blau"
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Cyan"
 msgstr "Cyan"
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Amber"
 msgstr "Amber"
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Slate"
 msgstr "Slate"
 
-#: settings.nim:110
+#: settings.nim:109
 msgid "GRID & GEOMETRY"
 msgstr "RASTER & GEOMETRIE"
 
-#: settings.nim:114
+#: settings.nim:113
 msgid "Grid layout"
 msgstr "Matrix-Layout"
 
-#: settings.nim:115
+#: settings.nim:114
 msgid "Tile size"
 msgstr "Kachelgröße"
 
-#: settings.nim:116
+#: settings.nim:115
 msgid "Gap"
 msgstr "Abstand (Gap)"
 
-#: settings.nim:118
+#: settings.nim:117
 msgid "APPEARANCE & FOCUS"
 msgstr "DARSTELLUNG & FOKUS"
 
-#: settings.nim:119
+#: settings.nim:118
 msgid "Glass effect"
 msgstr "Glas-Effekt"
 
-#: settings.nim:120
+#: settings.nim:119
 msgid "Show labels"
 msgstr "Beschriftungen einblenden"
 
-#: settings.nim:121
+#: settings.nim:120
 msgid "Show launch keys"
 msgstr "Starttasten einblenden"
 
-#: settings.nim:122
+#: settings.nim:121
 msgid "Focus glow"
 msgstr "Fokus-Glow"
 
-#: settings.nim:124
+#: settings.nim:123
 msgid "Accent colour"
 msgstr "Akzentfarbe"
 
-#: settings.nim:125
+#: settings.nim:124
 msgid "Language"
 msgstr "Sprache"
 
-#: settings.nim:128
+#: settings.nim:127
 msgid "PAGES"
 msgstr "SEITEN"
 
-#: settings.nim:136
+#: settings.nim:135
 msgid "CONTROLS & HOTKEYS"
 msgstr "BEDIENUNG & HOTKEYS"
 
-#: settings.nim:137
+#: settings.nim:136
 msgid "Global hotkey"
 msgstr "Globaler Hotkey"
 
-#: settings.nim:138
+#: settings.nim:137
 msgid "Press a shortcut …"
 msgstr "Tastenkombination …"
 
-#: settings.nim:140
+#: settings.nim:139
 msgid "Single-key launch"
 msgstr "Einzeltasten-Start"
 
-#: settings.nim:141
+#: settings.nim:140
 msgid "Mouse thumb button (XButton1)"
 msgstr "Maus-Daumentaste (XButton1)"
 
-#: settings.nim:142
+#: settings.nim:141
 msgid "Numpad keys (3×3 only)"
 msgstr "Ziffernblock-Tasten (nur 3×3)"
 
-#: settings.nim:143
+#: settings.nim:142
 msgid "Preselect the last launched tile"
 msgstr "Zuletzt gestartete Kachel vorwählen"
 
-#: settings.nim:144
+#: settings.nim:143
 msgid "Start with Windows"
 msgstr "Mit Windows starten"
 
-#: settings.nim:148
+#: settings.nim:147
 msgid "Reset to defaults"
 msgstr "Standard zurücksetzen"
 
-#: settings.nim:149
+#: settings.nim:148
 msgid "Save"
 msgstr "Speichern"
 

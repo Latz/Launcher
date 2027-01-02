@@ -72,7 +72,8 @@ icon to open or reload it, or to pick a new hotkey ("Hotkey ändern …").
 
 ## Building and testing
 
-Requirements: Nim ≥ 2.0 and winim ≥ 3.9 (`nimble install winim`).
+Requirements: Nim ≥ 2.0, winim ≥ 3.9 and [gettext_i18n](https://github.com/Latz/nim_gettext_i18n) ≥ 0.6.0
+(`nimble install winim https://github.com/Latz/nim_gettext_i18n`).
 
 ```
 nim c -o:launchstack.exe src/launchstack.nim      # options are set in config.nims

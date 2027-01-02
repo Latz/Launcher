@@ -15,8 +15,8 @@ msgid "Calculator"
 msgstr ""
 
 #: config.nim:40
-#: settings.nim:104
-#: settings.nim:387
+#: settings.nim:103
+#: settings.nim:394
 msgid "Settings"
 msgstr ""
 
@@ -48,10 +48,10 @@ msgstr ""
 msgid "Events"
 msgstr ""
 
-#: config.nim:105
+#: config.nim:106
 #: launchgrid.nim:425
-#: settings.nim:130
-#: settings.nim:240
+#: settings.nim:129
+#: settings.nim:239
 msgid "Page $1"
 msgstr ""
 
@@ -154,107 +154,107 @@ msgstr ""
 msgid "The hotkey “$1” is already in use (change “hotkey” in config.json)."
 msgstr ""
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Blue"
 msgstr ""
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Cyan"
 msgstr ""
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Amber"
 msgstr ""
 
-#: settings.nim:74
+#: settings.nim:73
 msgid "Slate"
 msgstr ""
 
-#: settings.nim:110
+#: settings.nim:109
 msgid "GRID & GEOMETRY"
 msgstr ""
 
-#: settings.nim:114
+#: settings.nim:113
 msgid "Grid layout"
 msgstr ""
 
-#: settings.nim:115
+#: settings.nim:114
 msgid "Tile size"
 msgstr ""
 
-#: settings.nim:116
+#: settings.nim:115
 msgid "Gap"
 msgstr ""
 
-#: settings.nim:118
+#: settings.nim:117
 msgid "APPEARANCE & FOCUS"
 msgstr ""
 
-#: settings.nim:119
+#: settings.nim:118
 msgid "Glass effect"
 msgstr ""
 
-#: settings.nim:120
+#: settings.nim:119
 msgid "Show labels"
 msgstr ""
 
-#: settings.nim:121
+#: settings.nim:120
 msgid "Show launch keys"
 msgstr ""
 
-#: settings.nim:122
+#: settings.nim:121
 msgid "Focus glow"
 msgstr ""
 
-#: settings.nim:124
+#: settings.nim:123
 msgid "Accent colour"
 msgstr ""
 
-#: settings.nim:125
+#: settings.nim:124
 msgid "Language"
 msgstr ""
 
-#: settings.nim:128
+#: settings.nim:127
 msgid "PAGES"
 msgstr ""
 
-#: settings.nim:136
+#: settings.nim:135
 msgid "CONTROLS & HOTKEYS"
 msgstr ""
 
-#: settings.nim:137
+#: settings.nim:136
 msgid "Global hotkey"
 msgstr ""
 
-#: settings.nim:138
+#: settings.nim:137
 msgid "Press a shortcut …"
 msgstr ""
 
-#: settings.nim:140
+#: settings.nim:139
 msgid "Single-key launch"
 msgstr ""
 
-#: settings.nim:141
+#: settings.nim:140
 msgid "Mouse thumb button (XButton1)"
 msgstr ""
 
-#: settings.nim:142
+#: settings.nim:141
 msgid "Numpad keys (3×3 only)"
 msgstr ""
 
-#: settings.nim:143
+#: settings.nim:142
 msgid "Preselect the last launched tile"
 msgstr ""
 
-#: settings.nim:144
+#: settings.nim:143
 msgid "Start with Windows"
 msgstr ""
 
-#: settings.nim:148
+#: settings.nim:147
 msgid "Reset to defaults"
 msgstr ""
 
-#: settings.nim:149
+#: settings.nim:148
 msgid "Save"
 msgstr ""
 

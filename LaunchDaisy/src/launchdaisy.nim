@@ -2,8 +2,11 @@
 ## config.json, Icon-Cache, Tray-Menü, optionaler Maus-Trigger.
 import std/[math, algorithm, os, strutils, unicode]
 import winim/lean
-import ringmath, config
+import gettext_i18n
+import ringmath, config, language
 import ../../core/[app_shell, dpi_window, hooks, launch_exec, overlay_renderer, spring, state_machine]
+
+useDomain "launchdaisy"
 
 const
   WM_APP_TRIGGER = WM_APP + 3
@@ -209,7 +212,7 @@ proc runSlot(i: int, verb: LaunchVerb) =
             else: ""
   if not executeTarget(hwnd, ResolvedTarget(path: s.target, args: s.args, workdir: dir), verb) and
      GetLastError() != ERROR_CANCELLED:   # UAC prompt declined: no message
-    warn("Start fehlgeschlagen:\n" & s.target)
+    warn(tr("Launch failed:\n$1", [s.target]))
 
 proc onClick(msg: UINT, lp: LPARAM) =
   if ctl.state in {osHidden, osClosing}: return            # no double launch while fading out
@@ -224,8 +227,9 @@ proc onClick(msg: UINT, lp: LPARAM) =
 # ---------------------------------------------------------------- config, tray, mouse hook
 
 proc applyConfig() =
-  ## Startup and "Konfiguration neu laden": slots, icons, hotkey, mouse hook.
+  ## Startup and "Reload configuration": language, slots, icons, hotkey, mouse hook.
   let (loaded, error) = loadConfig()
+  applyLanguage(loaded.language)
   reportConfigProblems(configPath(), error, [])
   cfg = loaded
   discardTarget()
@@ -335,6 +339,7 @@ proc wndProc(h: HWND, msg: UINT, wp: WPARAM, lp: LPARAM): LRESULT {.stdcall.} =
   0
 
 proc main() =
+  applyLanguage("auto")   # until the config is loaded; also decides the labels of a new config file
   enablePerMonitorDpiV2()
   clock = initClock()
   # single instance: a second start would only fail on the hotkey

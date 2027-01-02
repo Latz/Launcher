@@ -1,4 +1,4 @@
-import std/os, config
+import std/os, config, language
 
 doAssert parseColor("#FF8000") == 0xFF8000
 doAssert parseColor("00ff00") == 0x00FF00
@@ -15,7 +15,14 @@ doAssert expandVars("%LW_TEST%\\a.exe") == "C:\\x\\a.exe"
 doAssert expandVars("%NOPE_LW%\\a") == "%NOPE_LW%\\a"
 doAssert expandVars("100%") == "100%"
 
-let d = parseConfig(DefaultJson)
+for (setting, calculator) in [("de", "Rechner"), ("en", "Calculator")]:
+  applyLanguage(setting)
+  let localized = parseConfig(defaultJson())
+  doAssert localized.slots.len == 8 and localized.slots[2].label == calculator and localized.language == "auto"
+doAssert parseConfig("""{"language": "en", "slots": [{"target": "a.exe"}]}""").language == "en"
+doAssert parseConfig("""{"slots": [{"target": "a.exe"}]}""").language == "auto"   # files from before the setting existed
+
+let d = parseConfig(defaultJson())
 doAssert d.slots.len == 8 and d.hotkey == "Alt+Space" and d.openAtCursor
 doAssert d.slots[0].color == 0x4C8BF5
 

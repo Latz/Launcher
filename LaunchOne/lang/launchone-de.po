@@ -40,8 +40,8 @@ msgid "Unknown theme (system, dark or light): $1"
 msgstr "Unbekanntes Design (system, dark oder light): $1"
 
 #: config.nim:97
-msgid "Unknown language (auto, en or de): $1"
-msgstr "Unbekannte Sprache (auto, en oder de): $1"
+msgid "Unknown language: $1 (available: $2)"
+msgstr "Unbekannte Sprache: $1 (verfügbar: $2)"
 
 #: config.nim:102
 msgid "\"bindings\" must be an object"
@@ -177,8 +177,8 @@ msgid "Discard"
 msgstr "Verwerfen"
 
 #: settings.nim:182
-#: settings.nim:350
-#: settings.nim:484
+#: settings.nim:348
+#: settings.nim:482
 msgid "Cancel"
 msgstr "Abbrechen"
 
@@ -262,47 +262,47 @@ msgstr "Ausklingdauer nach dem Start: $1 ms"
 msgid "Language"
 msgstr "Sprache"
 
-#: settings.nim:334
+#: settings.nim:332
 msgid "LaunchOne  ·  Settings"
 msgstr "LaunchOne  ·  Einstellungen"
 
-#: settings.nim:340
+#: settings.nim:338
 msgid "Keys"
 msgstr "Tasten"
 
-#: settings.nim:340
+#: settings.nim:338
 msgid "General"
 msgstr "Allgemein"
 
-#: settings.nim:351
+#: settings.nim:349
 msgid "Save"
 msgstr "Speichern"
 
-#: settings.nim:415
+#: settings.nim:413
 msgid "Programs and shortcuts"
 msgstr "Programme und Verknüpfungen"
 
-#: settings.nim:415
+#: settings.nim:413
 msgid "All files"
 msgstr "Alle Dateien"
 
-#: settings.nim:449
+#: settings.nim:447
 msgid "This key cannot be used as a hotkey (allowed: A–Z, 0–9, F1–F24, Space, Tab, Enter)."
 msgstr "Diese Taste geht nicht als Hotkey (erlaubt: A–Z, 0–9, F1–F24, Leertaste, Tab, Enter)."
 
-#: settings.nim:457
+#: settings.nim:455
 msgid "Please also hold Ctrl, Alt, Shift or Win."
 msgstr "Bitte zusätzlich Strg, Alt, Umschalt oder Win gedrückt halten."
 
-#: settings.nim:483
+#: settings.nim:481
 msgid "Delete key \"$1\" ($2)?"
 msgstr "Taste „$1“ ($2) löschen?"
 
-#: settings.nim:484
+#: settings.nim:482
 msgid "Delete"
 msgstr "Löschen"
 
-#: settings.nim:688
+#: settings.nim:691
 msgid "LaunchOne – Settings"
 msgstr "LaunchOne – Einstellungen"
 

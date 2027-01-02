@@ -19,13 +19,17 @@ sonst unsichtbar im Hintergrund (Symbol im Infobereich) und sind portabel.
 |---|---|
 | LaunchOne | Eine einzelne Kachel: ein Tastendruck startet das Programm, das du dieser Taste zugewiesen hast. [Handbuch](LaunchOne/docs/MANUAL.de.md) |
 | LaunchGrid | Raster aus Kacheln auf mehreren Seiten: per Taste oder Klick starten, Kacheln per Drag & Drop belegen. [Handbuch](LaunchGrid/MANUAL.de.md) |
-| LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. |
+| LaunchDaisy | Ring aus Programmen: das Mausrad dreht ihn, ein Klick startet das Programm im Fokus. Oberfläche auf Englisch und Deutsch, weitere Sprachen lassen sich ergänzen. [Handbuch (Englisch)](LaunchDaisy/MANUAL.md) |
 | LaunchWheel | Senkrechtes Rad am Bildschirmrand: das Mausrad dreht es, ein Klick startet. |
 | LaunchGate | Kreuz aus vier Bereichen: ein Bereich öffnet seine Kacheln, ein Klick startet. |
 
 Alle fünf öffnen sich standardmäßig mit `Alt + Leertaste`. Wer mehrere gleichzeitig nutzt, stellt für jeden einen
 eigenen Hotkey ein: in LaunchOne und LaunchGrid in den Einstellungen, bei allen anderen per Rechtsklick auf das
 Tray-Symbol über „Hotkey ändern …“.
+
+LaunchDaisy richtet sich nach der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, ist es englisch. Fest
+einstellen lässt sich die Sprache mit ihrem Kürzel, z. B. `"language": "en"` oder `"de"`, in `%APPDATA%\LaunchDaisy\config.json`, danach im Tray-Menü
+„Konfiguration neu laden“ wählen. Die Namen im Ring stehen in derselben Datei und werden nicht übersetzt.
 
 ## LaunchStack
 
@@ -233,6 +237,8 @@ Die Dateien sind nicht signiert, SmartScreen kann beim ersten Start warnen.
 
 ## Bauen und testen
 
+Abhängigkeiten: `nimble install winim https://github.com/Latz/nim_gettext_i18n`.
+
 ```
 nim c -r -d:release --opt:size --mm:orc -o:build/core_smoke.exe src/core_smoke.nim   # Kern
 cd LaunchDaisy && nim c src/launchdaisy.nim        # Release-Profil steht in config.nims
@@ -247,6 +253,26 @@ cd LaunchFlora && nim c -o:launchflora.exe src/launchflora.nim
 ```
 
 Tests je Launcher: `nim r tests/<datei>.nim` (Listen stehen in den `.nimble`-Dateien bzw. unter `tests/`).
+
+### Übersetzungen
+
+Die Texte in `core/` und LaunchDaisy stehen auf Englisch im Quellcode. Nach Änderungen die Kataloge auffrischen und alle
+drei Dateien in `lang` committen, denn die `.mo` wird in die Exe eingebettet (LaunchDaisy als Beispiel, für den Kern
+`core`, `core/lang/core…` und `--domain=core`):
+
+```
+i18n_tool makepot LaunchDaisy/src LaunchDaisy/lang/launchdaisy.pot --domain=launchdaisy
+i18n_tool merge LaunchDaisy/lang/launchdaisy-de.po LaunchDaisy/lang/launchdaisy.pot   # dann die neuen Texte in der .po übersetzen
+i18n_tool compile LaunchDaisy/lang/launchdaisy-de.po
+```
+
+Neue Sprache für LaunchDaisy, hier Französisch: beide `.pot`-Dateien als `LaunchDaisy/lang/launchdaisy-fr.po` und
+`core/lang/core-fr.po` kopieren, im Kopf `Language` und `Plural-Forms` für die Sprache eintragen (Französisch:
+`nplurals=2; plural=n > 1;`), übersetzen, mit `i18n_tool compile` in `.mo`-Dateien umwandeln und neu bauen. Der Quellcode bleibt
+unverändert. Ohne neuen Build geht es auch: beide `.mo`-Dateien in einen Ordner `lang` neben der Exe legen.
+Bei LaunchGrid und LaunchOne genügt je eine Datei, siehe deren README.
+
+Launcher ohne eigene Sprachwahl bleiben deutsch (`setLocale "de"` in `core/app_shell.nim`).
 
 ## Release machen
 

@@ -1,6 +1,7 @@
 ## config.json: Laden/Speichern, Standardwerte, Hotkey-Parser (ohne Win32-Abhängigkeit).
 import std/[json, os]
 import gettext_i18n
+import language
 import ../../core/hotkey as hkcore
 import ../../core/config_util
 
@@ -10,7 +11,6 @@ const
   MaxSlots* = 15   # größtes Preset (5x3); so gehen beim Wechsel des Rasters keine Kacheln verloren
   Presets* = [(3, 3), (4, 3), (5, 3), (6, 2)]
   Accents* = ["blue", "cyan", "amber", "slate"]
-  Languages* = ["auto", "en", "de"]   # auto = display language of Windows
 
 type
   Tile* = object
@@ -25,7 +25,7 @@ type
     openAtCursor*, numpad*, mouseTrigger*: bool
     hideLabels*, hideKeys*, translucent*, quickLaunch*, glow*, autostart*, rememberLast*: bool   # Namen ausblenden, leicht durchsichtig, Taste startet sofort
     accent*: string   # blue | cyan | amber | slate
-    language*: string   # auto | en | de
+    language*: string   # one of languages(); auto = display language of Windows
     cols*, rows*, tileW*, tileH*, gap*: int   # Raster (nur Presets), Kachelgröße und Abstand bei 96 DPI
     pages*: seq[Page]   # 1..4
 
@@ -65,12 +65,13 @@ proc toJson*(c: Config): JsonNode =
 
 proc fromJson*(n: JsonNode): Config =
   let d = defaultConfig()
+  let language = sanitizeLocale(n{"language"}.getStr)   # "pt-BR" is stored as "pt_BR", like the catalogs
   result = Config(hotkey: n{"hotkey"}.getStr(d.hotkey), openAtCursor: n{"open_at_cursor"}.getBool(false),
                   mouseTrigger: n{"mouse_trigger"}.getBool(false), numpad: n{"keys"}.getStr("qwertz") == "numpad",
                   cols: d.cols, rows: d.rows, hideLabels: n{"hide_labels"}.getBool(false), hideKeys: n{"hide_keys"}.getBool(false),
                   translucent: n{"translucent"}.getBool(true), quickLaunch: n{"quick_launch"}.getBool(true), glow: n{"glow"}.getBool(true), autostart: n{"autostart"}.getBool(false), rememberLast: n{"remember_last"}.getBool(false),
                   accent: (if n{"accent"}.getStr in Accents: n{"accent"}.getStr else: d.accent),
-                  language: (if n{"language"}.getStr in Languages: n{"language"}.getStr else: d.language),
+                  language: (if language in languages(): language else: d.language),
                   tileW: clamp(n{"tile_w"}.getInt(d.tileW), 80, 200),   # Icon + Badge brauchen Platz
                   tileH: clamp(n{"tile_h"}.getInt(d.tileH), 80, 200),
                   gap: clamp(n{"gap"}.getInt(d.gap), 0, 32))

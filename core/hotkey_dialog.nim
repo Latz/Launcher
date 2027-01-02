@@ -1,13 +1,15 @@
 ## Small window "press the new hotkey", opened from the tray menu; writes the result to the launcher's config file.
 import winim/lean
-import config_util, dpi_window, hooks, hotkey, tray
+import gettext_i18n
+import config_util, core_text, dpi_window, hooks, hotkey, tray
+
+useDomain "core"
 
 const
   MsgCaptureDown = WM_APP + 1    # not WM_KEY_DOWN: Nim ignores underscores, it would hide WM_KEYDOWN; wParam = virtual key, lParam = modifiers
   MsgCaptureUp = WM_APP + 2
   DialogWidth = 420.0            # DIPs
   DialogHeight = 170.0
-  Hint = "Neue Tastenkombination drücken.\nEsc bricht ab."
 
 var
   dialog: HWND
@@ -46,15 +48,15 @@ proc onKeyDown(virtualKey, modifiers: uint32) =
   if virtualKey == VK_ESCAPE and modifiers == 0: DestroyWindow(dialog); return
   let pressedHotkey = hotkeyText(modifiers, virtualKey)
   if pressedHotkey.len == 0:
-    message = if modifiers == 0: "Bitte zusammen mit Strg, Alt, Umschalt oder Win drücken."
-              else: "Diese Taste geht nicht. Möglich sind A–Z, 0–9, F1–F24,\nLeertaste, Tab und Enter."
+    message = if modifiers == 0: tr"Please press it together with Ctrl, Alt, Shift or Win."
+              else: tr("This key cannot be used. Possible are A–Z, 0–9, F1–F24,\nSpace, Tab and Enter.")
   elif modifiers == HkShift and virtualKey notin 0x70'u32 .. 0x87'u32:
-    message = "Umschalt allein reicht nicht, die Taste würde beim Tippen fehlen."
+    message = tr"Shift alone is not enough, you could no longer type this key."
   else:
     shownHotkey = pressedHotkey
     if pressedHotkey != takenHotkey and not isFree(modifiers, virtualKey):
       takenHotkey = pressedHotkey
-      message = "Schon von Windows oder einem anderen Programm belegt.\nZum Übernehmen noch einmal drücken, sonst eine andere."
+      message = tr("Already used by Windows or another program.\nPress it again to use it anyway, or press another one.")
     else:
       acceptedHotkey = pressedHotkey
       message = ""
@@ -107,7 +109,7 @@ proc askHotkey(title, currentHotkey: string): string =
   dialogDpi = monitor.dpi
   let (width, height) = (monitor.dipToPx(DialogWidth), monitor.dipToPx(DialogHeight))
   let workArea = monitor.workPx
-  (shownHotkey, message, heldKey, takenHotkey, acceptedHotkey) = (currentHotkey, Hint, 0'u32, "", "")
+  (shownHotkey, message, heldKey, takenHotkey, acceptedHotkey) = (currentHotkey, tr("Press the new key combination.\nEsc cancels."), 0'u32, "", "")
   dialog = CreateWindowExW(WS_EX_TOPMOST, "HotkeyDialog", title, WS_CAPTION or WS_SYSMENU,
                            (workArea.left + workArea.right - width) div 2, (workArea.top + workArea.bottom - height) div 2,
                            width, height, 0, 0, instance, nil)
@@ -118,7 +120,7 @@ proc askHotkey(title, currentHotkey: string): string =
   while dialog != 0 and GetMessageW(windowMessage.addr, 0, 0, 0) > 0:
     TranslateMessage(windowMessage.addr)
     DispatchMessageW(windowMessage.addr)
-  if windowMessage.message == WM_QUIT: PostQuitMessage(int32 windowMessage.wParam)   # "Beenden" while the dialog was open
+  if windowMessage.message == WM_QUIT: PostQuitMessage(int32 windowMessage.wParam)   # "Quit" while the dialog was open
   else: result = acceptedHotkey
 
 proc changeHotkey*(owner: HWND, hotkeyId: int, programName, configPath, currentHotkey: string, section = ""): bool =
@@ -128,9 +130,9 @@ proc changeHotkey*(owner: HWND, hotkeyId: int, programName, configPath, currentH
     showAndFocus(dialog)
     return false
   removeHotkey(owner, hotkeyId)
-  let newHotkey = askHotkey(programName & " – Hotkey ändern", currentHotkey)
+  let newHotkey = askHotkey(tr("$1 – Change hotkey", [programName]), currentHotkey)
   if newHotkey.len > 0:
     try: saveTextAtomic(configPath, withHotkey(readFile(configPath), newHotkey, section))
     except CatchableError as error:
-      MessageBoxW(0, "Hotkey konnte nicht gespeichert werden.\n" & configPath & ":\n" & error.msg, programName, MB_ICONWARNING)
+      MessageBoxW(0, tr("The hotkey could not be saved.\n$1:\n$2", [configPath, error.msg]), programName, MB_ICONWARNING)
   IsWindow(owner) != 0

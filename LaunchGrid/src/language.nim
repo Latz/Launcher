@@ -1,11 +1,12 @@
-## Language of the user interface: English is built into the source, German comes from the embedded catalog.
-import gettext_i18n
+## Language of the user interface: English is built into the source, all others come from the catalogs in lang/.
+import std/os
+import ../../core/core_text
 import ../../core/language as core_language
-export applyLanguage
+export languageName
 
-const
-  Domain = "launchgrid"
-  German = staticRead("../lang/launchgrid-de.mo")   # compiled from the .po file, see README
+const Domain = "launchgrid"
 
-initI18n(Domain, "en")
-embedCatalog(Domain, "de", German)
+proc applyLanguage*(setting: string) = applyLanguage(setting, Domain)
+proc languages*(): seq[string] = languagesOf(Domain)   ## values for the setting
+
+embedCatalogs(Domain, currentSourcePath().parentDir.parentDir / "lang")

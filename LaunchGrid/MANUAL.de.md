@@ -111,11 +111,13 @@ Bis zu **4 Seiten** mit je bis zu **15 Kacheln**. Die Punkte unten im Popup zeig
 | Bereich | Option |
 |---|---|
 | Raster & Geometrie | Matrix-Layout (3×3, 4×3, 5×3, 6×2), Kachelgröße (80–200 px), Abstand (0–32 px) |
-| Darstellung & Fokus | Glas-Effekt (halbtransparente Fläche), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow (zeigt die fokussierte Kachel; ausgeschaltet stattdessen ein Akzentrahmen), Akzentfarbe (Blau, Cyan, Amber, Slate), Sprache (Auto, English, Deutsch) |
+| Darstellung & Fokus | Glas-Effekt (halbtransparente Fläche), Beschriftungen einblenden, Starttasten einblenden, Fokus-Glow (zeigt die fokussierte Kachel; ausgeschaltet stattdessen ein Akzentrahmen), Akzentfarbe (Blau, Cyan, Amber, Slate), Sprache (Klick öffnet die Auswahl) |
 | Seiten | Seiten anlegen (`+`), löschen (`×`, samt Kacheln) und umbenennen |
 | Bedienung & Hotkeys | Globaler Hotkey (Feld anklicken, Kombination drücken; mind. ein Modifier), Einzeltasten-Start, Maus-Daumentaste, Ziffernblock-Tasten, Zuletzt gestartete Kachel vorwählen, Mit Windows starten (Autostart) |
 
-**Sprache:** *Auto* folgt der Anzeigesprache von Windows (deutsches Windows: Deutsch, sonst Englisch). Die Umstellung gilt sofort nach **Speichern**. Namen von Seiten und Kacheln bleiben dabei unverändert.
+**Sprache:** *Auto* folgt der Anzeigesprache von Windows; gibt es dafür keine Übersetzung, ist die Oberfläche englisch. Mitgeliefert sind Englisch und Deutsch. Die Umstellung gilt sofort nach **Speichern**. Namen von Seiten und Kacheln bleiben dabei unverändert.
+
+Weitere Sprachen lassen sich ergänzen, ohne das Programm zu ändern: eine Übersetzungsdatei wie `launchgrid-fr.mo` in einen Ordner `lang` neben `launchgrid.exe` legen und neu starten. Die Sprache erscheint dann in den Einstellungen. Wie die Datei entsteht, steht in der [README](README.md#translations) (Englisch).
 
 **Standard zurücksetzen** setzt nur die Einstellungen zurück; deine Kacheln bleiben erhalten.
 
@@ -161,7 +163,7 @@ Tray → *Neu laden* liest die geänderte Datei ein, ohne Neustart.
 - **open_at_cursor:** Overlay erscheint am Mauszeiger statt in der Bildschirmmitte.
 - **translucent:** Glas-Effekt: Overlay und Menüs halbtransparent. **glow:** Schein um die fokussierte Kachel. **autostart:** Start mit Windows (Eintrag unter `HKCU\…\Run`; ausgeschaltet wird er nur über den Einstellungsdialog entfernt).
 - **remember_last:** `true` wählt beim Öffnen die zuletzt gestartete Kachel vor.
-- **language:** `auto` (wie Windows), `en` oder `de`.
+- **language:** `auto` (wie Windows), `en`, `de` oder das Kürzel einer ergänzten Sprache.
 - **keys:** `qwertz` oder `numpad`.
 - **grid:** `3x3`, `4x3`, `5x3`, `6x2`.
 - **tile_w / tile_h:** Kachelgröße, begrenzt auf 80–200; **gap:** Abstand, begrenzt auf 0–32 (Werte außerhalb werden still korrigiert).

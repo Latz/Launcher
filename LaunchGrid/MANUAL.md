@@ -276,7 +276,7 @@ header to move it.
 | *Show launch keys* | Show them on the tiles; they work even when hidden | on |
 | *Focus glow* | Selected tile glows; if off, it gets a thin border instead | on |
 | *Accent colour* | Blue, Cyan, Amber or Slate | Blue |
-| *Language* | Auto, English or Deutsch, see [Language](#language) | Auto |
+| *Language* | Click to choose from the available languages, see [Language](#language) | Auto |
 
 **PAGES:** see [Pages](#7-pages).
 
@@ -300,11 +300,15 @@ takes effect only after *Save*.
 
 ### Language
 
-With *Auto*, LaunchGrid follows the display language of Windows: German on a German Windows, English on any other. Choose
-*English* or *Deutsch* to set the language yourself. It changes as soon as you click *Save*, without a restart.
+With *Auto*, LaunchGrid follows the display language of Windows and uses English if there is no translation. Click the
+language to choose a different one; English and German are included. It changes as soon as you click *Save*, without a restart.
 
 - On first launch, the sample pages and tiles get names in the current language. These names are your data, so they stay
   the same when you change the language later.
+
+Further languages can be added without changing the program: put a translation file such as `launchgrid-fr.mo` into a
+folder `lang` next to `launchgrid.exe` and restart. The language then appears in the settings. The [README](README.md#translations)
+explains how to create the file.
 - The buttons of Windows dialogs, such as *Yes* and *No*, always follow Windows.
 
 ## 9. Tray menu and light/dark mode
@@ -393,7 +397,7 @@ In JSON, every backslash must be doubled: `C:\\Tools\\app.exe`.
 | `autostart` | `true`, `false` | `false` | Start with Windows. Use the settings window to switch it off: changing the file to `false` does not remove the existing Windows entry. |
 | `remember_last` | `true`, `false` | `false` | Preselect the tile launched last |
 | `accent` | `"blue"`, `"cyan"`, `"amber"`, `"slate"` | `"blue"` | Accent colour |
-| `language` | `"auto"`, `"en"`, `"de"` | `"auto"` | Language of the user interface; `auto` follows Windows |
+| `language` | `"auto"`, `"en"`, `"de"` or the code of an added language | `"auto"` | Language of the user interface; `auto` follows Windows |
 | `tile_w`, `tile_h` | 80 to 200 | `112`, `104` | Tile width and height; values outside the range are adjusted |
 | `gap` | 0 to 32 | `10` | Space between tiles; adjusted likewise |
 | `pages` | 1 to 4 pages | sample pages | Each page has a `name` and up to 15 `tiles` |

@@ -3,7 +3,7 @@
 import winim/lean
 import std/[strutils, unicode]
 import gettext_i18n
-import config, d2d, theme, shadow
+import config, d2d, theme, shadow, language, popup
 import ../../core/dpi_window
 
 useDomain "launchgrid"
@@ -39,13 +39,12 @@ const
   IdNumpad = 53
   IdAuto = 54
   IdLast = 55
-  IdLang = 64      # 64..66
+  IdLang = 64
   IdPageName = 70  # 70..73
   IdPageDel = 80   # 80..83
   IdPageAdd = 90
   IdReset = 60
   IdSave = 61
-  LanguageNames = ["Auto", "English", "Deutsch"]   # every language by its own name, order as in config.Languages
   GridNames = ["3×3", "4×3", "5×3", "6×2"]
 
 type
@@ -122,7 +121,7 @@ proc build(): (seq[Widget], float32) =
   row tr"Focus glow"; toggle(IdGlow, draft.glow); endRow()
   sel = Accents.find(draft.accent)
   row tr"Accent colour"; seg(accentNames(), 56, IdAccent, sel); endRow()
-  row tr"Language"; seg(LanguageNames, 64, IdLang, Languages.find(draft.language)); endRow()
+  row tr"Language"; add kChip, rf(right - 160, y + 3, 160, 26), languageName(draft.language) & "  ▾", IdLang; endRow()
   y += 2
   if draft.pages.len < 4: add kStep, rf(right - 26, y - 3, 26, 22), "+", IdPageAdd
   section tr"PAGES"
@@ -261,6 +260,14 @@ proc fit(center = false) =
   if srt != nil: resizeRT(srt, w, h)
   if IsWindowVisible(hw) != 0: placeShadow()
 
+proc chooseLanguage() =
+  let choices = languages()
+  var items: seq[MenuItem]
+  for i, language in choices: items.add item(i + 1, languageName(language), language == draft.language)
+  let choice = popupMenu(items, draft.translucent)
+  if choice > 0: draft.language = choices[choice - 1]   # takes effect on saving
+  SetForegroundWindow(hw)
+
 proc activate(id: int) =
   if nameEdit >= 0 and id != IdPageName + nameEdit: commitName()
   case id
@@ -290,7 +297,7 @@ proc activate(id: int) =
     if draft.pages.len > n: origin.add -1
     fit()
   of IdAccent .. IdAccent + 3: draft.accent = Accents[id - IdAccent]
-  of IdLang .. IdLang + 2: draft.language = Languages[id - IdLang]
+  of IdLang: chooseLanguage()
   of IdHotkey: capturing = not capturing
   of IdQuick: draft.quickLaunch = not draft.quickLaunch
   of IdMouse: draft.mouseTrigger = not draft.mouseTrigger

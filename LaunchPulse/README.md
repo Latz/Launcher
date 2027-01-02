@@ -68,7 +68,8 @@ reload it, or to pick a new hotkey ("Hotkey ändern …").
 
 ## Building and testing
 
-Requirements: Nim ≥ 2.0, winim ≥ 3.9 (`nimble install winim`) and `windres` (part of MinGW).
+Requirements: Nim ≥ 2.0, winim ≥ 3.9, [gettext_i18n](https://github.com/Latz/nim_gettext_i18n) ≥ 0.6.0
+(`nimble install winim https://github.com/Latz/nim_gettext_i18n`) and `windres` (part of MinGW).
 
 ```
 nim c -o:launchpulse.exe src/launchpulse.nim      # options are set in config.nims
